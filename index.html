@@ -61,6 +61,8 @@ ol.ideas .k{font-size:12px;color:var(--brown);font-weight:600}
 ol.ideas .p{font-size:12px;color:var(--mute)}
 ul{padding-left:20px;margin:6px 0}
 .contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.addbtn{width:100%;margin:10px 0 2px;background:var(--acc);color:#fff;border-color:var(--acc);font-size:16px}
+.req{color:var(--acc)}
 .wa{background:#1f9d55;color:#fff;border-color:#1f9d55}
 #sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:20;display:none;
 padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
@@ -110,6 +112,7 @@ section[hidden]{display:none}
     <select id="fNiche"><option value="">Все ниши</option></select>
     <select id="fStatus"><option value="">Все статусы</option></select>
   </div>
+  <button type="button" class="addbtn" id="addLead">+ Добавить компанию вручную</button>
   <div id="list"></div>
 </section>
 
@@ -304,31 +307,70 @@ function detectNiche(text){
   }
   return best;
 }
-const MIRRORS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
-async function fromOSM(city, keys, prog){
-  const filters=keys.flatMap(k=>NICHES[k].osm);
-  const parts=filters.map(f=>{const [a,b]=f.split("="); return `  nwr["${a}"="${b}"]["name"](area.a);`}).join("\n");
-  const q=`[out:json][timeout:180];\narea["name"="${city.replace(/"/g,"")}"]["boundary"="administrative"]->.a;\n(\n${parts}\n);\nout center tags;`;
-  let data=null, err="";
-  for(const [i,u] of MIRRORS.entries()){
-    prog(`Запрос к карте${i?` (зеркало ${i})`:""}… это может занять до минуты`);
-    try{
-      const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
-      if(!r.ok) throw new Error("HTTP "+r.status);
-      data=await r.json(); break;
-    }catch(e){ err=e.message }
+const MIRRORS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function cityBox(city){
+  const cache=load("lf_bbox",{});
+  if(cache[city]) return cache[city];
+  try{
+    const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q="+encodeURIComponent(city));
+    const j=await r.json();
+    if(j[0]&&j[0].boundingbox){
+      const [s,n,w,e]=j[0].boundingbox.map(Number);
+      const box=`${s},${w},${n},${e}`; cache[city]=box; save("lf_bbox",cache); return box;
+    }
+  }catch(e){}
+  return null;
+}
+async function overpass(q, prog, label){
+  let err="";
+  for(let round=0; round<2; round++){
+    for(const [i,u] of MIRRORS.entries()){
+      prog(`${label}${round||i?` · сервер ${i+1}`:""}…`);
+      try{
+        const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),70000);
+        const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
+        clearTimeout(t);
+        if(r.status===429){ err="сервер занят"; await sleep(2500); continue }
+        if(!r.ok){ err="HTTP "+r.status; continue }
+        const j=await r.json();
+        if(j.remark&&/timed out|runtime error/i.test(j.remark)&&!(j.elements||[]).length){ err="таймаут"; continue }
+        return j.elements||[];
+      }catch(e){ err=e.name==="AbortError"?"долго не отвечает":e.message }
+    }
+    await sleep(3000);
   }
-  if(!data) throw new Error("Сервер карт не ответил ("+err+"). Попробуй через пару минут.");
-  return data.elements.map(el=>{
-    const t=el.tags||{}, L=blank(), c=el.center||el;
-    L.id="osm-"+el.type+el.id; L.name=t.name||""; L.niche=nicheByTags(t); L.category=NICHES[L.niche].name;
-    L.address=[t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(", "); L.city=t["addr:city"]||city;
-    L.phone=t.phone||t["contact:phone"]||""; L.email=t.email||t["contact:email"]||"";
-    L.website=t.website||t["contact:website"]||t.url||""; L.telegram=t["contact:telegram"]||t.telegram||"";
-    L.instagram=t["contact:instagram"]||t.instagram||""; L.whatsapp=t["contact:whatsapp"]||t.whatsapp||"";
-    L.opening_hours=t.opening_hours||""; L.source="OpenStreetMap"; L.lat=c.lat; L.lon=c.lon;
-    return L;
-  });
+  throw new Error(err);
+}
+function osmLead(el, city){
+  const t=el.tags||{}, L=blank(), c=el.center||el;
+  L.id="osm-"+el.type+el.id; L.name=t.name||""; L.niche=nicheByTags(t); L.category=NICHES[L.niche].name;
+  L.address=[t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(", "); L.city=t["addr:city"]||city;
+  L.phone=t.phone||t["contact:phone"]||t["contact:mobile"]||""; L.email=t.email||t["contact:email"]||"";
+  L.website=t.website||t["contact:website"]||t.url||""; L.telegram=t["contact:telegram"]||t.telegram||"";
+  L.instagram=t["contact:instagram"]||t.instagram||""; L.whatsapp=t["contact:whatsapp"]||t.whatsapp||"";
+  L.opening_hours=t.opening_hours||""; L.source="OpenStreetMap"; L.lat=c.lat; L.lon=c.lon;
+  return L;
+}
+async function fromOSM(city, keys, prog){
+  prog("Определяю границы города…");
+  const box=await cityBox(city);
+  const where=box?`(${box})`:"(area.a)";
+  const head=`[out:json][timeout:60];\n`+(box?"":`area["name"="${city.replace(/"/g,"")}"]["boundary"="administrative"]->.a;\n`);
+  const out=[], failed=[];
+  for(const [n,k] of keys.entries()){
+    const byKey={};
+    for(const f of NICHES[k].osm){ const [a,b]=f.split("="); (byKey[a]=byKey[a]||[]).push(b) }
+    const parts=Object.entries(byKey).map(([a,vals])=>`  nwr["${a}"~"^(${vals.join("|")})$"]["name"]${where};`).join("\n");
+    const label=`Ниша ${n+1} из ${keys.length}: ${NICHES[k].name.split(",")[0]} · найдено ${out.length}`;
+    try{
+      const els=await overpass(`${head}(\n${parts}\n);\nout center tags;`, prog, label);
+      for(const el of els) out.push(osmLead(el, city));
+    }catch(e){ failed.push(NICHES[k].name.split(",")[0]+" ("+e.message+")") }
+  }
+  if(!out.length&&failed.length) throw new Error("Серверы карт сейчас перегружены. Попробуй через 5–10 минут или выбери меньше ниш.");
+  out.failed=failed;
+  return out;
 }
 async function from2GIS(city, keys, prog){
   if(!S.key) throw new Error("Добавь ключ 2ГИС в «Настройках».");
@@ -416,7 +458,7 @@ async function runSearch(){
       seen.add(key); LEADS.push(analyze(L)); added++;
     }
     save("lf_leads",LEADS);
-    prog(`Найдено компаний: ${total}. Подходят: ${leads}. Новых добавлено: ${added}.`);
+    prog(`Найдено компаний: ${total}. Подходят: ${leads}. Новых добавлено: ${added}.`+(found.failed&&found.failed.length?` Не загрузились: ${found.failed.join(", ")} — нажми «Найти» ещё раз позже.`:""));
     renderList(); updateNav();
     if(added) setTimeout(()=>show("leads"),700);
   }catch(e){ prog("Ошибка: "+e.message) }
@@ -471,8 +513,51 @@ function openLead(id){
   <h3>Письмо</h3><p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(l.body)}</pre>
   <div class="row"><button type="button" id="cpBody">Копировать письмо</button><button type="button" id="cpSubj">Копировать тему</button></div>
   <p class="note">Совет: добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>
-  <button type="button" id="delLead" style="margin-top:16px">Удалить из списка</button>`;
+  <div class="row" style="margin-top:16px"><button type="button" id="editLead">Изменить данные</button><button type="button" id="delLead">Удалить из списка</button></div>`;
   $("#sheet").classList.add("open"); $("#sheet").scrollTop=0;
+}
+/* ---------- ручное добавление / редактирование ---------- */
+function openForm(l){
+  const e=l||blank(), v=k=>esc(e[k]||"");
+  $("#shTitle").textContent=l?"Изменить компанию":"Новая компания";
+  const opts=Object.entries(NICHES).map(([k,n])=>`<option value="${k}" ${k===e.niche?"selected":""}>${esc(n.name)}</option>`).join("");
+  $("#shBody").innerHTML=`
+  <p class="note">Открой компанию в 2ГИС и перенеси данные. Обязательно только название.</p>
+  <form id="leadForm">
+  <label for="f_name">Название <span class="req">*</span></label><input id="f_name" value="${v("name")}" required>
+  <label for="f_niche">Ниша</label><select id="f_niche">${opts}</select>
+  <label for="f_address">Адрес</label><input id="f_address" value="${v("address")}">
+  <label for="f_phone">Телефон</label><input id="f_phone" inputmode="tel" value="${v("phone")}">
+  <label class="check"><input type="checkbox" id="f_wa" ${e.whatsapp?"checked":""}> На этом номере есть WhatsApp</label>
+  <label for="f_instagram">Instagram</label><input id="f_instagram" placeholder="@имя или ссылка" value="${v("instagram")}" autocapitalize="off">
+  <label for="f_email">E-mail</label><input id="f_email" inputmode="email" value="${v("email")}" autocapitalize="off">
+  <label for="f_website">Сайт (пусто — сайта нет)</label><input id="f_website" inputmode="url" value="${v("website")}" autocapitalize="off">
+  <label class="check"><input type="checkbox" id="f_tg" ${e.telegram?"checked":""}> Есть Telegram-бот или канал</label>
+  <label class="check"><input type="checkbox" id="f_hours" ${e.opening_hours||!l?"checked":""}> График работы указан</label>
+  <div class="row"><div><label for="f_rating">Рейтинг</label><input id="f_rating" inputmode="decimal" placeholder="4.8" value="${v("rating")}"></div>
+  <div><label for="f_reviews">Отзывов</label><input id="f_reviews" inputmode="numeric" placeholder="120" value="${v("reviews")}"></div></div>
+  <label for="f_notes">Заметки</label><textarea id="f_notes">${v("notes")}</textarea>
+  <button class="primary" type="submit" style="margin-top:16px">${l?"Сохранить":"Добавить и составить письмо"}</button>
+  </form>`;
+  const f=$("#leadForm"), byName=$("#f_name");
+  if(!l) byName.addEventListener("change",()=>{ const d=detectNiche(byName.value); if(d!=="general") $("#f_niche").value=d });
+  f.addEventListener("submit",ev=>{
+    ev.preventDefault();
+    const val=id=>$("#"+id).value.trim();
+    if(!val("f_name")){ byName.focus(); return }
+    const L=l||blank();
+    Object.assign(L,{name:val("f_name"),niche:$("#f_niche").value,address:val("f_address"),phone:val("f_phone"),
+      whatsapp:$("#f_wa").checked?(val("f_phone")||"да"):"",instagram:val("f_instagram"),email:val("f_email"),website:val("f_website"),
+      telegram:$("#f_tg").checked?"есть":"",opening_hours:$("#f_hours").checked?"указан":"",rating:val("f_rating"),reviews:val("f_reviews"),notes:val("f_notes")});
+    if(!l){ L.id="man-"+Date.now(); L.source="2ГИС"; L.city=S.city||"Алматы"; LEADS.push(L) }
+    L.category=NICHES[L.niche].name;
+    analyze(L); save("lf_leads",LEADS); updateNav();
+    if(!isLead(L.gaps)) toast("У компании есть и сайт, и бот — но она сохранена");
+    openLead(L.id);
+  });
+  current=l||null;
+  $("#sheet").classList.add("open"); $("#sheet").scrollTop=0;
+  if(!l) setTimeout(()=>byName.focus(),50);
 }
 function closeLead(){ $("#sheet").classList.remove("open"); current=null; renderList() }
 
@@ -503,11 +588,13 @@ $("#list").addEventListener("click",e=>{ const b=e.target.closest(".lead"); if(b
 ["#q","#fNiche","#fStatus"].forEach(s=>$(s).addEventListener("input",renderList));
 $("#fStatus").innerHTML+=STATUSES.map(s=>`<option>${s}</option>`).join("");
 $("#back").onclick=closeLead;
+$("#addLead").onclick=()=>openForm(null);
 $("#shBody").addEventListener("click",e=>{
   if(!current) return;
   if(e.target.id==="cpShort") copy(current.short);
   if(e.target.id==="cpBody") copy(current.body);
   if(e.target.id==="cpSubj") copy(current.subject);
+  if(e.target.id==="editLead"){ openForm(current); return }
   if(e.target.id==="delLead"){ LEADS=LEADS.filter(x=>x!==current); save("lf_leads",LEADS); updateNav(); closeLead(); toast("Удалено") }
   if(e.target.closest(".wa")&&current.status===STATUSES[0]){ current.status="написал"; save("lf_leads",LEADS) }
 });
