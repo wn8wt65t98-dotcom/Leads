@@ -86,6 +86,50 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 .toast.show{opacity:1}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
 [hidden]{display:none!important}
+/* список */
+.searchrow{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px}
+.fchips{display:flex;gap:8px;overflow-x:auto;margin:10px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.fchips::-webkit-scrollbar{display:none}
+.fchips button{flex:none;min-height:36px;padding:6px 12px;border-radius:18px;font-size:14px;font-weight:600;white-space:nowrap}
+.fchips button span{color:var(--mute);font-weight:400;margin-left:4px}
+.fchips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fchips button[aria-pressed=true] span{color:inherit;opacity:.7}
+.count{margin:8px 0 0}
+.lead{align-items:center;padding:10px 12px;margin:6px 0;gap:12px;min-height:64px}
+.lead .score{width:40px;height:40px;font-size:16px}
+.lead .lm{flex:1;display:block}
+.lead b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.3}
+.lead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.lead .ls{flex:none;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mute);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lead .ls.due{background:var(--brown);border-color:var(--brown);color:#fff}
+.lead .ls.ok{background:var(--sea);border-color:var(--sea);color:var(--ink)}
+.more{width:100%;margin:8px 0 16px}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:28px;background:var(--acc);border-color:var(--acc);color:#fff;z-index:11;box-shadow:0 6px 16px rgba(0,0,0,.18);padding:0}
+.fab svg{width:24px;height:24px}
+/* карточка */
+.chead{display:flex;gap:12px;align-items:center;margin:4px 0 12px}
+.chead .score{width:48px;height:48px;font-size:18px}
+.chead b{display:block;font-size:16px;line-height:1.3}
+.chead small{display:block;color:var(--mute);font-size:13px}
+.stchips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
+.stchips::-webkit-scrollbar{display:none}
+.stchips button{flex:none;min-height:36px;padding:6px 12px;border-radius:18px;font-size:14px;white-space:nowrap}
+.stchips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.sendbox{border-color:var(--ink)}
+.sendbox .wa{width:100%;min-height:52px;font-size:17px;margin-top:10px}
+.sendbox .contacts{margin-top:8px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.quick .btn{font-size:14px;padding:8px 6px}
+details.acc{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0}
+details.acc>summary{list-style:none;cursor:pointer;padding:14px 12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);flex:none;margin-top:-4px;transition:transform .15s}
+details.acc[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.acc>div{padding:0 12px 12px}
+.pager{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));z-index:3}
+.pager button{flex:1}
+.pager span{flex:none;min-width:72px;text-align:center}
+#sheet{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -115,14 +159,11 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 <section id="tab-leads" hidden>
   <button type="button" class="due" id="dueBtn" hidden></button>
   <button type="button" class="nudge" id="nudgeBtn" hidden>Давно не сохранял резервную копию — сохранить</button>
-  <div class="stats" id="stats"></div>
-  <input id="q" placeholder="Поиск по названию" autocomplete="off">
-  <div class="row" style="margin-top:8px">
-    <select id="fNiche"><option value="">Все ниши</option></select>
-    <select id="fStatus"><option value="">Все статусы</option></select>
-  </div>
-  <button type="button" class="addbtn" id="addLead">+ Добавить компанию вручную</button>
+  <div class="searchrow"><input id="q" type="search" placeholder="Поиск по названию" autocomplete="off" enterkeyhint="search"><select id="fNiche" aria-label="Ниша"><option value="">Все ниши</option></select></div>
+  <div class="fchips" id="fchips" role="group" aria-label="Фильтр по статусу"></div>
+  <p class="count note" id="count"></p>
   <div id="list"></div>
+  <button type="button" id="more" class="more" hidden>Показать ещё</button>
 </section>
 
 <section id="tab-settings" hidden>
@@ -169,10 +210,12 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 </main>
 
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
-  <div class="top"><button id="back" type="button" aria-label="Назад">←</button><b id="shTitle"></b></div>
+  <div class="top"><button id="back" type="button" aria-label="Назад к списку">←</button><b id="shTitle"></b></div>
   <main id="shBody"></main>
+  <div class="pager" id="pager" hidden><button type="button" id="prevLead" aria-label="Предыдущая компания">← Пред.</button><span id="pagePos" class="note"></span><button type="button" id="nextLead" aria-label="Следующая компания">След. →</button></div>
 </div>
 
+<button type="button" class="fab" id="addLead" aria-label="Добавить компанию вручную" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <nav>
   <button data-tab="search" aria-current="page" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Поиск</button>
   <button data-tab="leads" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="navLeads">Лиды</span></button>
@@ -511,21 +554,32 @@ async function runSearch(){
 
 /* ---------- список ---------- */
 function updateNav(){ $("#navLeads").textContent=LEADS.length?`Лиды (${LEADS.length})`:"Лиды" }
+let FILTER="", SHOWN=50, ROWS=[];
+const FCHIPS=()=>[["","Все",LEADS.length],["__hot","Горячие",LEADS.filter(l=>l.score>=70).length],["__due","Пора напомнить",LEADS.filter(isDue).length],...STATUSES.map(st=>[st,st[0].toUpperCase()+st.slice(1),LEADS.filter(l=>l.status===st).length])];
+function filtered(){
+  const q=$("#q").value.toLowerCase().trim(), fn=$("#fNiche").value;
+  return LEADS.filter(l=>(!fn||l.niche===fn)&&(!q||l.name.toLowerCase().includes(q))&&
+    (!FILTER||(FILTER==="__hot"?l.score>=70:FILTER==="__due"?isDue(l):l.status===FILTER))).sort((a,b)=>(isDue(b)-isDue(a))||b.score-a.score);
+}
 function renderList(){
-  const q=$("#q").value.toLowerCase(), fn=$("#fNiche").value, fs=$("#fStatus").value;
-  const hot=LEADS.filter(l=>l.score>=70).length, done=LEADS.filter(l=>l.status!==STATUSES[0]).length;
-  $("#stats").innerHTML=`<div><b>${LEADS.length}</b><span>всего</span></div><div><b style="color:var(--hot)">${hot}</b><span>горячих</span></div><div><b>${done}</b><span>в работе</span></div>`;
   const used=[...new Set(LEADS.map(l=>l.niche))];
-  const keep=fn; $("#fNiche").innerHTML=`<option value="">Все ниши</option>`+used.map(k=>`<option value="${k}">${esc(NICHES[k].name.split(",")[0])}</option>`).join(""); $("#fNiche").value=keep;
+  const keep=$("#fNiche").value; $("#fNiche").innerHTML=`<option value="">Все ниши</option>`+used.map(k=>`<option value="${k}">${esc(NICHES[k].name.split(",")[0])}</option>`).join(""); $("#fNiche").value=keep;
+  $("#fchips").innerHTML=FCHIPS().filter(([k,,n])=>n||!k||k===FILTER).map(([k,t,n])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${k===FILTER}">${esc(t)}<span>${n}</span></button>`).join("");
   const due=LEADS.filter(isDue).length;
-  $("#dueBtn").hidden=!due; $("#dueBtn").textContent=`Пора напомнить: ${due} ${plural(due,"компании","компаниям","компаниям")} →`;
+  $("#dueBtn").hidden=!due||FILTER==="__due"; $("#dueBtn").textContent=`Пора напомнить: ${due} ${plural(due,"компании","компаниям","компаниям")} →`;
   $("#nudgeBtn").hidden=!(LEADS.length>=5&&(!S.lastBackup||Date.now()-S.lastBackup>7*DAY));
-  const rows=LEADS.filter(l=>(!fn||l.niche===fn)&&(!fs||(fs==="__due"?isDue(l):l.status===fs))&&(!q||l.name.toLowerCase().includes(q))).sort((a,b)=>b.score-a.score);
-  $("#list").innerHTML=rows.length?rows.map(l=>`<button type="button" class="lead" data-id="${esc(l.id)}">
-    <span class="score ${cls(l.score)}">${l.score}</span>
-    <span><b>${esc(l.name)}</b><small>${esc(NICHES[l.niche].name.split(",")[0])}${l.address?" · "+esc(l.address):""}</small>
-    <span class="pills">${l.gaps.filter(g=>GAP_PILL[g]).map(g=>`<span class="pill">${GAP_PILL[g]}</span>`).join("")}${isDue(l)?`<span class="pill hotp">пора напомнить</span>`:""}<span class="st">${esc(l.status)}${l.followedAt?" · напомнил":""}</span></span></span></button>`).join("")
-    :`<p class="empty">${LEADS.length?"Ничего не найдено по фильтру":"Пока пусто. Запусти поиск на вкладке «Поиск»."}</p>`;
+  ROWS=filtered();
+  $("#count").textContent=LEADS.length?(ROWS.length===LEADS.length?`${ROWS.length} ${plural(ROWS.length,"компания","компании","компаний")}, сверху — самые перспективные`:`Найдено: ${ROWS.length}`):"";
+  $("#list").innerHTML=ROWS.length?ROWS.slice(0,SHOWN).map(rowHtml).join("")
+    :`<p class="empty">${LEADS.length?"Ничего не найдено по фильтру":"Пока пусто. Запусти поиск на вкладке «Поиск» или добавь компанию кнопкой +"}</p>`;
+  $("#more").hidden=ROWS.length<=SHOWN; $("#more").textContent=`Показать ещё (${ROWS.length-SHOWN})`;
+}
+function rowHtml(l){
+  const gap=l.gaps.includes("no_site")?"нет сайта":l.gaps.includes("no_telegram")?"нет бота":"";
+  const via=l.gaps.includes("has_whatsapp")?"WhatsApp":l.gaps.includes("has_instagram")?"Instagram":l.phone?"телефон":"";
+  const side=isDue(l)?`<span class="ls due">напомнить</span>`:l.status!==STATUSES[0]?`<span class="ls ${["ответили","демо","в работе","оплачено"].includes(l.status)?"ok":""}">${esc(l.status)}</span>`:"";
+  return `<button type="button" class="lead" data-id="${esc(l.id)}"><span class="score ${cls(l.score)}">${l.score}</span>
+  <span class="lm"><b>${esc(l.name)}</b><small>${esc(tplOf(l).l)}${gap?" · "+gap:""}${via?" · "+via:""}</small></span>${side}</button>`;
 }
 
 /* ---------- карточка ---------- */
@@ -535,49 +589,46 @@ function openLead(id){
   const l=LEADS.find(x=>x.id===id); if(!l) return; current=l;
   const N=NICHES[l.niche], wa=digits(l.whatsapp||l.phone);
   $("#shTitle").textContent=l.name;
-  const btns=[
+  const g2=encodeURIComponent(l.name+" "+(l.city||""));
+  const quick=[
     l.phone&&`<a class="btn" href="tel:+${digits(l.phone)}">Позвонить</a>`,
-    wa&&`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(l.short)}" target="_blank" rel="noopener">WhatsApp с текстом</a>`,
     l.instagram&&`<a class="btn" href="${esc(instaUrl(l.instagram))}" target="_blank" rel="noopener">Instagram</a>`,
-    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.body)}">Письмо на почту</a>`,
-    `<a class="btn" href="https://2gis.kz/search/${encodeURIComponent(l.name+" "+(l.city||""))}" target="_blank" rel="noopener">Найти в 2ГИС</a>`,
-    `<a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(l.name+" "+(l.city||""))}" target="_blank" rel="noopener">Проверить в Google</a>`
+    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.body)}">Почта</a>`,
+    `<a class="btn" href="https://2gis.kz/search/${g2}" target="_blank" rel="noopener">2ГИС</a>`,
+    `<a class="btn" href="https://www.google.com/search?q=${g2}" target="_blank" rel="noopener">Google</a>`
   ].filter(Boolean).join("");
   const info=[["Телефон",l.phone],["WhatsApp",l.whatsapp],["E-mail",l.email],["Instagram",l.instagram],["Сайт",l.website],["Рейтинг",l.rating&&`${l.rating} (${l.reviews||0} отз.)`]].filter(x=>x[1]).map(([a,b])=>`${a}: ${esc(b)}`).join("<br>");
+  const acc=(t,body,open)=>`<details class="acc"${open?" open":""}><summary>${t}</summary><div>${body}</div></details>`;
   $("#shBody").innerHTML=`
-  <p><span class="score ${cls(l.score)}" style="display:inline-grid;vertical-align:middle;margin-right:8px">${l.score}</span>${esc(N.name)}<br><small class="note">${esc(l.address)} · источник: ${esc(l.source)}</small></p>
-  <div class="contacts">${btns}</div>
-  <p class="note">${info||"Контактов в карточке нет — поищи в 2ГИС или Instagram."}</p>
+  <div class="chead"><span class="score ${cls(l.score)}">${l.score}</span><div><b>${esc(tplOf(l).l)}</b><small>${esc(l.address||N.name.split(",")[0])}</small></div></div>
+  <div class="stchips" role="group" aria-label="Статус">${STATUSES.map(st=>`<button type="button" data-st="${esc(st)}" aria-pressed="${st===l.status}">${esc(st)}</button>`).join("")}</div>
   ${followBox(l,wa)}
-  <div class="box"><h3>Демо-сайт для них</h3>
-  <label for="tplSel">Шаблон</label><select id="tplSel">${tplOptions(l)}</select>
-  <p class="note">Подобран по названию и типу на карте. Не подходит — выбери другой, ссылка обновится.</p>
-  <h3 style="margin-top:12px">Что изменится для них</h3>
-  <ul class="better">${betterOf(l).map(([a,b])=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join("")}</ul>
+  <div class="box sendbox"><h3>Отправить демо-сайт</h3>
+  <label for="tplSel" style="margin-top:4px">Шаблон</label><select id="tplSel">${tplOptions(l)}</select>
+  ${wa?`<a class="btn wa" data-demo="1" href="https://wa.me/${wa}?text=${encodeURIComponent(demoMsg(l))}" target="_blank" rel="noopener">Отправить в WhatsApp</a>`:`<p class="note">WhatsApp не найден — скопируй сообщение и отправь в Instagram или Telegram.</p>`}
   <div class="contacts">
     <a class="btn" href="${esc(demoUrl(l))}" target="_blank" rel="noopener">Открыть демо</a>
-    <button type="button" id="cpDemo">Копировать ссылку</button>
-    ${wa?`<a class="btn wa" data-demo="1" href="https://wa.me/${wa}?text=${encodeURIComponent(demoMsg(l))}" target="_blank" rel="noopener">Отправить демо в WhatsApp</a>`:""}
-    <button type="button" id="cpDemoMsg">Копировать сообщение с демо</button>
+    <button type="button" id="cpDemoMsg">Копировать сообщение</button>
   </div>
-  <details class="safe"><summary>Как отправлять, чтобы не украли</summary>
-  <ul><li>Ссылка работает ${DEMO.TTL} дней, потом вместо сайта — «напишите автору». Нужна новая — просто скопируй ещё раз.</li>
-  <li>В ссылке нет читаемого текста: название и цены зашифрованы, подправить их руками нельзя.</li>
-  <li>Демо — только витрина: заявки никуда не уходят. Telegram-уведомления, бот и запись работают только на твоём сервере, их скопировать нельзя.</li>
-  <li>Файлы сайта отдавай только после оплаты. Предоплата 50%, домен и хостинг — на тебе до полной оплаты.</li></ul></details></div>
-  <label for="stSel">Статус</label><select id="stSel">${STATUSES.map(s=>`<option ${s===l.status?"selected":""}>${s}</option>`).join("")}</select>
+  <p class="note" style="margin:8px 0 0">После отправки статус сам станет «написал», через 3 дня приложение напомнит.</p></div>
+  <div class="quick">${quick}</div>
+  <p class="note">${info||"Контактов нет — поищи в 2ГИС или Instagram."}</p>
   <label for="notes">Заметки</label><textarea id="notes" placeholder="Например: владелец Айгерим, перезвонить в пятницу">${esc(l.notes)}</textarea>
-  <h3>Чего не хватает</h3><ul>${l.gaps.map(g=>`<li>${esc(GAP_TEXT[g]||g)}</li>`).join("")}${!l.email?"<li>нет e-mail — пиши в WhatsApp/Instagram или звони</li>":""}</ul>
-  <h3>Зачем им автоматизация</h3><p>${esc(N.why[0].toUpperCase()+N.why.slice(1))}.</p>
-  <ul>${N.pains.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>
-  <h3>Топ-10: что можно сделать</h3>
-  <ol class="ideas">${l.ideas.map(x=>`<li><span class="k">${esc(x.k)}</span> <b>${esc(x.t)}</b><br>${esc(x.d)} <span class="p">· ${esc(priceOf(x.k))}</span></li>`).join("")}</ol>
-  <h3>Короткое сообщение</h3><pre id="shShort">${esc(l.short)}</pre>
-  <button type="button" id="cpShort">Копировать сообщение</button>
-  <h3>Письмо</h3><p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(l.body)}</pre>
-  <div class="row"><button type="button" id="cpBody">Копировать письмо</button><button type="button" id="cpSubj">Копировать тему</button></div>
-  <p class="note">Совет: добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>
+  ${acc("Что изменится для них",`<ul class="better">${betterOf(l).map(([a,b])=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join("")}</ul>`)}
+  ${acc("Чего не хватает и зачем им это",`<ul>${l.gaps.map(g=>`<li>${esc(GAP_TEXT[g]||g)}</li>`).join("")}${!l.email?"<li>нет e-mail — пиши в WhatsApp/Instagram или звони</li>":""}</ul>
+    <p>${esc(N.why[0].toUpperCase()+N.why.slice(1))}.</p><ul>${N.pains.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`)}
+  ${acc("Топ-10: что можно им сделать",`<ol class="ideas">${l.ideas.map(x=>`<li><span class="k">${esc(x.k)}</span> <b>${esc(x.t)}</b><br>${esc(x.d)} <span class="p">· ${esc(priceOf(x.k))}</span></li>`).join("")}</ol>`)}
+  ${acc("Короткое сообщение без демо",`<pre id="shShort">${esc(l.short)}</pre><div class="row">${wa?`<a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent(l.short)}" target="_blank" rel="noopener" data-short="1">В WhatsApp</a>`:""}<button type="button" id="cpShort">Копировать</button></div>`)}
+  ${acc("Письмо на почту",`<p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(l.body)}</pre>
+    <div class="row"><button type="button" id="cpBody">Копировать письмо</button><button type="button" id="cpSubj">Копировать тему</button></div>
+    <p class="note">Добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>`)}
+  ${acc("Как отправлять, чтобы не украли",`<ul><li>Ссылка работает ${DEMO.TTL} дней, потом вместо сайта — «напишите автору». Нужна новая — просто отправь ещё раз.</li>
+    <li>В ссылке нет читаемого текста: название и цены зашифрованы, подправить их руками нельзя.</li>
+    <li>Демо — только витрина: заявки никуда не уходят. Telegram-уведомления, бот и запись работают только на твоём сервере.</li>
+    <li>Файлы сайта отдавай только после оплаты. Предоплата 50%, домен и хостинг — на тебе до полной оплаты.</li></ul>
+    <button type="button" id="cpDemo">Копировать только ссылку</button>`)}
   <div class="row" style="margin-top:16px"><button type="button" id="editLead">Изменить данные</button><button type="button" id="delLead">Удалить из списка</button></div>`;
+  updatePager();
   $("#sheet").classList.add("open"); $("#sheet").scrollTop=0;
 }
 function tplOptions(l){
@@ -641,7 +692,15 @@ function openForm(l){
   $("#sheet").classList.add("open"); $("#sheet").scrollTop=0;
   if(!l) setTimeout(()=>byName.focus(),50);
 }
-function closeLead(){ $("#sheet").classList.remove("open"); current=null; renderList() }
+function closeLead(){ $("#sheet").classList.remove("open"); $("#pager").hidden=true; current=null; renderList() }
+function updatePager(){
+  const i=current?ROWS.findIndex(x=>x.id===current.id):-1;
+  $("#pager").hidden=i<0||ROWS.length<2;
+  if(i<0) return;
+  $("#pagePos").textContent=`${i+1} из ${ROWS.length}`;
+  $("#prevLead").disabled=i===0; $("#nextLead").disabled=i===ROWS.length-1;
+}
+function stepLead(d){ const i=ROWS.findIndex(x=>x.id===current?.id); const n=ROWS[i+d]; if(n){ openLead(n.id); $("#sheet").scrollTop=0 } }
 
 /* ---------- экспорт ---------- */
 function exportCSV(){
@@ -652,11 +711,12 @@ function exportCSV(){
 }
 
 /* ---------- навигация и события ---------- */
-const TITLES={search:["Поиск клиентов","Компании без сайта и Telegram-бота"],leads:["Лиды","Нажми на компанию — там письмо и топ-10"],settings:["Настройки","Твои данные подставляются в письма"]};
+const TITLES={search:["Поиск клиентов","Компании без сайта и Telegram-бота"],leads:["Лиды","Открой компанию и отправь ей демо-сайт"],settings:["Настройки","Твои данные подставляются в письма"]};
 function show(tab){
   for(const t of ["search","leads","settings"]) $("#tab-"+t).hidden=t!==tab;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   $("#hTitle").textContent=TITLES[tab][0]; $("#hSub").textContent=TITLES[tab][1];
+  $("#addLead").hidden=tab!=="leads";
   if(tab==="leads") renderList(); if(tab==="settings") bkInfo(); scrollTo(0,0);
 }
 document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.tab) });
@@ -667,9 +727,12 @@ $("#noneN").onclick=()=>{ S.niches=[]; save("lf_settings",S); renderNiches() };
 $("#src").onchange=()=>{ $("#csvBox").hidden=$("#src").value!=="csv" };
 $("#go").onclick=runSearch;
 $("#list").addEventListener("click",e=>{ const b=e.target.closest(".lead"); if(b) openLead(b.dataset.id) });
-["#q","#fNiche","#fStatus"].forEach(s=>$(s).addEventListener("input",renderList));
-$("#fStatus").innerHTML+=`<option value="__due">Пора напомнить</option>`+STATUSES.map(s=>`<option>${s}</option>`).join("");
-$("#dueBtn").onclick=()=>{ $("#fStatus").value="__due"; renderList() };
+["#q","#fNiche"].forEach(s=>$(s).addEventListener("input",()=>{ SHOWN=50; renderList() }));
+$("#fchips").addEventListener("click",e=>{ const b=e.target.closest("[data-f]"); if(!b) return; FILTER=b.dataset.f; SHOWN=50; renderList(); b.scrollIntoView&&$("#fchips").querySelector(`[aria-pressed=true]`)?.scrollIntoView({inline:"nearest",block:"nearest"}) });
+$("#more").onclick=()=>{ SHOWN+=50; renderList() };
+$("#dueBtn").onclick=()=>{ FILTER="__due"; SHOWN=50; renderList(); scrollTo(0,0) };
+$("#prevLead").onclick=()=>stepLead(-1);
+$("#nextLead").onclick=()=>stepLead(1);
 $("#nudgeBtn").onclick=()=>{ show("settings"); setTimeout(()=>$("#bkInfo").scrollIntoView(),50) };
 
 /* ---------- резервная копия ---------- */
@@ -698,6 +761,10 @@ $("#back").onclick=closeLead;
 $("#addLead").onclick=()=>openForm(null);
 $("#shBody").addEventListener("click",e=>{
   if(!current) return;
+  const stb=e.target.closest("[data-st]");
+  if(stb){ current.status=stb.dataset.st; if(current.status==="написал"&&!current.wroteAt) current.wroteAt=Date.now(); save("lf_leads",LEADS);
+    document.querySelectorAll("#shBody [data-st]").forEach(x=>x.setAttribute("aria-pressed",x===stb)); toast("Статус: "+current.status); return }
+  if(e.target.closest("[data-short]")){ markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpShort"){ copy(current.short); markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpBody") copy(current.body);
   if(e.target.id==="cpSubj") copy(current.subject);
@@ -709,6 +776,7 @@ $("#shBody").addEventListener("click",e=>{
   const wa=e.target.closest(".wa");
   if(e.target.id==="markFollow"||(wa&&wa.dataset.follow)){ current.followedAt=Date.now(); save("lf_leads",LEADS); const id=current.id; setTimeout(()=>openLead(id),400); return }
   if(wa){ markWrote(current); save("lf_leads",LEADS) }
+  document.querySelectorAll("#shBody [data-st]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.st===current.status));
 });
 $("#shBody").addEventListener("input",e=>{
   if(!current) return;
