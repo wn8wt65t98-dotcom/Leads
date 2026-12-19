@@ -55,7 +55,7 @@ background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;disp
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
 .stats b{font-size:26px;display:block;line-height:1.1}
 .stats span{font-size:13px;color:var(--mute)}
-pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font:15px/1.5 Overpass,system-ui,sans-serif;margin:6px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font:15px/1.5 Overpass,system-ui,sans-serif;margin:6px 0}
 ol.ideas{padding-left:22px;margin:6px 0}ol.ideas li{margin:6px 0}
 ol.ideas .k{font-size:12px;color:var(--brown);font-weight:600}
 ol.ideas .p{font-size:12px;color:var(--mute)}
@@ -63,6 +63,11 @@ ul{padding-left:20px;margin:6px 0}
 .contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .addbtn{width:100%;margin:10px 0 2px;background:var(--acc);color:#fff;border-color:var(--acc);font-size:16px}
 .req{color:var(--acc)}
+.due{width:100%;margin:4px 0 8px;background:var(--brown);color:#fff;border-color:var(--brown);font-size:16px}
+.nudge{width:100%;margin:0 0 8px;font-size:14px;background:var(--sea)}
+.pill.hotp{background:var(--brown);color:#fff}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.box h3{margin-top:0}
 .wa{background:#1f9d55;color:#fff;border-color:#1f9d55}
 #sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:20;display:none;
 padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
@@ -78,7 +83,7 @@ nav svg{width:24px;height:24px}
 padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
-section[hidden]{display:none}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -106,6 +111,8 @@ section[hidden]{display:none}
 </section>
 
 <section id="tab-leads" hidden>
+  <button type="button" class="due" id="dueBtn" hidden></button>
+  <button type="button" class="nudge" id="nudgeBtn" hidden>Давно не сохранял резервную копию — сохранить</button>
   <div class="stats" id="stats"></div>
   <input id="q" placeholder="Поиск по названию" autocomplete="off">
   <div class="row" style="margin-top:8px">
@@ -139,6 +146,16 @@ section[hidden]{display:none}
   </div>
   <h2>2ГИС</h2>
   <label for="s_key">Ключ API 2ГИС (dev.2gis.com)</label><input id="s_key" autocomplete="off">
+  <h2>Резервная копия</h2>
+  <p class="note" id="bkInfo"></p>
+  <div class="row">
+    <button id="bkSave" type="button">Сохранить копию (файл)</button>
+    <button id="bkCopy" type="button">Скопировать копию как текст</button>
+  </div>
+  <label for="bkFile">Восстановить из файла</label><input type="file" id="bkFile" accept=".json,application/json,text/plain">
+  <label for="bkText">…или вставь текст копии</label><textarea id="bkText" placeholder="Вставь сюда скопированный текст"></textarea>
+  <button id="bkRestore" type="button" style="margin-top:8px">Восстановить из текста</button>
+  <p class="note">Лиды хранятся только в Safari на этом телефоне. Сохраняй копию раз в неделю — в «Файлы» или в «Заметки».</p>
   <h2>Данные</h2>
   <div class="row">
     <button id="exportCsv" type="button">Скачать CSV</button>
@@ -185,6 +202,26 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 let S = Object.assign({}, DEF, load("lf_settings", {}));
 let LEADS = load("lf_leads", []);
+for(const l of LEADS) if(l.status==="написал"&&!l.wroteAt) l.wroteAt=l.added||Date.now();
+const DAY=864e5;
+const isDue = l => l.status==="написал" && l.wroteAt && Date.now()-l.wroteAt>=3*DAY && !l.followedAt;
+const fmtDate = t => new Date(t).toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
+function markWrote(l){ if(l.status===STATUSES[0]) l.status="написал"; if(l.status==="написал"&&!l.wroteAt) l.wroteAt=Date.now() }
+function demoUrl(l){
+  const u=new URL("demo.html", location.href);
+  const p={n:l.name,k:l.niche,p:l.phone,a:l.address,ig:l.instagram,m:S.name,mc:S.phone||(S.tg?"Telegram "+S.tg:"")};
+  for(const [k,v] of Object.entries(p)) if(v) u.searchParams.set(k,v);
+  return u.href;
+}
+const prettyUrl = l => { try{ return decodeURI(demoUrl(l)) }catch{ return demoUrl(l) } };
+function demoMsg(l){
+  const formal=NICHES[l.niche].tone==="formal", you=formal?"Вас":"вас";
+  return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для «${l.name}» демо-версию сайта с онлайн-${["food","flowers","bakery"].includes(l.niche)?"заказом":"записью"} — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
+}
+function followMsg(l){
+  const formal=NICHES[l.niche].tone==="formal", idea=(l.ideas[0]?.t||"бот для заявок");
+  return `Добрый день! Писал ${formal?"Вам":"вам"} на днях про «${idea.toLowerCase()}» для «${l.name}». Собрал небольшое демо — можно посмотреть за минуту:\n${prettyUrl(l)}\n\nЕсли сейчас неактуально — без проблем, просто напишите.`;
+}
 let current = null;
 
 function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("show"),1800); }
@@ -473,11 +510,14 @@ function renderList(){
   $("#stats").innerHTML=`<div><b>${LEADS.length}</b><span>всего</span></div><div><b style="color:var(--hot)">${hot}</b><span>горячих</span></div><div><b>${done}</b><span>в работе</span></div>`;
   const used=[...new Set(LEADS.map(l=>l.niche))];
   const keep=fn; $("#fNiche").innerHTML=`<option value="">Все ниши</option>`+used.map(k=>`<option value="${k}">${esc(NICHES[k].name.split(",")[0])}</option>`).join(""); $("#fNiche").value=keep;
-  const rows=LEADS.filter(l=>(!fn||l.niche===fn)&&(!fs||l.status===fs)&&(!q||l.name.toLowerCase().includes(q))).sort((a,b)=>b.score-a.score);
+  const due=LEADS.filter(isDue).length;
+  $("#dueBtn").hidden=!due; $("#dueBtn").textContent=`Пора напомнить: ${due} ${plural(due,"компании","компаниям","компаниям")} →`;
+  $("#nudgeBtn").hidden=!(LEADS.length>=5&&(!S.lastBackup||Date.now()-S.lastBackup>7*DAY));
+  const rows=LEADS.filter(l=>(!fn||l.niche===fn)&&(!fs||(fs==="__due"?isDue(l):l.status===fs))&&(!q||l.name.toLowerCase().includes(q))).sort((a,b)=>b.score-a.score);
   $("#list").innerHTML=rows.length?rows.map(l=>`<button type="button" class="lead" data-id="${esc(l.id)}">
     <span class="score ${cls(l.score)}">${l.score}</span>
     <span><b>${esc(l.name)}</b><small>${esc(NICHES[l.niche].name.split(",")[0])}${l.address?" · "+esc(l.address):""}</small>
-    <span class="pills">${l.gaps.filter(g=>GAP_PILL[g]).map(g=>`<span class="pill">${GAP_PILL[g]}</span>`).join("")}<span class="st">${esc(l.status)}</span></span></span></button>`).join("")
+    <span class="pills">${l.gaps.filter(g=>GAP_PILL[g]).map(g=>`<span class="pill">${GAP_PILL[g]}</span>`).join("")}${isDue(l)?`<span class="pill hotp">пора напомнить</span>`:""}<span class="st">${esc(l.status)}${l.followedAt?" · напомнил":""}</span></span></span></button>`).join("")
     :`<p class="empty">${LEADS.length?"Ничего не найдено по фильтру":"Пока пусто. Запусти поиск на вкладке «Поиск»."}</p>`;
 }
 
@@ -501,6 +541,15 @@ function openLead(id){
   <p><span class="score ${cls(l.score)}" style="display:inline-grid;vertical-align:middle;margin-right:8px">${l.score}</span>${esc(N.name)}<br><small class="note">${esc(l.address)} · источник: ${esc(l.source)}</small></p>
   <div class="contacts">${btns}</div>
   <p class="note">${info||"Контактов в карточке нет — поищи в 2ГИС или Instagram."}</p>
+  ${followBox(l,wa)}
+  <div class="box"><h3>Демо-сайт для них</h3>
+  <p class="note">Мини-сайт с их названием и онлайн-${["food","flowers","bakery"].includes(l.niche)?"заказом":"записью"}. Отправь ссылку — так отвечают гораздо охотнее, чем на текст.</p>
+  <div class="contacts">
+    <a class="btn" href="${esc(demoUrl(l))}" target="_blank" rel="noopener">Открыть демо</a>
+    <button type="button" id="cpDemo">Копировать ссылку</button>
+    ${wa?`<a class="btn wa" data-demo="1" href="https://wa.me/${wa}?text=${encodeURIComponent(demoMsg(l))}" target="_blank" rel="noopener">Отправить демо в WhatsApp</a>`:""}
+    <button type="button" id="cpDemoMsg">Копировать сообщение с демо</button>
+  </div></div>
   <label for="stSel">Статус</label><select id="stSel">${STATUSES.map(s=>`<option ${s===l.status?"selected":""}>${s}</option>`).join("")}</select>
   <label for="notes">Заметки</label><textarea id="notes" placeholder="Например: владелец Айгерим, перезвонить в пятницу">${esc(l.notes)}</textarea>
   <h3>Чего не хватает</h3><ul>${l.gaps.map(g=>`<li>${esc(GAP_TEXT[g]||g)}</li>`).join("")}${!l.email?"<li>нет e-mail — пиши в WhatsApp/Instagram или звони</li>":""}</ul>
@@ -515,6 +564,18 @@ function openLead(id){
   <p class="note">Совет: добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>
   <div class="row" style="margin-top:16px"><button type="button" id="editLead">Изменить данные</button><button type="button" id="delLead">Удалить из списка</button></div>`;
   $("#sheet").classList.add("open"); $("#sheet").scrollTop=0;
+}
+function followBox(l,wa){
+  if(l.status!=="написал"||!l.wroteAt) return "";
+  const days=Math.floor((Date.now()-l.wroteAt)/DAY);
+  if(l.followedAt) return `<div class="box"><b>Напоминание отправлено ${fmtDate(l.followedAt)}.</b><p class="note" style="margin:4px 0 0">Больше не пишем — если ответят, поменяй статус.</p></div>`;
+  const head=isDue(l)?"Пора напомнить":"Напоминание";
+  const when=days>=3?`Написал ${days} ${plural(days,"день","дня","дней")} назад — самое время.`:`Написал ${days?days+" "+plural(days,"день","дня","дней")+" назад":"сегодня"}. Напомнить лучше через 3 дня — ${fmtDate(l.wroteAt+3*DAY)}.`;
+  return `<div class="box" style="${isDue(l)?"border-color:var(--brown)":""}"><h3>${head}</h3><p class="note">${when}</p>
+  <pre>${esc(followMsg(l))}</pre>
+  <div class="contacts">${wa?`<a class="btn wa" data-follow="1" href="https://wa.me/${wa}?text=${encodeURIComponent(followMsg(l))}" target="_blank" rel="noopener">Напомнить в WhatsApp</a>`:""}
+  <button type="button" id="cpFollow">Копировать напоминание</button>
+  <button type="button" id="markFollow">Отметить: напомнил</button></div></div>`;
 }
 /* ---------- ручное добавление / редактирование ---------- */
 function openForm(l){
@@ -575,7 +636,7 @@ function show(tab){
   for(const t of ["search","leads","settings"]) $("#tab-"+t).hidden=t!==tab;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   $("#hTitle").textContent=TITLES[tab][0]; $("#hSub").textContent=TITLES[tab][1];
-  if(tab==="leads") renderList(); scrollTo(0,0);
+  if(tab==="leads") renderList(); if(tab==="settings") bkInfo(); scrollTo(0,0);
 }
 document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.tab) });
 $("#niches").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; const k=b.dataset.k;
@@ -586,21 +647,51 @@ $("#src").onchange=()=>{ $("#csvBox").hidden=$("#src").value!=="csv" };
 $("#go").onclick=runSearch;
 $("#list").addEventListener("click",e=>{ const b=e.target.closest(".lead"); if(b) openLead(b.dataset.id) });
 ["#q","#fNiche","#fStatus"].forEach(s=>$(s).addEventListener("input",renderList));
-$("#fStatus").innerHTML+=STATUSES.map(s=>`<option>${s}</option>`).join("");
+$("#fStatus").innerHTML+=`<option value="__due">Пора напомнить</option>`+STATUSES.map(s=>`<option>${s}</option>`).join("");
+$("#dueBtn").onclick=()=>{ $("#fStatus").value="__due"; renderList() };
+$("#nudgeBtn").onclick=()=>{ show("settings"); setTimeout(()=>$("#bkInfo").scrollIntoView(),50) };
+
+/* ---------- резервная копия ---------- */
+function backupText(){ return JSON.stringify({app:"leads",v:1,saved:new Date().toISOString(),settings:S,leads:LEADS}) }
+function bkInfo(){ $("#bkInfo").textContent=S.lastBackup?`Последняя копия: ${fmtDate(S.lastBackup)}. Лидов сейчас: ${LEADS.length}.`:`Копия ещё не сохранялась. Лидов сейчас: ${LEADS.length}.` }
+function stampBackup(){ S.lastBackup=Date.now(); save("lf_settings",S); bkInfo(); renderList() }
+function restore(text){
+  let d; try{ d=JSON.parse(text) }catch{ toast("Это не файл копии"); return }
+  if(!d||!Array.isArray(d.leads)){ toast("В копии нет лидов"); return }
+  const byId=new Map(LEADS.map(l=>[l.id,l])); let n=0;
+  for(const l of d.leads){ if(!l||!l.id||!l.name) continue; if(!NICHES[l.niche]) l.niche="general"; byId.set(l.id,l); n++ }
+  LEADS=[...byId.values()]; save("lf_leads",LEADS);
+  if(d.settings&&typeof d.settings==="object"){ S=Object.assign({},DEF,d.settings,{lastBackup:Math.max(S.lastBackup||0,d.settings.lastBackup||0)||undefined}); save("lf_settings",S); for(const [id,k] of Object.entries(FIELDS)) document.getElementById(id).value=S[k]||"" }
+  updateNav(); renderList(); bkInfo(); toast(`Восстановлено лидов: ${n}`);
+}
+$("#bkSave").onclick=()=>{
+  S.lastBackup=Date.now(); save("lf_settings",S);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([backupText()],{type:"application/json"}));
+  a.download=`leads-backup-${new Date().toLocaleDateString("ru-RU").replace(/\./g,"-")}.json`; document.body.appendChild(a); a.click(); a.remove();
+  stampBackup(); toast("Копия сохранена в «Загрузки»");
+};
+$("#bkCopy").onclick=async()=>{ try{ S.lastBackup=Date.now(); await navigator.clipboard.writeText(backupText()); stampBackup(); toast("Скопировано — вставь в «Заметки»") }catch{ toast("Не удалось скопировать") } };
+$("#bkFile").onchange=async e=>{ const f=e.target.files[0]; if(f) restore(await f.text()); e.target.value="" };
+$("#bkRestore").onclick=()=>{ const t=$("#bkText").value.trim(); if(t){ restore(t); $("#bkText").value="" } };
 $("#back").onclick=closeLead;
 $("#addLead").onclick=()=>openForm(null);
 $("#shBody").addEventListener("click",e=>{
   if(!current) return;
-  if(e.target.id==="cpShort") copy(current.short);
+  if(e.target.id==="cpShort"){ copy(current.short); markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpBody") copy(current.body);
   if(e.target.id==="cpSubj") copy(current.subject);
   if(e.target.id==="editLead"){ openForm(current); return }
   if(e.target.id==="delLead"){ LEADS=LEADS.filter(x=>x!==current); save("lf_leads",LEADS); updateNav(); closeLead(); toast("Удалено") }
-  if(e.target.closest(".wa")&&current.status===STATUSES[0]){ current.status="написал"; save("lf_leads",LEADS) }
+  if(e.target.id==="cpDemo") copy(prettyUrl(current));
+  if(e.target.id==="cpDemoMsg"){ copy(demoMsg(current)); markWrote(current); save("lf_leads",LEADS) }
+  if(e.target.id==="cpFollow") copy(followMsg(current));
+  const wa=e.target.closest(".wa");
+  if(e.target.id==="markFollow"||(wa&&wa.dataset.follow)){ current.followedAt=Date.now(); save("lf_leads",LEADS); const id=current.id; setTimeout(()=>openLead(id),400); return }
+  if(wa){ markWrote(current); save("lf_leads",LEADS) }
 });
 $("#shBody").addEventListener("input",e=>{
   if(!current) return;
-  if(e.target.id==="stSel") current.status=e.target.value;
+  if(e.target.id==="stSel"){ current.status=e.target.value; if(current.status==="написал"&&!current.wroteAt) current.wroteAt=Date.now() }
   if(e.target.id==="notes") current.notes=e.target.value;
   save("lf_leads",LEADS);
 });

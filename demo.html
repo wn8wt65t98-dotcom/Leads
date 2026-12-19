@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Демо-сайт</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Дизайн доведён по методике unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 -->
+<style>
+:root{
+  --bg:#f7f4ee;--card:#fdfbf7;--raised:#efe9df;--line:rgba(31,27,22,.08);
+  --ink:#1f1b16;--ink2:#5e554a;--mute:#7b7266;
+  --acc:#c2185b;--acc-soft:rgba(194,24,91,.10);
+  --ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.strip{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;text-align:center;font-size:13px;color:var(--ink2);border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;gap:12px;height:64px}
+.mark{width:36px;height:36px;flex:none}
+nav b{font-weight:600;font-size:17px;line-height:1.2;flex:1}
+.navcta{color:var(--acc);font-weight:500;text-decoration:none;font-size:15px;white-space:nowrap}
+
+/* hero */
+.hero{display:grid;gap:40px;padding:40px 0 64px;align-items:center}
+@media(min-width:880px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:64px;padding:64px 0 96px}}
+h1{font-weight:500;font-size:clamp(36px,8vw,60px);line-height:1.05;letter-spacing:-.02em;margin:0 0 16px}
+.lead{font-size:18px;line-height:28px;color:var(--ink2);margin:0 0 32px;max-width:36rem}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:10px;border:0;
+  background:var(--acc);color:#fff;font:500 16px "Golos Text",system-ui,sans-serif;text-decoration:none;cursor:pointer;
+  transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover{filter:brightness(.94)}.btn:active{transform:scale(.98)}
+.btn.sec{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.facts{display:grid;gap:8px;margin:32px 0 0;padding:0;list-style:none;color:var(--ink2);font-size:15px}
+.facts li{display:flex;gap:10px;align-items:center}
+.facts svg{color:var(--mute)}
+
+/* телефон — главный момент */
+.phone{position:relative;justify-self:center;width:min(100%,340px);aspect-ratio:9/16;border-radius:44px;background:#1b1916;padding:12px;
+  box-shadow:0 24px 48px rgba(31,27,22,.18),0 2px 4px rgba(31,27,22,.08)}
+.screen{position:relative;height:100%;border-radius:32px;background:var(--card);overflow:hidden;display:flex;flex-direction:column}
+.sbar{display:flex;justify-content:space-between;padding:12px 24px 0;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.sapp{padding:96px 20px 16px;border-bottom:1px solid var(--line)}
+.sapp small{display:block;color:var(--mute);font-size:12px}
+.sapp b{font-weight:600;font-size:16px}
+.sbody{flex:1;padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.sbody .lbl{font-size:12px;color:var(--mute)}
+.sday{display:flex;gap:8px}
+.sday span{flex:1;text-align:center;padding:8px 0;border-radius:8px;background:var(--raised);font-size:12px;line-height:16px}
+.sday span.on{background:var(--ink);color:var(--card)}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slots span{text-align:center;padding:8px 0;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--line)}
+.slots .busy{color:var(--mute);background:var(--raised);box-shadow:none;text-decoration:line-through;text-decoration-color:rgba(31,27,22,.3)}
+.slots .on{background:var(--acc);color:#fff;box-shadow:none}
+.sbtn{margin:auto 0 0;padding:12px;border-radius:10px;background:var(--acc);color:#fff;text-align:center;font-size:14px;font-weight:500}
+.notif{position:absolute;left:12px;right:12px;top:44px;background:rgba(253,251,247,.97);border-radius:20px;padding:12px 16px;
+  box-shadow:0 8px 24px rgba(31,27,22,.16),0 0 0 1px var(--line);display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 12px;
+  animation:drop .5s var(--ease) .9s both}
+.notif .tg{grid-row:span 2;width:32px;height:32px;border-radius:8px;background:#2aabee;display:grid;place-items:center;color:#fff}
+.notif .tg svg{width:16px;height:16px}
+.notif b{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.notif b span{font-weight:400;color:var(--mute);font-size:12px}
+.notif p{margin:0;font-size:13px;line-height:18px;color:var(--ink2)}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+/* услуги */
+section h2{font-weight:500;font-size:clamp(28px,5vw,36px);line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}
+section .sub{color:var(--ink2);margin:0 0 24px}
+.svc{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.svc li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.svc b{font-weight:500}
+.svc small{color:var(--mute);font-size:14px;grid-column:1}
+.svc .pr{grid-row:1;grid-column:2;font-variant-numeric:tabular-nums;font-weight:500;text-align:right}
+.note{color:var(--mute);font-size:13px;margin:12px 0 0}
+.cols{display:grid;gap:64px;padding:0 0 96px}
+@media(min-width:880px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:64px;align-items:start}}
+
+/* запись */
+#book{background:var(--card);border-radius:16px;padding:24px;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(31,27,22,.05)}
+#book h2{font-size:28px}
+label,.lbl2{display:block;font-size:14px;color:var(--ink2);margin:20px 0 8px}
+select,input{width:100%;height:48px;font:16px "Golos Text",system-ui,sans-serif;padding:0 12px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.days button{flex:none;scroll-snap-align:start;width:64px;height:56px;border-radius:10px;border:0;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);
+  font:400 13px/16px "Golos Text",system-ui,sans-serif;color:var(--ink);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.days button b{display:block;font-weight:500;font-size:15px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grid button{height:44px;border-radius:10px;border:0;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:400 15px "Golos Text",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.grid button:disabled{background:var(--raised);box-shadow:none;color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(31,27,22,.3);cursor:default}
+.days button[aria-pressed=true],.grid button[aria-pressed=true]{background:var(--acc);color:#fff;box-shadow:none}
+.hint{grid-column:1/-1;color:var(--mute);font-size:14px;margin:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item b{font-weight:500;display:block}.item small{color:var(--mute);font-size:14px}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:40px;height:40px;border-radius:10px;border:0;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:500 18px "Golos Text";color:var(--ink);cursor:pointer}
+.qty b{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
+.total{font-weight:500;font-size:18px;margin:16px 0 0;font-variant-numeric:tabular-nums}
+.err{color:#dc2626;font-size:14px;margin:12px 0 0;min-height:20px}
+#send{width:100%;margin-top:8px}
+#ok{display:none}
+#ok h2{margin-bottom:8px}
+.tgmsg{margin:20px 0;border-radius:12px;background:var(--bg);padding:16px}
+.tgmsg small{display:block;color:var(--mute);font-size:13px;margin-bottom:12px}
+.bub{background:var(--card);border-radius:12px 12px 12px 4px;padding:12px 16px;font-size:15px;line-height:22px;box-shadow:0 1px 2px rgba(31,27,22,.06);white-space:pre-line}
+.bub .t{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px}
+.bub .t svg{width:16px;height:16px;color:var(--acc)}
+.bub .k{display:flex;gap:8px;margin-top:12px}
+.bub .k span{flex:1;text-align:center;padding:8px;border-radius:8px;background:var(--raised);font-size:14px;font-weight:500}
+
+footer{border-top:1px solid var(--line);padding:32px 0 calc(40px + env(safe-area-inset-bottom));color:var(--ink2);font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+footer b{color:var(--ink);font-weight:500}
+.maker{margin-top:16px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.notif{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="strip" id="strip">Демо-версия сайта</div>
+<div class="wrap">
+  <nav><span id="mark"></span><b id="navName"></b><a class="navcta" href="#book" id="navCta"></a></nav>
+
+  <header class="hero">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lead" id="lead"></p>
+      <div class="actions"><a class="btn" href="#book" id="heroCta"></a><a class="btn sec" href="#svc">Цены</a></div>
+      <ul class="facts" id="facts"></ul>
+    </div>
+    <div class="phone" aria-hidden="true">
+      <div class="screen">
+        <div class="sbar"><span id="pTime">9:41</span><span>LTE</span></div>
+        <div class="sapp"><small id="pName"></small><b id="pTitle"></b></div>
+        <div class="sbody" id="pBody"></div>
+        <div class="notif">
+          <span class="tg"><svg class="i" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span>
+          <b><span style="color:var(--ink);font-weight:600;font-size:13px" id="nTitle"></span><span>сейчас</span></b>
+          <p id="nText"></p>
+        </div>
+      </div>
+    </div>
+  </header>
+</div>
+
+<div class="wrap">
+  <div class="cols">
+    <section id="svc">
+      <h2>Услуги и цены</h2>
+      <p class="sub" id="svcSub"></p>
+      <ul class="svc" id="svcList"></ul>
+      <p class="note">Цены в демо примерные — на настоящем сайте будут ваши</p>
+    </section>
+    <section id="book"><div id="form"></div><div id="ok"></div></section>
+  </div>
+</div>
+
+<footer><div class="wrap">
+  <div class="row"><span id="foot"></span><span id="foot2"></span></div>
+  <div class="maker" id="maker"></div>
+</div></footer>
+
+<script>
+{
+/* --- ниши: тексты, форма знака, цвет (контраст с белым ≥ 4.5:1) --- */
+const D={
+ beauty:{s:"Запишитесь к мастеру онлайн за полминуты — даже ночью, когда администратор не на связи",cta:"Записаться",mode:"book",c:"#c2185b",shape:"arch",
+  items:[["Мужская стрижка",5000,"45 минут"],["Женская стрижка",8000,"60 минут"],["Маникюр с покрытием",7000,"90 минут"],["Окрашивание",18000,"от 2 часов"]]},
+ auto:{s:"Выберите услугу и время — машину примут без очереди, а статус ремонта придёт в Telegram",cta:"Записаться на сервис",mode:"book",c:"#bf360c",shape:"square",
+  items:[["Замена масла",6000,"30 минут"],["Шиномонтаж R13–R16",8000,"40 минут"],["Компьютерная диагностика",5000,"30 минут"],["Развал-схождение",9000,"45 минут"]]},
+ dental:{s:"Запишитесь на приём онлайн — напомним за день и за два часа до визита",cta:"Записаться на приём",mode:"book",c:"#00796b",shape:"circle",
+  items:[["Консультация",3000,"20 минут"],["Профгигиена",15000,"60 минут"],["Лечение кариеса",18000,"от 60 минут"],["Отбеливание",45000,"90 минут"]]},
+ food:{s:"Закажите на вынос или с доставкой прямо здесь, без комиссии агрегаторов",cta:"Сделать заказ",mode:"order",c:"#c24400",shape:"arch",
+  items:[["Капучино",1300,"300 мл"],["Круассан",900,"свежая выпечка"],["Бизнес-ланч",2900,"суп, горячее и напиток"],["Чизкейк",1600,"порция"]]},
+ fitness:{s:"Расписание и запись на занятия онлайн, первое занятие бесплатно",cta:"Записаться на пробное",mode:"book",c:"#283593",shape:"circle",
+  items:[["Пробное занятие",0,"бесплатно"],["Разовое посещение",3000,"любое направление"],["Абонемент на 8 занятий",18000,"месяц"],["Персональная тренировка",8000,"60 минут"]]},
+ flowers:{s:"Выберите букет, время доставки и текст открытки — пришлём фото букета перед отправкой",cta:"Заказать букет",mode:"order",c:"#ad1457",shape:"arch",
+  items:[["Букет «Нежность»",15000,"15 роз"],["Букет «Весна»",12000,"сезонные цветы"],["Коробка с пионами",22000,"премиум"],["Открытка",500,"ваш текст"]]},
+ bakery:{s:"Соберите торт онлайн — вес, начинка, дата. Свежая выпечка каждое утро",cta:"Заказать",mode:"order",c:"#8d5524",shape:"arch",
+  items:[["Медовик, 1 кг",9000,"классика"],["Торт на заказ, 1 кг",12000,"ваш декор"],["Самса",600,"горячая"],["Набор пирожных",5000,"6 штук"]]},
+ realty:{s:"Оставьте параметры — пришлём новые подходящие квартиры сразу после появления",cta:"Записаться на просмотр",mode:"book",c:"#1565c0",shape:"square",
+  items:[["Подбор квартиры",0,"бесплатно"],["Просмотр объекта",0,"с агентом"],["Оценка квартиры",15000,"выезд специалиста"],["Сопровождение сделки",150000,"под ключ"]]},
+ legal:{s:"Запишитесь на консультацию онлайн, документы можно прислать заранее",cta:"Записаться на консультацию",mode:"book",c:"#37474f",shape:"square",
+  items:[["Первичная консультация",10000,"30 минут"],["Регистрация ИП или ТОО",30000,"под ключ"],["Ведение бухгалтерии",40000,"в месяц"],["Составление договора",20000,"от"]]},
+ hotel:{s:"Бронируйте напрямую, без комиссии площадок. Ответим на вопросы круглосуточно",cta:"Забронировать",mode:"book",c:"#00695c",shape:"square",
+  items:[["Стандарт",18000,"за ночь"],["Комфорт",25000,"за ночь"],["Семейный",32000,"за ночь"],["Трансфер",6000,"из аэропорта"]]},
+ pets:{s:"Запись к врачу или грумеру онлайн и напоминания о прививках",cta:"Записаться",mode:"book",c:"#2e7d32",shape:"circle",
+  items:[["Приём ветеринара",6000,"осмотр"],["Вакцинация",8000,"с отметкой в паспорте"],["Груминг",12000,"от, зависит от породы"],["Стрижка когтей",2000,"10 минут"]]},
+ education:{s:"Запишитесь на бесплатный пробный урок и узнайте свой уровень",cta:"Записаться на пробный",mode:"book",c:"#6a1b9a",shape:"circle",
+  items:[["Пробный урок",0,"бесплатно"],["Групповые занятия",25000,"8 уроков"],["Индивидуально",6000,"60 минут"],["Подготовка к экзамену",40000,"месяц"]]},
+ repair:{s:"Узнайте цену по модели и оставьте заявку — статус ремонта придёт в Telegram",cta:"Оставить заявку",mode:"book",c:"#455a64",shape:"square",
+  items:[["Диагностика",0,"бесплатно"],["Замена экрана",15000,"от"],["Замена батареи",9000,"от"],["Чистка ноутбука",8000,"с заменой пасты"]]},
+ laundry:{s:"Курьер заберёт вещи и привезёт обратно, статус заказа — в Telegram",cta:"Вызвать курьера",mode:"book",c:"#0277bd",shape:"square",
+  items:[["Пуховик",6000,"химчистка"],["Костюм",5000,"2 предмета"],["Ковёр, м²",1500,"с вывозом"],["Диван",15000,"на дому"]]},
+ furniture:{s:"Узнайте примерную цену онлайн и запишитесь на бесплатный замер",cta:"Записаться на замер",mode:"book",c:"#5d4037",shape:"square",
+  items:[["Замер",0,"бесплатно"],["Кухня, погонный метр",120000,"от"],["Шкаф-купе",180000,"от"],["Прихожая",150000,"от"]]},
+ general:{s:"Узнайте цены и оставьте заявку онлайн — ответим в течение 15 минут",cta:"Оставить заявку",mode:"book",c:"#c2185b",shape:"square",
+  items:[["Консультация",0,"бесплатно"],["Услуга 1",10000,"от"],["Услуга 2",20000,"от"],["Услуга 3",30000,"от"]]}
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const P=new URLSearchParams(location.search);
+const name=(P.get("n")||"Ваша компания").slice(0,80), k=D[P.get("k")]?P.get("k"):"general", N=D[k];
+const phone=P.get("p")||"", addr=P.get("a")||"", ig=P.get("ig")||"", maker=P.get("m")||"", mc=P.get("mc")||"";
+const money=v=>v?v.toLocaleString("ru-RU")+" ₸":"бесплатно";
+const root=document.documentElement.style; root.setProperty("--acc",N.c);
+root.setProperty("--acc-soft",N.c+"1a");
+document.title=name+" — демо-сайт";
+
+/* --- монограмма (принципы logo-design: одна буква самого узнаваемого слова, своя форма, один цвет, читается в 16px) --- */
+const GENERIC=/^(салон|студия|кафе|кофейня|ресторан|бар|стоматология|клиника|центр|медцентр|барбершоп|магазин|сто|автосервис|отель|гостиница|хостел|школа|ателье|ип|тоо|ооо|демо|the|cafe|studio|salon|coffee|beauty|clinic|hotel|hostel|barbershop|shop)$/i;
+function initial(n){
+  const words=n.replace(/[«»"'“”„()]/g," ").split(/[\s\-–—,.]+/).filter(Boolean);
+  const w=words.find(x=>!GENERIC.test(x)&&/\p{L}/u.test(x))||words[0]||"•";
+  return (w.match(/\p{L}|\d/u)||["•"])[0].toUpperCase();
+}
+function mark(n,color,shape,size){
+  const L=esc(initial(n));
+  const base=shape==="arch"?`<path d="M4 38V20a16 16 0 0 1 32 0v18z" fill="${color}"/>`
+    :shape==="circle"?`<circle cx="20" cy="20" r="18" fill="${color}"/>`
+    :`<rect x="2" y="2" width="36" height="36" rx="10" fill="${color}"/>`;
+  const y=shape==="arch"?28.5:27.5;
+  return `<svg class="mark" viewBox="0 0 40 40" width="${size}" height="${size}" role="img" aria-label="${esc(n)}">${base}<text x="20" y="${y}" text-anchor="middle" font-family="Golos Text,system-ui,sans-serif" font-weight="600" font-size="21" fill="#fff">${L}</text></svg>`;
+}
+$("#mark").innerHTML=mark(name,N.c,N.shape,36);
+let link=document.createElement("link"); link.rel="icon"; link.href="data:image/svg+xml,"+encodeURIComponent(mark(name,N.c,N.shape,64).replace('class="mark" ','xmlns="http://www.w3.org/2000/svg" ')); document.head.appendChild(link);
+
+/* --- шапка и первый экран --- */
+$("#strip").textContent=`Демо-версия сайта для «${name}» — так он может выглядеть`;
+$("#navName").textContent=name; $("#navCta").textContent=N.cta; $("#heroCta").textContent=N.cta;
+$("#h1").textContent=name; $("#lead").textContent=N.s;
+const I={pin:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ cam:'<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+$("#facts").innerHTML=[addr&&`<li>${ic("pin")}${esc(addr)}</li>`,phone&&`<li>${ic("phone")}${esc(phone)}</li>`,ig&&`<li>${ic("cam")}${esc(ig)}</li>`,`<li>${ic("clock")}${N.mode==="order"?"Заказ":"Запись"} онлайн круглосуточно</li>`].filter(Boolean).join("");
+
+/* --- телефон: тот же сценарий, что в форме ниже --- */
+const now=new Date(); $("#pTime").textContent=now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
+$("#pName").textContent=name; $("#pTitle").textContent=N.mode==="order"?"Ваш заказ":N.cta;
+const firstPaid=N.items.find(x=>x[1])||N.items[0];
+if(N.mode==="order"){
+  $("#pBody").innerHTML=N.items.slice(0,2).map(([t,p],i)=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(t)}</span><span style="font-variant-numeric:tabular-nums">${i<2?"1 × ":""}${money(p)}</span></div>`).join("")
+   +`<div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;color:var(--ink2)"><span>Когда</span><span>сегодня к 13:00</span></div><div style="display:flex;justify-content:space-between;font-size:13px;padding:0 0 8px;color:var(--ink2)"><span>Получение</span><span>самовывоз</span></div><div class="sbtn">Оформить · ${(N.items[0][1]+N.items[1][1]).toLocaleString("ru-RU")} ₸</div>`;
+  $("#nTitle").textContent="Новый заказ"; $("#nText").textContent=`${N.items[0][0]}, ${N.items[1][0].toLowerCase()} · к 13:00 · Ерлан`;
+}else{
+  $("#pBody").innerHTML=`<span class="lbl">${esc(firstPaid[0])}</span>
+   <div class="sday"><span>Сегодня</span><span class="on">Завтра</span><span>${["вс","пн","вт","ср","чт","пт","сб"][(now.getDay()+2)%7]}</span></div>
+   <div class="slots"><span class="busy">10:00</span><span class="on">11:00</span><span>12:00</span><span class="busy">13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span class="busy">17:00</span><span>18:00</span></div>
+   <div class="sbtn">Подтвердить запись</div>`;
+  $("#nTitle").textContent=k==="hotel"?"Новая бронь":"Новая запись"; $("#nText").textContent=`${firstPaid[0]} · завтра в 11:00 · Айгерим`;
+}
+
+/* --- услуги --- */
+$("#svcSub").textContent=N.mode==="order"?"Можно заказать прямо на сайте":"Можно записаться прямо на сайте";
+$("#svcList").innerHTML=N.items.map(([t,p,d])=>`<li><b>${esc(t)}</b><span class="pr">${money(p)}</span><small>${esc(d)}</small></li>`).join("");
+
+/* --- форма --- */
+const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
+const wd=d=>["вс","пн","вт","ср","чт","пт","сб"][d.getDay()];
+const dTop=(d,i)=>i===0?"Сегодня":i===1?"Завтра":wd(d);
+const dLabel=(d,i)=>i===0?"сегодня":i===1?"завтра":wd(d)+", "+d.getDate();
+let seed=0; for(const ch of name) seed=(seed*31+ch.codePointAt(0))>>>0;
+const busy=(di,h)=>((seed>>((di*3+h)%24))&1)===1&&((di+h)%3!==0);
+const HOURS=[10,11,12,13,14,15,16,17,18,19,20,21];
+let st={day:-1,time:"",cart:{}};
+const dayBtns=n=>days.slice(0,n).map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="false">${dTop(d,i)}<b>${d.getDate()}</b></button>`).join("");
+function contact(){
+  return `<label for="cName">Ваше имя</label><input id="cName" autocomplete="name" placeholder="Айгерим">
+  <label for="cPhone">Телефон</label><input id="cPhone" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __">
+  <p class="err" id="err" role="alert"></p>
+  <button class="btn" type="button" id="send">${N.mode==="order"?"Оформить заказ":"Подтвердить запись"}</button>`;
+}
+function bookForm(){
+  return `<h2>${esc(N.cta)}</h2>
+  <label for="svcSel">${k==="hotel"?"Номер":"Услуга"}</label>
+  <select id="svcSel">${N.items.map(([t,p],i)=>`<option value="${i}">${esc(t)} — ${money(p)}</option>`).join("")}</select>
+  <span class="lbl2">${k==="hotel"?"Дата заезда":"День"}</span><div class="days" id="days">${dayBtns(7)}</div>
+  ${k!=="hotel"?`<span class="lbl2">Время</span><div class="grid" id="times"><p class="hint">Сначала выберите день</p></div>`:""}
+  ${contact()}`;
+}
+function orderForm(){
+  return `<h2>${esc(N.cta)}</h2>
+  <div>${N.items.map(([t,p,d],i)=>`<div class="item"><div><b>${esc(t)}</b><small>${esc(d)} · ${money(p)}</small></div>
+  <div class="qty"><button type="button" data-m="${i}" aria-label="Убрать">−</button><b id="q${i}">0</b><button type="button" data-p="${i}" aria-label="Добавить">+</button></div></div>`).join("")}</div>
+  <p class="total" id="total">Итого 0 ₸</p>
+  <span class="lbl2">Когда</span><div class="days" id="days">${dayBtns(3)}</div>
+  <label for="addr">Адрес доставки или «самовывоз»</label><input id="addr" placeholder="ул. Абая, 10, кв. 5">
+  ${contact()}`;
+}
+const total=()=>Object.entries(st.cart).reduce((s,[i,q])=>s+N.items[i][1]*q,0);
+function renderTimes(){
+  const t=$("#times"); if(!t) return; const h=new Date().getHours();
+  t.innerHTML=HOURS.map(x=>{const v=x+":00", off=busy(st.day,x)||(st.day===0&&x<=h);
+    return `<button type="button" data-t="${v}" aria-pressed="${st.time===v}" ${off?"disabled":""}>${v}</button>`}).join("");
+}
+const render=()=>{ $("#form").innerHTML=N.mode==="order"?orderForm():bookForm() };
+render();
+$("#form").addEventListener("click",e=>{
+  const d=e.target.closest("[data-d]"), t=e.target.closest("[data-t]"), pl=e.target.closest("[data-p]"), mi=e.target.closest("[data-m]");
+  if(d){ st.day=+d.dataset.d; st.time=""; document.querySelectorAll("#days button").forEach(b=>b.setAttribute("aria-pressed",b===d)); renderTimes() }
+  if(t){ st.time=t.dataset.t; document.querySelectorAll("#times button").forEach(b=>b.setAttribute("aria-pressed",b===t)) }
+  if(pl||mi){ const i=(pl||mi).dataset[pl?"p":"m"]; st.cart[i]=Math.max(0,(st.cart[i]||0)+(pl?1:-1)); $("#q"+i).textContent=st.cart[i]; $("#total").textContent="Итого "+total().toLocaleString("ru-RU")+" ₸" }
+  if(e.target.closest("#send")) submit();
+});
+function submit(){
+  const err=$("#err"), nm=$("#cName").value.trim(), ph=$("#cPhone").value.trim();
+  if(N.mode==="order"&&!total()){ err.textContent="Добавьте хотя бы одну позицию"; return }
+  if(st.day<0){ err.textContent="Выберите день"; return }
+  if($("#times")&&!st.time){ err.textContent="Выберите время"; return }
+  if(!nm||ph.replace(/\D/g,"").length<10){ err.textContent="Укажите имя и телефон"; return }
+  const when=dLabel(days[st.day],st.day)+(st.time?" в "+st.time:"");
+  const lines=N.mode==="order"
+    ? Object.entries(st.cart).filter(([,q])=>q).map(([i,q])=>`${N.items[i][0]} × ${q}`).join("\n")+`\nИтого ${total().toLocaleString("ru-RU")} ₸\nАдрес: ${$("#addr").value.trim()||"самовывоз"}`
+    : N.items[$("#svcSel").value][0];
+  const ok=$("#ok"); $("#form").style.display="none"; ok.style.display="block";
+  ok.innerHTML=`<h2>${N.mode==="order"?"Заказ принят":k==="hotel"?"Номер забронирован":"Вы записаны"}</h2>
+  <p style="color:var(--ink2);margin:0">${esc(nm)}, ${N.mode==="order"?"заказ":"запись"} на ${esc(when)}. Пришлём подтверждение и напомним заранее.</p>
+  <div class="tgmsg"><small>Так заявка придёт владельцу «${esc(name)}» в Telegram</small>
+   <div class="bub"><div class="t"><svg class="i" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>${N.mode==="order"?"Новый заказ":"Новая запись"}</div>${esc(lines)}
+Когда: ${esc(when)}
+Клиент: ${esc(nm)}, <span style="white-space:nowrap">${esc(ph)}</span><div class="k"><span>Подтвердить</span><span>Перенести</span></div></div></div>
+  <p class="note">Это демо — заявка никуда не отправлена</p>
+  <button class="btn sec" type="button" id="again" style="margin-top:16px">Попробовать ещё раз</button>`;
+  $("#again").onclick=()=>{ ok.style.display="none"; $("#form").style.display="block"; st={day:-1,time:"",cart:{}}; render() };
+  ok.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
+}
+
+/* --- подвал --- */
+$("#foot2").textContent=N.mode==="order"?"Онлайн-заказ круглосуточно":"Онлайн-запись круглосуточно";
+$("#foot").innerHTML=`<b>${esc(name)}</b>${addr?" · "+esc(addr):""}${phone?" · "+esc(phone):""}`;
+$("#maker").textContent=maker?`Демо подготовил ${maker}${mc?" · "+mc:""}. Сделаем такой сайт и Telegram-бота под вас — с вашими ценами, фото и записью`:"Демо-версия. Сделаем такой сайт и Telegram-бота под вас";
+}
+</script>
+</body>
+</html>
