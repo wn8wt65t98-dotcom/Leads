@@ -232,6 +232,24 @@ const P=DM.byId[get("v")]||DM.detect(name,niche,get("t"));
 const gaps=get("g")?DM.codeToGaps(get("g")):["no_site","no_telegram"];
 const expired=D0.e&&DM.today()>+D0.e;
 
+/* --- уведомления автору демо: открыли, сколько смотрели, оставили заявку --- */
+const RAW=Q.get("d"), SIG=Q.get("s"), NT=!!(DM.NOTIFY&&RAW&&SIG);
+const T0=Date.now(); let MID=null, maxScroll=0, calcUsed=false, formTouched=false, leftSent=false;
+function ping(o,beacon){
+  if(!NT) return Promise.resolve({});
+  const body=JSON.stringify(Object.assign({d:RAW,s:SIG},o));
+  if(beacon&&navigator.sendBeacon){ navigator.sendBeacon(DM.NOTIFY+"/e",new Blob([body],{type:"text/plain"})); return Promise.resolve({}) }
+  return fetch(DM.NOTIFY+"/e",{method:"POST",headers:{"Content-Type":"text/plain"},body,keepalive:true}).then(r=>r.json()).catch(()=>({}));
+}
+if(NT){
+  ping({t:expired?"expired":"open"}).then(r=>{ MID=r&&r.mid });
+  addEventListener("scroll",()=>{ const h=document.documentElement.scrollHeight-innerHeight; if(h>0) maxScroll=Math.max(maxScroll,Math.round(scrollY/h*100)) },{passive:true});
+  const left=()=>{ if(leftSent||!MID) return; const secs=Math.round((Date.now()-T0)/1000); if(secs<3) return; leftSent=true;
+    ping({t:"left",mid:MID,secs,scroll:maxScroll,calc:calcUsed,formTouched},true) };
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") left() });
+  addEventListener("pagehide",left);
+}
+
 /* --- тема, шрифт, цвет --- */
 const FONTS={clinic:"Manrope:wght@400;500;600",night:"Oswald:wght@400;500",linen:"Playfair+Display:wght@400;500",fresh:"Rubik:wght@400;500",bold:"Unbounded:wght@400;500",office:"PT+Serif:wght@400;700"};
 document.documentElement.dataset.th=P.th;
@@ -388,7 +406,8 @@ if(P.h==="calc"){ const x=P.x; let o=0;
     $("#ct").textContent="≈ "+money(t);
     calcText=`${x.opt[o]}, ${$("#cv").textContent}, расчёт ≈ ${money(t)}` };
   $("#calc").addEventListener("click",e=>{ const b=e.target.closest("[data-o]"); if(!b) return; o=+b.dataset.o; document.querySelectorAll("#calc [data-o]").forEach(z=>z.setAttribute("aria-pressed",z===b)); upd() });
-  $("#cr").addEventListener("input",upd); upd();
+  $("#cr").addEventListener("input",()=>{ calcUsed=true; upd() }); upd();
+  $("#calc").addEventListener("click",e=>{ if(e.target.closest("[data-o]")) calcUsed=true });
   $("#calcGo").addEventListener("click",()=>setTimeout(()=>{ const t=$("#desc"); if(t&&!t.dataset.touched) t.value=calcText },50));
 }
 
@@ -404,7 +423,8 @@ const dayBtns=n=>days.slice(0,n).map((d,i)=>`<button type="button" data-d="${i}"
 const contact=()=>`<label for="cName">Ваше имя</label><input id="cName" autocomplete="name" placeholder="Айгерим">
   <label for="cPhone">Телефон</label><input id="cPhone" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __">
   <p class="err" id="err" role="alert"></p>
-  <button class="btn" type="button" id="send">${isOrder?"Оформить заказ":isStay?"Забронировать":isReq?"Отправить заявку":"Подтвердить запись"}</button>`;
+  <button class="btn" type="button" id="send">${isOrder?"Оформить заказ":isStay?"Забронировать":isReq?"Отправить заявку":"Подтвердить запись"}</button>
+  ${NT?`<p class="note">Это демо: ${isOrder?"заказ":"заявка"} придёт автору демо${maker?" — "+esc(maker):""}, а не в «${esc(name)}»</p>`:""}`;
 const select=(id,label,list)=>`<label for="${id}">${label}</label><select id="${id}">${list.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join("")}</select>`;
 function formHtml(){
   const h=`<h2>${esc(P.cta)}</h2>`;
@@ -435,7 +455,7 @@ function renderTimes(){
 }
 const renderForm=()=>{ $("#form").innerHTML=formHtml(); if(isStay){ $("#unit").onchange=stayUpd; stayUpd() } };
 renderForm();
-$("#form").addEventListener("input",e=>{ if(e.target.id==="desc") e.target.dataset.touched=1 });
+$("#form").addEventListener("input",e=>{ formTouched=true; if(e.target.id==="desc") e.target.dataset.touched=1 });
 $("#form").addEventListener("click",e=>{
   const d=e.target.closest("[data-d]"), t=e.target.closest("[data-t]"), pl=e.target.closest("[data-p]"), mi=e.target.closest("[data-m]");
   if(d){ st.day=+d.dataset.d; st.time=""; document.querySelectorAll("#days button").forEach(b=>b.setAttribute("aria-pressed",b===d)); renderTimes() }
@@ -459,6 +479,7 @@ function submit(){
   else if(isReq) lines=P.it[$("#svcSel").value][0]+($("#desc").value.trim()?"\n"+$("#desc").value.trim():"");
   else lines=(isClass?classes:P.it.map(x=>x[0]))[$("#svcSel").value];
   const head=isOrder?"Новый заказ":isStay?"Новая бронь":isReq?"Новая заявка":"Новая запись";
+  ping({t:"form",f:{what:lines,when,name:nm,phone:ph}});
   const ok=$("#ok"); $("#form").style.display="none"; ok.style.display="block";
   ok.innerHTML=`<h2>${isOrder?"Заказ принят":isStay?"Бронь принята":isReq?"Заявка отправлена":"Вы записаны"}</h2>
   <p style="color:var(--ink2);margin:0">${esc(nm)}, ${isReq?"свяжемся с вами в течение 15 минут":isStay?"даты "+esc(when)+". Пришлём подтверждение в Telegram или WhatsApp":"ждём вас "+esc(when)+". Пришлём подтверждение и напомним заранее"}.</p>
@@ -466,7 +487,7 @@ function submit(){
    <div class="bub"><div class="t">${ic("bell")}${head}</div>${esc(lines)}
 Когда: ${esc(when)}
 Клиент: ${esc(nm)}, <span style="white-space:nowrap">${esc(ph)}</span><div class="k"><span>Подтвердить</span><span>${isReq?"Позвонить":"Перенести"}</span></div></div></div>
-  <p class="note">Это демо — ${isOrder?"заказ":"заявка"} никуда не отправлен${isOrder?"":"а"}</p>
+  <p class="note">${NT?`Это демо — ${isOrder?"заказ":"заявку"} получил автор демо${maker?" "+esc(maker):""}`:`Это демо — ${isOrder?"заказ":"заявка"} никуда не отправлен${isOrder?"":"а"}`}</p>
   <button class="btn sec" type="button" id="again" style="margin-top:16px">Попробовать ещё раз</button>`;
   $("#again").onclick=()=>{ ok.style.display="none"; $("#form").style.display="block"; st={day:-1,time:"",cart:{},nights:2}; renderForm() };
   ok.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
