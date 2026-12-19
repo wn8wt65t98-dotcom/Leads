@@ -1,0 +1,118 @@
+/* Уведомления о демо-сайтах в Telegram.
+   Хранит в KV: cfg {token, chat, key} и последние события (events).
+   Маршруты:
+     POST /setup   {token, key}             — подключить бота (из приложения)
+     POST /e       {d, s, t, ...}           — событие с демо-сайта: open | left | form | expired
+     GET  /events?k=KEY&since=TS            — события для приложения
+   Тело запросов — JSON в text/plain, чтобы браузер не делал предварительный запрос. */
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+const out = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+const enc = s => new TextEncoder().encode(s);
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const today = () => Math.floor(Date.now() / 864e5);
+
+function dec(s) {
+  try { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const t = atob(s);
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0)))); } catch { return null }
+}
+async function sign(key, d) {
+  const k = await crypto.subtle.importKey("raw", enc(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64u(await crypto.subtle.sign("HMAC", k, enc(d))).slice(0, 22);
+}
+async function tg(token, method, body) {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return await r.json();
+  } catch (e) { return { ok: false, description: String(e) } }
+}
+const mins = s => { s = Math.max(0, Math.round(s)); return s < 60 ? `${s} с` : `${Math.floor(s / 60)} мин ${s % 60} с` };
+const clip = (s, n = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+async function body(req) { try { return JSON.parse(await req.text()) } catch { return {} } }
+async function limited(env, key, ttl) {           // true — если такое событие уже было недавно
+  if (await env.KV.get("rl:" + key)) return true;
+  await env.KV.put("rl:" + key, "1", { expirationTtl: Math.max(60, ttl) });
+  return false;
+}
+async function remember(env, ev) {
+  const list = (await env.KV.get("events", "json")) || [];
+  list.unshift(ev); await env.KV.put("events", JSON.stringify(list.slice(0, 300)));
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+
+    if (url.pathname === "/setup" && req.method === "POST") {
+      const b = await body(req);
+      if (!b.token || !b.key || String(b.key).length < 20) return out({ ok: false, error: "Нет токена или ключа" }, 400);
+      const cur = await env.KV.get("cfg", "json");
+      if (cur && cur.key !== b.key && cur.token !== b.token) return out({ ok: false, error: "Уведомления уже подключены к другому боту. Вставь тот же токен, чтобы переподключить" }, 403);
+      const me = await tg(b.token, "getMe", {});
+      if (!me.ok) return out({ ok: false, error: "Токен не подходит — скопируй его из @BotFather ещё раз" }, 400);
+      const up = await tg(b.token, "getUpdates", { limit: 100 });
+      const msgs = (up.result || []).map(u => u.message || u.edited_message).filter(m => m && m.chat && m.chat.type === "private");
+      const chat = msgs.length ? msgs[msgs.length - 1].chat.id : cur && cur.token === b.token ? cur.chat : null;
+      if (!chat) return out({ ok: false, error: `Открой бота @${me.result.username} в Telegram, нажми Start и попробуй ещё раз` }, 400);
+      const hi = await tg(b.token, "sendMessage", { chat_id: chat, text: "Уведомления подключены.\nСюда будут приходить сообщения, когда компания откроет демо-сайт или оставит в нём заявку." });
+      if (!hi.ok) return out({ ok: false, error: "Бот не может написать тебе — нажми Start в боте" }, 400);
+      await env.KV.put("cfg", JSON.stringify({ token: b.token, chat, key: b.key }));
+      return out({ ok: true, bot: me.result.username });
+    }
+
+    if (url.pathname === "/events" && req.method === "GET") {
+      const cfg = await env.KV.get("cfg", "json");
+      if (!cfg || url.searchParams.get("k") !== cfg.key) return out({ ok: false }, 403);
+      const since = +url.searchParams.get("since") || 0;
+      const list = ((await env.KV.get("events", "json")) || []).filter(e => e.at > since);
+      return out({ ok: true, events: list });
+    }
+
+    if (url.pathname === "/e" && req.method === "POST") {
+      const cfg = await env.KV.get("cfg", "json");
+      if (!cfg) return out({ ok: false, error: "not configured" }, 503);
+      const b = await body(req);
+      if (typeof b.d !== "string" || typeof b.s !== "string" || b.d.length > 3000) return out({ ok: false }, 400);
+      if (await sign(cfg.key, b.d) !== b.s) return out({ ok: false }, 403);
+      const D = dec(b.d) || {};
+      const name = clip(D.n, 80) || "компания", sent = D.e ? Math.max(0, today() - (D.e - 14)) : null;
+      const sentTxt = sent === null ? "" : sent === 0 ? "Ссылку отправил сегодня." : `Ссылку отправил ${sent} дн. назад.`;
+      const t = b.t;
+
+      if (t === "open" || t === "expired") {
+        if (await limited(env, b.s + ":" + t, 1800)) return out({ ok: true, skipped: true });
+        const text = t === "expired"
+          ? `Открыли устаревшую ссылку на демо «${name}».\nСрок показа закончился — пришли им новую ссылку из приложения.`
+          : `Открыли демо «${name}».\n${sentTxt}`.trim();
+        const r = await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t });
+        return out({ ok: true, mid: r.ok ? r.result.message_id : null });
+      }
+      if (t === "left") {
+        const mid = +b.mid; if (!mid) return out({ ok: false }, 400);
+        if (await limited(env, b.s + ":left:" + mid, 3600)) return out({ ok: true, skipped: true });
+        const parts = [`Смотрели ${mins(+b.secs || 0)}`];
+        if (b.scroll >= 80) parts.push("долистали до конца"); else if (b.scroll >= 40) parts.push("долистали до середины");
+        if (b.calc) parts.push("пользовались калькулятором");
+        if (b.formTouched) parts.push("начали заполнять форму");
+        await tg(cfg.token, "editMessageText", { chat_id: cfg.chat, message_id: mid, text: `Открыли демо «${name}».\n${sentTxt}\n${parts.join(", ")}.`.replace(/\n\n/, "\n") });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "left", secs: +b.secs || 0 });
+        return out({ ok: true });
+      }
+      if (t === "form") {
+        if (await limited(env, b.s + ":form", 120)) return out({ ok: true, skipped: true });
+        const f = b.f || {};
+        const text = `Заявка из демо «${name}»\n${clip(f.what, 200)}\nКогда: ${clip(f.when, 60)}\nИмя: ${clip(f.name, 60)}\nТелефон: ${clip(f.phone, 30)}\n\nОни попробовали форму — хороший момент написать им.`;
+        await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "form" });
+        return out({ ok: true });
+      }
+      return out({ ok: false }, 400);
+    }
+
+    if (url.pathname === "/") return new Response("ok", { headers: CORS });
+    return out({ ok: false }, 404);
+  }
+};

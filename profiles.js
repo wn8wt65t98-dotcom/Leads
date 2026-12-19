@@ -484,7 +484,7 @@ function sig(key,msg){
   return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"").slice(0,22);
 }
 /* адрес сервера уведомлений (Cloudflare Worker); пусто — уведомления выключены */
-const NOTIFY="";
+const NOTIFY="https://notify.leadsapp-kz.workers.dev";
 
 window.DEMO={PROFILES:P,byId,detect,improve,gapsToCode,codeToGaps,enc,dec,today,TTL:14,sig,NOTIFY};
 })();
