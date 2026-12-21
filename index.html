@@ -258,6 +258,16 @@ ol.steps{padding-left:20px;margin:4px 0}
   <label for="ntfToken">Токен бота</label><input id="ntfToken" type="password" autocomplete="off" autocapitalize="off" placeholder="123456789:ABC…">
   <button id="ntfGo" type="button" style="margin-top:8px">Подключить</button>
   <p class="note">После подключения отправляй демо заново — уведомления работают для новых ссылок.</p>
+  <h2>Облако и второй телефон</h2>
+  <p class="note" id="cloudInfo"></p>
+  <div class="row"><button type="button" id="cloudNow">Сохранить сейчас</button><button type="button" id="digestTest">Прислать сводку</button></div>
+  <p class="note">Каждое утро в 9:00 бот присылает план на день: кому ответить, кому напомнить, что сдать.</p>
+  <details class="acc"><summary>Открыть на другом телефоне</summary><div>
+    <p class="note" style="margin-top:0">На этом телефоне скопируй код. На другом открой приложение → Настройки → вставь код ниже. Код никому не показывай — по нему открываются все твои компании.</p>
+    <button type="button" id="cloudCode" style="width:100%">Скопировать код</button>
+    <label for="cloudIn">Код с другого телефона</label><input id="cloudIn" type="password" autocomplete="off" autocapitalize="off">
+    <button type="button" id="cloudLoad" style="width:100%;margin-top:8px">Загрузить данные</button>
+  </div></details>
   <h2>2ГИС</h2>
   <label for="s_key">Ключ API 2ГИС (dev.2gis.com)</label><input id="s_key" autocomplete="off">
   <h2>Резервная копия</h2>
@@ -318,7 +328,7 @@ const DEF = {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} if(k==="lf_leads"||k==="lf_settings") dirty() };
 let S = Object.assign({}, DEF, load("lf_settings", {}));
 let LEADS = load("lf_leads", []);
 for(const l of LEADS) if(l.status==="написал"&&!l.wroteAt) l.wroteAt=l.added||Date.now();
@@ -339,7 +349,8 @@ function signedUrl(l,p){
   return u.href;
 }
 const maker=()=>({m:S.name,mc:S.phone||(S.tg?"Telegram "+S.tg:"")});
-function demoUrl(l){ return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,p:l.phone,a:l.address,ig:l.instagram,...maker(),g:DEMO.gapsToCode(l.gaps),e:DEMO.today()+DEMO.TTL}) }
+const llOf=l=>l.lat&&l.lon?(+l.lat).toFixed(5)+","+(+l.lon).toFixed(5):"";
+function demoUrl(l){ return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,p:l.phone,a:l.address,ig:l.instagram,h:String(l.opening_hours||"").slice(0,80),ll:llOf(l),...maker(),g:DEMO.gapsToCode(l.gaps),e:DEMO.today()+DEMO.TTL}) }
 const prettyUrl = l => demoUrl(l);
 const betterOf = l => DEMO.improve(l.gaps, tplOf(l).m);
 function demoMsg(l){
@@ -993,7 +1004,7 @@ function show(tab){
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   $("#hTitle").textContent=TITLES[tab][0]; $("#hSub").textContent=TITLES[tab][1];
   $("#addLead").hidden=tab!=="leads";
-  if(tab==="leads") renderList(); if(tab==="settings"){ bkInfo(); ntfInfo() } if(tab==="today"){ renderToday(); pullEvents() } if(tab==="stats") renderStats(); scrollTo(0,0);
+  if(tab==="leads") renderList(); if(tab==="settings"){ bkInfo(); ntfInfo(); cloudInfo() } if(tab==="today"){ renderToday(); pullEvents() } if(tab==="stats") renderStats(); scrollTo(0,0);
 }
 document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.tab) });
 $("#niches").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; const k=b.dataset.k;
@@ -1017,15 +1028,70 @@ $("#ntfGo").onclick=async()=>{
   $("#ntfGo").disabled=true; $("#ntfGo").textContent="Подключаю…";
   try{
     const r=await fetch(DEMO.NOTIFY+"/setup",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token,key:S.ntfKey})}).then(r=>r.json());
-    if(r.ok){ S.ntfBot=r.bot; save("lf_settings",S); $("#ntfToken").value=""; toast("Готово — проверь сообщение от бота") } else toast(r.error||"Не получилось");
+    if(r.ok){ S.ntfBot=r.bot; save("lf_settings",S); $("#ntfToken").value=""; toast("Готово — проверь сообщение от бота"); syncPush(); cloudInfo() } else toast(r.error||"Не получилось");
   }catch{ toast("Нет связи с сервером уведомлений") }
   $("#ntfGo").disabled=false; $("#ntfGo").textContent="Подключить"; ntfInfo();
 };
 $("#nextLead").onclick=()=>stepLead(1);
 $("#statsBody").addEventListener("click",e=>{ const p=e.target.closest("[data-per]"); if(p){ S.stPer=p.dataset.per; save("lf_settings",S); renderStats(); return }
   const d=e.target.closest(".drow"); if(d) openQueue(SQ,d.dataset.id) });
+$("#cloudNow").onclick=async()=>{ const b=$("#cloudNow"); b.disabled=true; if(!META.localAt){ META.localAt=Date.now(); saveMeta() } const ok=await syncPush(); b.disabled=false; toast(ok?"Сохранено в облако":"Нет связи с сервером") };
+$("#digestTest").onclick=async()=>{ await syncPush(); try{ const r=await fetch(DEMO.NOTIFY+"/digest",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:S.ntfKey})}).then(r=>r.json()); toast(r.ok?"Сводка отправлена — проверь бота":r.error||"Не получилось") }catch{ toast("Нет связи с сервером") } };
+$("#cloudCode").onclick=()=>copy(S.ntfKey);
+$("#cloudLoad").onclick=async()=>{
+  const k=$("#cloudIn").value.trim(); if(k.length<20){ toast("Код слишком короткий"); return }
+  const b=$("#cloudLoad"); b.disabled=true; b.textContent="Загружаю…";
+  try{ const r=await fetch(DEMO.NOTIFY+"/sync?k="+encodeURIComponent(k)).then(r=>r.json());
+    if(!r.ok) toast("Код не подходит"); else if(!r.data) toast("В облаке пока пусто — сначала сохрани на старом телефоне");
+    else { applyCloud(r,k); $("#cloudIn").value=""; toast(`Загружено компаний: ${LEADS.length}`) } }catch{ toast("Нет связи с сервером") }
+  b.disabled=false; b.textContent="Загрузить данные";
+};
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"){ if(META.localAt>META.syncAt) syncPush() } else syncPull() });
 $("#nudgeBtn").onclick=()=>{ show("settings"); setTimeout(()=>$("#bkInfo").scrollIntoView(),50) };
 
+
+/* ---------- облако: копия данных на своём сервере ---------- */
+const META=(()=>{ try{ return JSON.parse(localStorage.getItem("lf_meta"))||{localAt:0,syncAt:0} }catch{ return {localAt:0,syncAt:0} } })();
+let SYNCING=false, syncT=null, pullAt=0;
+const saveMeta=()=>{ try{ localStorage.setItem("lf_meta",JSON.stringify(META)) }catch{} };
+const cloudOn=()=>!!(S.ntfBot&&S.ntfKey&&DEMO.NOTIFY);
+function dirty(){ if(SYNCING) return; META.localAt=Date.now(); saveMeta(); clearTimeout(syncT); if(cloudOn()) syncT=setTimeout(syncPush,8000) }
+const SLIM=new Set(["body","ideas","short","subject"]);
+function packData(){ return JSON.stringify({v:2,settings:S,leads:LEADS.map(l=>Object.fromEntries(Object.entries(l).filter(([k])=>!SLIM.has(k))))}) }
+async function syncPush(){
+  clearTimeout(syncT); if(!cloudOn()) return false;
+  const at=META.localAt||Date.now();
+  try{ const r=await fetch(DEMO.NOTIFY+"/sync",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:S.ntfKey,at,data:packData()})}).then(r=>r.json());
+    if(r.ok){ META.syncAt=at; saveMeta(); cloudInfo(); return true } }catch{}
+  return false;
+}
+function applyCloud(r,key){
+  const d=JSON.parse(r.data); if(!d||!Array.isArray(d.leads)) throw 0;
+  SYNCING=true;
+  const keep={ntfKey:key||S.ntfKey,ntfBot:(d.settings&&d.settings.ntfBot)||S.ntfBot};
+  S=Object.assign({},DEF,d.settings||{},keep);
+  LEADS=d.leads.filter(l=>l&&l.id&&l.name).map(l=>{ if(!NICHES[l.niche]) l.niche="general"; return l.ideas?l:analyze(l) });
+  save("lf_settings",S); save("lf_leads",LEADS); SYNCING=false;
+  META.localAt=META.syncAt=r.at; saveMeta();
+  for(const [id,k] of Object.entries(FIELDS)) document.getElementById(id).value=S[k]||"";
+  renderNiches(); updateNav(); renderList();
+  if(!$("#tab-today").hidden) renderToday(); if(!$("#tab-stats").hidden) renderStats(); if(!$("#tab-settings").hidden){ bkInfo(); ntfInfo(); cloudInfo() }
+}
+async function syncPull(){
+  if(!cloudOn()||Date.now()-pullAt<30e3) return; pullAt=Date.now();
+  try{
+    const k=encodeURIComponent(S.ntfKey), h=await fetch(DEMO.NOTIFY+"/sync?head=1&k="+k).then(r=>r.json()); if(!h.ok) return;
+    if(h.at>Math.max(META.localAt,META.syncAt)){
+      const r=await fetch(DEMO.NOTIFY+"/sync?k="+k).then(r=>r.json());
+      if(r.ok&&r.data){ applyCloud(r); toast("Данные обновлены из облака") }
+    } else if(META.localAt>META.syncAt||!h.at&&LEADS.length) syncPush();
+  }catch{}
+}
+function cloudInfo(){
+  const el=$("#cloudInfo"); if(!el) return;
+  el.textContent=!cloudOn()?"Сначала подключи бота выше — облако работает через тот же сервер.":META.syncAt?`Сохранено в облако ${fmtWhen(META.syncAt)}${META.localAt>META.syncAt?" · есть новые изменения, сохраню через несколько секунд":""}.`:"Ещё не сохранялось.";
+  ["#cloudNow","#digestTest","#cloudCode"].forEach(s=>$(s).disabled=!cloudOn());
+}
 /* ---------- резервная копия ---------- */
 function backupText(){ return JSON.stringify({app:"leads",v:1,saved:new Date().toISOString(),settings:S,leads:LEADS}) }
 function bkInfo(){ $("#bkInfo").textContent=S.lastBackup?`Последняя копия: ${fmtDate(S.lastBackup)}. Лидов сейчас: ${LEADS.length}.`:`Копия ещё не сохранялась. Лидов сейчас: ${LEADS.length}.` }
@@ -1100,7 +1166,7 @@ $("#clearAll").onclick=()=>{ const b=$("#clearAll"); if(b.dataset.sure){ LEADS=[
 $("#city").value=S.city||"Алматы";
 renderNiches(); renderList(); updateNav();
 show(LEADS.length?"today":"search");
-pullEvents();
+pullEvents(); syncPull();
 }
 </script>
 </body>

@@ -4,6 +4,9 @@
      POST /setup   {token, key}             — подключить бота (из приложения)
      POST /e       {d, s, t, ...}           — событие с демо-сайта: open | left | form | expired
      GET  /events?k=KEY&since=TS            — события для приложения
+     POST /sync    {k, at, data}            — сохранить данные приложения (облачная копия)
+     GET  /sync?k=KEY[&head=1]              — получить копию (или только время сохранения)
+   По расписанию (cron) — утренняя сводка в Telegram по сохранённой копии.
    Тело запросов — JSON в text/plain, чтобы браузер не делал предварительный запрос. */
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -40,6 +43,42 @@ async function remember(env, ev) {
   list.unshift(ev); await env.KV.put("events", JSON.stringify(list.slice(0, 300)));
 }
 
+const DAY = 864e5;
+const fmtT = v => Math.round(v || 0).toLocaleString("ru-RU") + " ₸";
+const MON = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const fmtD = t => { const d = new Date(t + 5 * 3600e3); return d.getUTCDate() + " " + MON[d.getUTCMonth()] };   // Алматы, UTC+5
+const names = (list, n = 3) => list.slice(0, n).map(l => "«" + clip(l.name, 40) + "»").join(", ") + (list.length > n ? ` и ещё ${list.length - n}` : "");
+async function digest(env) {
+  const cfg = await env.KV.get("cfg", "json"); if (!cfg) return null;
+  const saved = await env.KV.get("data", "json"); if (!saved) return null;
+  let D; try { D = JSON.parse(saved.data) } catch { return null }
+  const L = Array.isArray(D.leads) ? D.leads : [], S = D.settings || {}, now = Date.now();
+  if (!L.length) return null;
+  const goal = +S.goal || 15;
+  const answered = L.filter(l => l.status === "ответили");
+  const due = L.filter(l => l.status === "написал" && l.wroteAt && now - l.wroteAt >= 3 * DAY && !l.followedAt);
+  const accept = L.filter(l => l.acceptAt && now - l.acceptAt < 3 * DAY && !["в работе", "оплачено", "отказ"].includes(l.status));
+  const soon = L.filter(l => l.deal && l.deal.due && l.status === "в работе" && new Date(l.deal.due + "T23:59:00+05:00").getTime() - now < 3 * DAY)
+    .sort((a, b) => a.deal.due.localeCompare(b.deal.due));
+  const fresh = L.filter(l => l.status === "не связывались").length;
+  const ev = ((await env.KV.get("events", "json")) || []).filter(e => now - e.at < DAY && (e.t === "open" || e.t === "form" || e.t === "accept"));
+  const seen = [...new Map(ev.map(e => [e.n + (e.q ? " (расчёт)" : e.t === "form" ? " (заявка)" : ""), 1])).keys()];
+  const paid = l => ((l.deal && l.deal.pay) || []).reduce((s, p) => s + p.a, 0);
+  const m0 = (() => { const d = new Date(now + 5 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 5 * 3600e3 })();
+  let earned = 0; for (const l of L) for (const p of (l.deal && l.deal.pay) || []) if (p.at >= m0) earned += p.a;
+  const expect = L.filter(l => l.deal && l.status !== "отказ").reduce((s, l) => s + Math.max(0, l.deal.sum - paid(l)), 0);
+  const lines = ["Доброе утро. План на сегодня:"];
+  if (accept.length) lines.push(`• Позвонить — готовы обсудить расчёт: ${names(accept)}`);
+  for (const l of soon) { const late = new Date(l.deal.due + "T23:59:00+05:00").getTime() < now; lines.push(`• Сдать «${clip(l.name, 40)}» — ${late ? "срок прошёл " : "до "}${fmtD(new Date(l.deal.due + "T12:00:00+05:00").getTime())}`) }
+  if (answered.length) lines.push(`• Ответить: ${names(answered)}`);
+  if (due.length) lines.push(`• Напомнить о себе: ${due.length} ${due.length % 10 === 1 && due.length % 100 !== 11 ? "компании" : "компаниям"}`);
+  if (fresh) lines.push(`• Написать новым: ${Math.min(goal, fresh)} из ${fresh} в списке`);
+  if (seen.length) lines.push("", `За сутки смотрели: ${seen.slice(0, 5).map(s => clip(s, 50)).join(", ")}${seen.length > 5 ? ` и ещё ${seen.length - 5}` : ""}`);
+  if (earned || expect) lines.push("", `За месяц получено ${fmtT(earned)}${expect ? `, ещё ожидается ${fmtT(expect)}` : ""}`);
+  if (lines.length === 1) return null;
+  return { cfg, text: lines.join("\n") };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -70,6 +109,31 @@ export default {
       return out({ ok: true, events: list });
     }
 
+
+    if (url.pathname === "/sync") {
+      const cfg = await env.KV.get("cfg", "json");
+      if (req.method === "POST") {
+        const raw = await req.text(); if (raw.length > 20e6) return out({ ok: false, error: "too big" }, 413);
+        let b; try { b = JSON.parse(raw) } catch { return out({ ok: false }, 400) }
+        if (!cfg || b.k !== cfg.key || typeof b.data !== "string") return out({ ok: false }, 403);
+        const at = +b.at || Date.now();
+        await env.KV.put("data", JSON.stringify({ at, data: b.data }));
+        return out({ ok: true, at });
+      }
+      if (req.method === "GET") {
+        if (!cfg || url.searchParams.get("k") !== cfg.key) return out({ ok: false }, 403);
+        const saved = await env.KV.get("data", "json");
+        if (!saved) return out({ ok: true, at: 0 });
+        return out(url.searchParams.get("head") ? { ok: true, at: saved.at } : { ok: true, at: saved.at, data: saved.data });
+      }
+    }
+    if (url.pathname === "/digest" && req.method === "POST") {      // проверить сводку вручную из приложения
+      const cfg = await env.KV.get("cfg", "json"); const b = await body(req);
+      if (!cfg || b.k !== cfg.key) return out({ ok: false }, 403);
+      if (await limited(env, "digest-test", 60)) return out({ ok: false, error: "Не чаще раза в минуту" }, 429);
+      const d = await digest(env); if (!d) return out({ ok: false, error: "Нечего присылать — сначала сохрани данные в облако" });
+      await tg(d.cfg.token, "sendMessage", { chat_id: d.cfg.chat, text: d.text }); return out({ ok: true });
+    }
     if (url.pathname === "/e" && req.method === "POST") {
       const cfg = await env.KV.get("cfg", "json");
       if (!cfg) return out({ ok: false, error: "not configured" }, 503);
@@ -121,5 +185,8 @@ export default {
 
     if (url.pathname === "/") return new Response("ok", { headers: CORS });
     return out({ ok: false }, 404);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => { const d = await digest(env); if (d) await tg(d.cfg.token, "sendMessage", { chat_id: d.cfg.chat, text: d.text }) })());
   }
 };

@@ -226,6 +226,12 @@ footer b{color:var(--ink);font-weight:500}
 .qsteps b{display:block;font-weight:500;margin-bottom:4px}.qsteps span{color:var(--ink2);font-size:14px}
 .qok{margin-top:12px;font-size:14px;color:var(--ink2);min-height:20px}
 
+/* как добраться */
+.where{padding:0 0 96px}
+.map{border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:var(--raised);aspect-ratio:16/10;max-height:420px}
+.map iframe{display:block;width:100%;height:100%;border:0}
+[data-th=night] .map iframe{filter:invert(.9) hue-rotate(180deg) saturate(.6)}
+
 /* срок показа закончился */
 .gone{min-height:100vh;display:grid;place-items:center;padding:24px}
 .gone .card{max-width:420px;text-align:left}
@@ -250,6 +256,17 @@ const D0=Q.get("d")?DM.dec(Q.get("d"))||{}:{};
 const get=k=>D0[k]??Q.get(k)??"";
 const name=String(get("n")||"Ваша компания").slice(0,80), niche=get("k")||"general";
 const phone=get("p"), addr=get("a"), ig=get("ig"), maker=get("m"), mc=get("mc");
+/* часы работы из OpenStreetMap: "Mo-Fr 09:00-18:00; Sa 10:00-16:00" → "Пн–Пт 09:00–18:00, Сб 10:00–16:00" */
+const hours=(()=>{ let h=String(get("h")||"").trim(); if(!h||h.length>80) return "";
+  if(/^24\/7$/.test(h)) return "Круглосуточно";
+  const DW={Mo:"Пн",Tu:"Вт",We:"Ср",Th:"Чт",Fr:"Пт",Sa:"Сб",Su:"Вс",PH:"праздники"};
+  h=h.replace(/\bMo-Su\b\s*/g,"Ежедневно ").replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,m=>DW[m]).replace(/\boff\b/gi,"выходной")
+    .replace(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g,(m,a,b,c,e)=>`${a.padStart(2,"0")}:${b}–${c.padStart(2,"0")}:${e}`)
+    .replace(/([А-Яа-я]{2})-([А-Яа-я]{2})/g,"$1–$2").replace(/\s*;\s*/g,", ").replace(/,(\d)/g,", $1").replace(/([А-Яа-я]{2}),(?=[А-Яа-я]{2})/g,"$1, ").replace(/\s+/g," ").trim();
+  if(/^\d/.test(h)) h="Ежедневно "+h;
+  return /[a-z]/i.test(h)?"":h.replace(/Ежедневно 00:00–24:00/,"Круглосуточно");
+})();
+const LL=(()=>{ const m=String(get("ll")||"").match(/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/); return m?[+m[1],+m[2]]:null })();
 const P=DM.byId[get("v")]||DM.detect(name,niche,get("t"));
 const gaps=get("g")?DM.codeToGaps(get("g")):["no_site","no_telegram"];
 const expired=D0.e&&DM.today()>+D0.e;
@@ -419,7 +436,7 @@ $("#app").innerHTML=`
       <h1>${esc(name)}</h1>
       <p class="lead">${esc(P.s)}</p>
       <div class="actions"><a class="btn" href="#book">${esc(P.cta)}</a><a class="btn sec" href="#svc">Цены</a></div>
-      <ul class="facts">${[addr&&`<li>${ic("pin")}${esc(addr)}</li>`,phone&&`<li>${ic("phone")}${esc(phone)}</li>`,ig&&`<li>${ic("cam")}${esc(ig)}</li>`,`<li>${ic("clock")}${word} онлайн круглосуточно</li>`].filter(Boolean).join("")}</ul>
+      <ul class="facts">${[addr&&`<li>${ic("pin")}${esc(addr)}</li>`,hours&&`<li>${ic("clock")}${esc(hours)}</li>`,phone&&`<li>${ic("phone")}${esc(phone)}</li>`,ig&&`<li>${ic("cam")}${esc(ig)}</li>`,`<li>${ic(hours?"bell":"clock")}${word} онлайн круглосуточно</li>`].filter(Boolean).join("")}</ul>
     </div>
     ${hero()}
   </header>
@@ -437,6 +454,12 @@ $("#app").innerHTML=`
     </section>
     <section id="book"><div id="form"></div><div id="ok"></div></section>
   </div>
+  ${LL?`<section class="where">
+    <h2>Как добраться</h2>
+    <p class="sub">${esc(addr||"Точка на карте")}${hours?" · "+esc(hours):""}</p>
+    <div class="map"><iframe title="Карта: ${esc(name)}" loading="lazy" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?bbox=${LL[1]-.006},${LL[0]-.003},${LL[1]+.006},${LL[0]+.003}&layer=mapnik&marker=${LL[0]},${LL[1]}"></iframe></div>
+    <div class="actions" style="margin-top:16px"><a class="btn sec" href="https://www.google.com/maps/dir/?api=1&destination=${LL[0]},${LL[1]}" target="_blank" rel="noopener">${ic("pin")}Построить маршрут</a></div>
+  </section>`:""}
 </div>
 <footer><div class="wrap">
   <div class="row2"><span><b>${esc(name)}</b>${addr?" · "+esc(addr):""}${phone?" · "+esc(phone):""}</span><span>${isOrder?"Онлайн-заказ":isStay?"Онлайн-бронирование":isReq?"Онлайн-заявка":"Онлайн-запись"} круглосуточно</span></div>
