@@ -667,7 +667,7 @@ function renderList(){
 function rowHtml(l){
   const gap=l.gaps.includes("no_site")?"нет сайта":l.gaps.includes("no_telegram")?"нет бота":"";
   const via=l.gaps.includes("has_whatsapp")?"WhatsApp":l.gaps.includes("has_instagram")?"Instagram":l.phone?"телефон":"";
-  const side=l.acceptAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">готовы обсудить</span>`:l.deal&&l.status==="в работе"?`<span class="ls ok">в работе</span>`:l.formAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">заявка в демо</span>`:l.openedAt&&["не связывались","написал"].includes(l.status)?`<span class="ls hot">смотрел демо</span>`:isDue(l)?`<span class="ls due">напомнить</span>`:l.status!==STATUSES[0]?`<span class="ls ${["ответили","демо","в работе","оплачено"].includes(l.status)?"ok":""}">${esc(l.status)}</span>`:"";
+  const side=l.callBackAt&&l.callBackAt<=Date.now()+DAY&&!["отказ","в работе","оплачено"].includes(l.status)?`<span class="ls due">перезвонить</span>`:l.acceptAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">готовы обсудить</span>`:l.deal&&l.status==="в работе"?`<span class="ls ok">в работе</span>`:l.formAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">заявка в демо</span>`:l.openedAt&&["не связывались","написал"].includes(l.status)?`<span class="ls hot">смотрел демо</span>`:isDue(l)?`<span class="ls due">напомнить</span>`:l.status!==STATUSES[0]?`<span class="ls ${["ответили","демо","в работе","оплачено"].includes(l.status)?"ok":""}">${esc(l.status)}</span>`:"";
   return `<button type="button" class="lead" data-id="${esc(l.id)}"><span class="score ${cls(l.score)}">${l.score}</span>
   <span class="lm"><b>${esc(l.name)}</b><small>${esc(tplOf(l).l)}${gap?" · "+gap:""}${via?" · "+via:""}</small></span>${side}</button>`;
 }
@@ -708,6 +708,7 @@ function openLead(id){
   <p class="note" style="margin:8px 0 0">После отправки статус сам станет «написал», через 3 дня приложение напомнит.</p></div>
   <div class="quick">${quick}</div>
   <p class="note">${info||"Контактов нет — поищи в 2ГИС или Instagram."}</p>
+  ${callBox(l,wa)}
   <label for="notes">Заметки</label><textarea id="notes" placeholder="Например: владелец Айгерим, перезвонить в пятницу">${esc(l.notes)}</textarea>
   ${["ответили","демо"].includes(l.status)?"":quoteBox(l,wa,false)+objBox(l,wa,false)}
   ${acc("Что изменится для них",`<ul class="better">${betterOf(l).map(([a,b])=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join("")}</ul>`)}
@@ -873,6 +874,57 @@ function renderStats(){
   <p class="note" style="margin:0">Написал ${sum14} ${plural(sum14,"компании","компаниям","компаниям")}, в среднем ${Math.round(sum14/14*10)/10} в день при плане ${+S.goal||15}.</p>`;
 }
 let SQ=[];
+
+/* ---------- скрипт звонка ---------- */
+function callWhen(l){
+  const k=l.niche, h=l.opening_hours?` По 2ГИС они работают: ${DEMO.hours(l.opening_hours)||l.opening_hours}.`:"";
+  const t=k==="food"?"с 15:00 до 17:00 — между обедом и вечером. Не звони в 12–14 и после 18: там завал":k==="beauty"?"в 10–11 утра, пока мастера не заняты клиентами, или в 15–16":k==="auto"?"в 9–10 утра или после 16:00. Днём мастера в боксах, трубку берут неохотно":k==="fitness"||k==="education"?"в 11–13: утром и вечером у них занятия":"в 10–12 или 15–17 по будням";
+  return `Лучше всего ${t}.${h}`;
+}
+function callScript(l){
+  const N=NICHES[l.niche], P=tplOf(l), f=formalOf(l), me=S.name||"…";
+  const what=P.m==="order"?"заказ":P.m==="stay"?"бронь":P.m==="req"?"заявку":"запись";
+  const area=P.m==="order"?"заказам":P.m==="stay"?"бронированию":P.m==="req"?"заявкам клиентов":"записи клиентов";
+  const flow=P.m==="order"?"клиент сам выбирает из меню и оформляет заказ":P.m==="stay"?"гость сам выбирает даты и бронирует":P.m==="req"?"клиент сам описывает задачу и оставляет заявку":"клиент сам выбирает услугу и время и записывается";
+  const obs=[l.gaps.includes("no_site")&&"у вас нет своего сайта",l.gaps.includes("has_instagram")&&"клиенты пишут в директ Instagram",l.gaps.includes("has_whatsapp")&&!l.gaps.includes("has_instagram")&&"заявки идут в WhatsApp вручную",l.gaps.includes("no_telegram")&&!l.gaps.includes("no_site")&&"нет бота для заявок"].filter(Boolean).slice(0,2).join(", а ");
+  const pain=(N.pains&&N.pains[0])||"клиенты пишут в разное время и часть заявок теряется";
+  const dw=["в воскресенье","в понедельник","во вторник","в среду","в четверг","в пятницу","в субботу"], nd=new Date(Date.now()+2*DAY); if(nd.getDay()===0) nd.setDate(nd.getDate()+1); if(nd.getDay()===6) nd.setDate(nd.getDate()+2);
+  const steps=[
+    ["1. Поздороваться и представиться",`Здравствуйте! Меня зовут ${me}, я делаю сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:" в Алматы"}. Это «${l.name}»? Подскажите, кто у Вас решает вопросы по ${area} и рекламе — можно с ним поговорить минуту?`],
+    ["2. Зачем звонишь — коротко, 15 секунд",`Я нашёл «${l.name}» в 2ГИС и заметил, что ${obs||"заявки принимаются только по телефону"}. У многих в Вашей сфере бывает так: ${pain}. У Вас похоже?`],
+    ["3. Дай ему ответить и послушай","Это главное. Пусть расскажет, как сейчас приходят клиенты. Что бы ни сказал — согласись и повтори его же словами: «То есть сейчас всё через WhatsApp, и отвечать приходится самим, да?»"],
+    ["4. Предложить демо",`Я как раз собрал для «${l.name}» демо-версию сайта: ${flow}, а Вам сразу приходит уведомление в Telegram. Это бесплатно и ни к чему не обязывает. Скину ссылку в WhatsApp на этот номер — посмотрите, когда будет минутка?`],
+    ["5. Договориться о следующем шаге",`Отлично, отправляю сейчас. Как к Вам обращаться? … Тогда наберу Вам ${dw[nd.getDay()]}, скажете, как Вам. Хорошего дня!`]
+  ];
+  const obj=[
+    ["«Нам не нужно»",`Понимаю. Можно я всё-таки скину ссылку? Посмотрите за минуту — если не понравится, больше не побеспокою.`],
+    ["«Скиньте в WhatsApp»",`Отлично, отправляю прямо сейчас на этот номер. Как к Вам обращаться? — и сразу жми «Отправить демо после звонка» ниже.`],
+    ["«Сколько стоит?»",`Простой сайт с онлайн-${what==="заказ"?"заказом":what==="бронь"?"бронью":what==="заявку"?"заявкой":"записью"} — ${S.site_card}, бот для заявок — ${S.bot}. Точнее скажу, когда посмотрите демо: там видно, что входит.`],
+    ["«Владельца нет»",`Подскажите, когда его лучше застать? Или давайте я скину ссылку в WhatsApp — передадите ему? Там всё видно за минуту.`],
+    ["«Некогда говорить»",`Понимаю, тогда совсем коротко: скину ссылку в WhatsApp, посмотрите, когда будет время. Хорошо?`],
+    ["«У нас Instagram, нам хватает»",`Instagram — это отлично, сайт его не заменяет. Просто ссылка в профиле будет вести сразу на ${what}: клиенту не нужно писать в директ и ждать ответа.`],
+    ["«Откуда у Вас номер?»",`Из 2ГИС — он указан там как телефон компании.`]
+  ];
+  const fx=t=>f?t:vy(l,t);
+  return {steps:steps.map(([a,b])=>[a,fx(b)]),obj:obj.map(([a,b])=>[a,fx(b)])};
+}
+function callMsg(l){ return vy(l,`Добрый день! Это ${S.name||"…"}, мы только что созванивались. Вот демо-сайт для «${l.name}»:\n${prettyUrl(l)}\n\nПосмотрите, когда будет минутка. Если что-то поправить — напишите.`) }
+function callBox(l,wa){
+  if(!l.phone) return "";
+  const c=callScript(l), calls=l.calls||[];
+  const last=calls.length?`<p class="note" style="margin-top:0">${calls.slice(-3).map(x=>`${fmtDate(x.at)} — ${esc(x.r)}`).join("<br>")}</p>`:"";
+  return `<details class="acc" id="callAcc"><summary>Что говорить при звонке</summary><div>
+  ${last}<p class="note" style="margin-top:0">${esc(callWhen(l))} Говори спокойно, не читай с листа — это подсказка, а не текст наизусть. Цель звонка одна: чтобы разрешили скинуть демо.</p>
+  <a class="btn" href="tel:+${digits(l.phone)}" style="width:100%;margin:4px 0 8px">Позвонить ${esc(l.phone)}</a>
+  ${c.steps.map(([t,x])=>`<div class="obj"><b>${esc(t)}</b><p>${esc(x)}</p></div>`).join("")}
+  <h3 style="margin:16px 0 4px">Если говорят…</h3>
+  ${c.obj.map(([t,x])=>`<div class="obj"><b>${esc(t)}</b><p>${esc(x)}</p></div>`).join("")}
+  <h3 style="margin:16px 0 8px">Чем закончился звонок</h3>
+  ${wa?`<a class="btn wa" data-callwa="1" style="width:100%" href="https://wa.me/${wa}?text=${encodeURIComponent(callMsg(l))}" target="_blank" rel="noopener">Отправить демо после звонка</a>`:""}
+  <div class="contacts" style="margin-top:8px"><button type="button" data-call="none">Не дозвонился</button><button type="button" data-call="later">Перезвонить завтра</button></div>
+  <button type="button" data-call="no" style="width:100%;margin-top:8px">Не интересно</button>
+  </div></details>`;
+}
 /* ---------- Сегодня ---------- */
 function streak(){ const d=S.daily||{}, g=+S.goal||15; let n=0, t=Date.now(); if((d[dayKey(t)]||0)<g) t-=DAY;
   while((d[dayKey(t)]||0)>=g){ n++; t-=DAY } return n }
@@ -883,15 +935,17 @@ function renderToday(){
   const last=l=>Math.max(l.acceptAt||0,l.formAt||0,l.openedAt||0,l.quoteOpenedAt||0);
   const seen=LEADS.filter(l=>last(l)&&(["не связывались","написал","демо"].includes(l.status)||(l.acceptAt&&l.status==="ответили"))).sort((a,b)=>(b.acceptAt?1:0)-(a.acceptAt?1:0)||last(b)-last(a));
   const answered=LEADS.filter(l=>l.status==="ответили"&&!seen.includes(l)).sort((a,b)=>b.score-a.score);
+  const eod=new Date(); eod.setHours(23,59,59,999);
+  const callback=LEADS.filter(l=>l.callBackAt&&l.callBackAt<=eod.getTime()&&!["отказ","в работе","оплачено"].includes(l.status)).sort((a,b)=>a.callBackAt-b.callBackAt);
   const soon=LEADS.filter(l=>l.deal&&l.deal.due&&l.status==="в работе"&&new Date(l.deal.due+"T23:59").getTime()-Date.now()<3*DAY).sort((a,b)=>a.deal.due.localeCompare(b.deal.due));
   const due=LEADS.filter(isDue).sort((a,b)=>a.wroteAt-b.wroteAt);
   const fresh=LEADS.filter(l=>l.status===STATUSES[0]&&!l.openedAt).sort((a,b)=>b.score-a.score).slice(0,Math.max(0,g-done));
   const sec=(id,t,hint,list,btn)=>list.length?`<h2 class="tsec">${t}<span>${list.length}</span></h2>${hint?`<p class="note" style="margin:0">${hint}</p>`:""}${btn?`<button type="button" class="startq" data-q="${id}">${btn}</button>`:""}${list.slice(0,id==="fresh"?50:20).map(rowHtml).join("")}`:"";
-  TQ={soon,seen,answered,due,fresh};
-  const html=sec("soon","Сдать скоро","Срок сдачи — в ближайшие 3 дня",soon)+sec("seen","Смотрели демо или расчёт","Они открыли ссылку — напиши, пока помнят",seen)+sec("answered","Ответили — ответь им","Готовые ответы на возражения — в карточке",answered)+sec("due","Пора напомнить","Прошло 3 дня — одно короткое напоминание",due,due.length>1?"Напомнить всем по очереди":"")
+  TQ={soon,callback,seen,answered,due,fresh};
+  const html=sec("soon","Сдать скоро","Срок сдачи — в ближайшие 3 дня",soon)+sec("callback","Перезвонить","Обещал набрать сегодня — скрипт звонка в карточке",callback)+sec("seen","Смотрели демо или расчёт","Они открыли ссылку — напиши, пока помнят",seen)+sec("answered","Ответили — ответь им","Готовые ответы на возражения — в карточке",answered)+sec("due","Пора напомнить","Прошло 3 дня — одно короткое напоминание",due,due.length>1?"Напомнить всем по очереди":"")
     +sec("fresh","Новые на сегодня","Самые перспективные из тех, кому ещё не писал",fresh,fresh.length?"Начать по очереди":"");
   $("#todayBody").innerHTML=html||`<p class="empty">${LEADS.length?(done>=g?"На сегодня всё. Завтра будут новые компании.":"Все компании обработаны — найди новые на вкладке «Поиск»."):"Пока нет компаний. Запусти поиск на вкладке «Поиск»."}</p>`;
-  const todo=soon.length+seen.length+answered.length+due.length;
+  const todo=soon.length+callback.length+seen.length+answered.length+due.length;
   $("#navToday").textContent=todo?`Сегодня (${todo})`:"Сегодня";
 }
 let TQ={};
@@ -1122,6 +1176,14 @@ $("#shBody").addEventListener("click",e=>{
   if(stb){ const was=current.status; setStatus(current,stb.dataset.st); toast("Статус: "+current.status);
     if(was!==current.status) reopen(); return }
   if(e.target.closest("[data-quote]")) quoteSent(current);
+  const tel=e.target.closest('.quick a[href^="tel:"]'); if(tel&&$("#callAcc")) $("#callAcc").open=true;
+  const cb=e.target.closest("[data-call]");
+  if(cb){ const r={none:"не дозвонился",later:"просили перезвонить",no:"не интересно"}[cb.dataset.call]; (current.calls=current.calls||[]).push({at:Date.now(),r});
+    if(cb.dataset.call==="later"){ const t=new Date(Date.now()+DAY); t.setHours(10,0,0,0); current.callBackAt=t.getTime() }
+    if(cb.dataset.call==="none"&&current.calls.filter(x=>x.r==="не дозвонился").length<3){ const t=new Date(Date.now()+DAY); t.setHours(11,0,0,0); current.callBackAt=t.getTime() }
+    if(cb.dataset.call==="no"){ delete current.callBackAt; setStatus(current,"отказ") }
+    save("lf_leads",LEADS); toast(cb.dataset.call==="no"?"Статус: отказ":cb.dataset.call==="later"?"Напомню завтра":"Записал звонок"); reopen(); return }
+  if(e.target.closest("[data-callwa]")){ (current.calls=current.calls||[]).push({at:Date.now(),r:"договорились, отправил демо"}); delete current.callBackAt; markWrote(current); save("lf_leads",LEADS); const id=current.id; setTimeout(()=>{ if(current&&current.id===id) reopen() },400); return }
   if(e.target.id==="cpQuote"){ copy(quoteMsg(current)); quoteSent(current) }
   if(e.target.id==="dPre"){ addPay(current,pre50(current.deal.sum)-paidOf(current)); if(current.status!=="в работе") setStatus(current,"в работе"); save("lf_leads",LEADS); toast("Записал предоплату"); reopen(); return }
   if(e.target.id==="dAll"){ if(!current.deal.sum){ $("#dSum").focus(); return } setStatus(current,"оплачено"); toast("Оплачено полностью"); reopen(); return }

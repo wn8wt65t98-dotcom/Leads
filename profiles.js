@@ -495,5 +495,15 @@ function SVC(m){ const w=(W_OF[m]||W_OF.book)[0]; return [
   ["bot","Telegram-бот",`Принимает ${(W_OF[m]||W_OF.book)[0]==="заявка"?"заявки":(W_OF[m]||W_OF.book)[0]==="заказ"?"заказы":"запись"}, отвечает на частые вопросы и сразу присылает всё вам в Telegram`,7],
   ["calculator","Калькулятор стоимости","Клиент сам считает цену на сайте и сразу оставляет заявку",4],
   ["automation","Автоматизация","Напоминания клиентам, таблица всех заявок и отчёт за месяц без ручной работы",5]] }
-window.DEMO={SVC,PROFILES:P,byId,detect,improve,gapsToCode,codeToGaps,enc,dec,today,TTL:14,sig,NOTIFY};
+/* часы работы из OpenStreetMap: "Mo-Fr 09:00-18:00; Sa 10:00-16:00" → "Пн–Пт 09:00–18:00, Сб 10:00–16:00" */
+function fmtHours(h){ h=String(h||"").trim(); if(!h||h.length>80) return "";
+  if(/^24\/7$/.test(h)) return "Круглосуточно";
+  const DW={Mo:"Пн",Tu:"Вт",We:"Ср",Th:"Чт",Fr:"Пт",Sa:"Сб",Su:"Вс",PH:"праздники"};
+  h=h.replace(/\bMo-Su\b\s*/g,"Ежедневно ").replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,m=>DW[m]).replace(/\boff\b/gi,"выходной")
+    .replace(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g,(m,a,b,c,e)=>`${a.padStart(2,"0")}:${b}–${c.padStart(2,"0")}:${e}`)
+    .replace(/([А-Яа-я]{2})-([А-Яа-я]{2})/g,"$1–$2").replace(/\s*;\s*/g,", ").replace(/,(\d)/g,", $1").replace(/([А-Яа-я]{2}),(?=[А-Яа-я]{2})/g,"$1, ").replace(/\s+/g," ").trim();
+  if(/^\d/.test(h)) h="Ежедневно "+h;
+  return /[a-z]/i.test(h)?"":h.replace(/Ежедневно 00:00–24:00/,"Круглосуточно");
+}
+window.DEMO={hours:fmtHours,SVC,PROFILES:P,byId,detect,improve,gapsToCode,codeToGaps,enc,dec,today,TTL:14,sig,NOTIFY};
 })();

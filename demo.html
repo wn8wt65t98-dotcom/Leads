@@ -257,15 +257,7 @@ const get=k=>D0[k]??Q.get(k)??"";
 const name=String(get("n")||"Ваша компания").slice(0,80), niche=get("k")||"general";
 const phone=get("p"), addr=get("a"), ig=get("ig"), maker=get("m"), mc=get("mc");
 /* часы работы из OpenStreetMap: "Mo-Fr 09:00-18:00; Sa 10:00-16:00" → "Пн–Пт 09:00–18:00, Сб 10:00–16:00" */
-const hours=(()=>{ let h=String(get("h")||"").trim(); if(!h||h.length>80) return "";
-  if(/^24\/7$/.test(h)) return "Круглосуточно";
-  const DW={Mo:"Пн",Tu:"Вт",We:"Ср",Th:"Чт",Fr:"Пт",Sa:"Сб",Su:"Вс",PH:"праздники"};
-  h=h.replace(/\bMo-Su\b\s*/g,"Ежедневно ").replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,m=>DW[m]).replace(/\boff\b/gi,"выходной")
-    .replace(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g,(m,a,b,c,e)=>`${a.padStart(2,"0")}:${b}–${c.padStart(2,"0")}:${e}`)
-    .replace(/([А-Яа-я]{2})-([А-Яа-я]{2})/g,"$1–$2").replace(/\s*;\s*/g,", ").replace(/,(\d)/g,", $1").replace(/([А-Яа-я]{2}),(?=[А-Яа-я]{2})/g,"$1, ").replace(/\s+/g," ").trim();
-  if(/^\d/.test(h)) h="Ежедневно "+h;
-  return /[a-z]/i.test(h)?"":h.replace(/Ежедневно 00:00–24:00/,"Круглосуточно");
-})();
+const hours=DM.hours(get("h"));
 const LL=(()=>{ const m=String(get("ll")||"").match(/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/); return m?[+m[1],+m[2]]:null })();
 const P=DM.byId[get("v")]||DM.detect(name,niche,get("t"));
 const gaps=get("g")?DM.codeToGaps(get("g")):["no_site","no_telegram"];

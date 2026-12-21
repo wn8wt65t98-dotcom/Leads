@@ -70,6 +70,9 @@ async function digest(env) {
   const lines = ["Доброе утро. План на сегодня:"];
   if (accept.length) lines.push(`• Позвонить — готовы обсудить расчёт: ${names(accept)}`);
   for (const l of soon) { const late = new Date(l.deal.due + "T23:59:00+05:00").getTime() < now; lines.push(`• Сдать «${clip(l.name, 40)}» — ${late ? "срок прошёл " : "до "}${fmtD(new Date(l.deal.due + "T12:00:00+05:00").getTime())}`) }
+  const eod = (() => { const d = new Date(now + 5 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59) - 5 * 3600e3 })();
+  const callback = L.filter(l => l.callBackAt && l.callBackAt <= eod && !["отказ", "в работе", "оплачено"].includes(l.status));
+  if (callback.length) lines.push(`• Перезвонить: ${names(callback)}`);
   if (answered.length) lines.push(`• Ответить: ${names(answered)}`);
   if (due.length) lines.push(`• Напомнить о себе: ${due.length} ${due.length % 10 === 1 && due.length % 100 !== 11 ? "компании" : "компаниям"}`);
   if (fresh) lines.push(`• Написать новым: ${Math.min(goal, fresh)} из ${fresh} в списке`);
