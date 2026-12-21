@@ -79,15 +79,15 @@ export default {
       const D = dec(b.d) || {};
       const name = clip(D.n, 80) || "компания", sent = D.e ? Math.max(0, today() - (D.e - 14)) : null;
       const sentTxt = sent === null ? "" : sent === 0 ? "Ссылку отправил сегодня." : `Ссылку отправил ${sent} дн. назад.`;
-      const t = b.t;
+      const t = b.t, kind = Array.isArray(D.q) ? "расчёт цены" : "демо";
 
       if (t === "open" || t === "expired") {
         if (await limited(env, b.s + ":" + t, 1800)) return out({ ok: true, skipped: true });
         const text = t === "expired"
-          ? `Открыли устаревшую ссылку на демо «${name}».\nСрок показа закончился — пришли им новую ссылку из приложения.`
-          : `Открыли демо «${name}».\n${sentTxt}`.trim();
+          ? `Открыли устаревшую ссылку на ${kind} «${name}».\nСрок показа закончился — пришли им новую ссылку из приложения.`
+          : `Открыли ${kind} «${name}».\n${sentTxt}`.trim();
         const r = await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text });
-        await remember(env, { at: Date.now(), l: D.l || "", n: name, t });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t, q: kind !== "демо" ? 1 : 0 });
         return out({ ok: true, mid: r.ok ? r.result.message_id : null });
       }
       if (t === "left") {
@@ -95,10 +95,10 @@ export default {
         if (await limited(env, b.s + ":left:" + mid, 3600)) return out({ ok: true, skipped: true });
         const parts = [`Смотрели ${mins(+b.secs || 0)}`];
         if (b.scroll >= 80) parts.push("долистали до конца"); else if (b.scroll >= 40) parts.push("долистали до середины");
-        if (b.calc) parts.push("пользовались калькулятором");
+        if (b.calc) parts.push(kind === "демо" ? "пользовались калькулятором" : "меняли пункты расчёта");
         if (b.formTouched) parts.push("начали заполнять форму");
-        await tg(cfg.token, "editMessageText", { chat_id: cfg.chat, message_id: mid, text: `Открыли демо «${name}».\n${sentTxt}\n${parts.join(", ")}.`.replace(/\n\n/, "\n") });
-        await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "left", secs: +b.secs || 0 });
+        await tg(cfg.token, "editMessageText", { chat_id: cfg.chat, message_id: mid, text: `Открыли ${kind} «${name}».\n${sentTxt}\n${parts.join(", ")}.`.replace(/\n\n/, "\n") });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "left", secs: +b.secs || 0, q: kind !== "демо" ? 1 : 0 });
         return out({ ok: true });
       }
       if (t === "form") {
@@ -107,6 +107,13 @@ export default {
         const text = `Заявка из демо «${name}»\n${clip(f.what, 200)}\nКогда: ${clip(f.when, 60)}\nИмя: ${clip(f.name, 60)}\nТелефон: ${clip(f.phone, 30)}\n\nОни попробовали форму — хороший момент написать им.`;
         await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text });
         await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "form" });
+        return out({ ok: true });
+      }
+      if (t === "accept") {
+        if (await limited(env, b.s + ":accept", 120)) return out({ ok: true, skipped: true });
+        const f = b.f || {};
+        await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text: `«${name}» нажали «Обсудить» в расчёте цены\nВыбрали: ${clip(f.what, 200)}\nСумма: ${clip(f.sum, 30)}\n\nНапиши им сейчас, пока не остыли.` });
+        await remember(env, { at: Date.now(), l: D.l || "", n: name, t: "accept", sum: clip(f.sum, 30) });
         return out({ ok: true });
       }
       return out({ ok: false }, 400);

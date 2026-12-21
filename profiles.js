@@ -486,5 +486,14 @@ function sig(key,msg){
 /* адрес сервера уведомлений (Cloudflare Worker); пусто — уведомления выключены */
 const NOTIFY="https://notify.leadsapp-kz.workers.dev";
 
-window.DEMO={PROFILES:P,byId,detect,improve,gapsToCode,codeToGaps,enc,dec,today,TTL:14,sig,NOTIFY};
+/* --- услуги для расчёта цены: название, что входит, рабочих дней --- */
+const W_OF={order:["заказ","заказом"],stay:["бронирование","бронированием"],req:["заявка","заявкой"],book:["запись","записью"],class:["запись","записью"]};
+function SVC(m){ const w=(W_OF[m]||W_OF.book)[0]; return [
+  ["site_card","Сайт-визитка",`Одна страница: услуги и цены, контакты, карта, кнопки WhatsApp и Instagram, онлайн-${w}`,5],
+  ["landing","Лендинг под рекламу","Страница под рекламу в Instagram и Google: предложение, отзывы, форма заявки и подсчёт заявок с рекламы",7],
+  ["site_full","Полный сайт",`Несколько страниц: услуги, команда, работы, отзывы, онлайн-${w} и настройка под поиск Google`,14],
+  ["bot","Telegram-бот",`Принимает ${(W_OF[m]||W_OF.book)[0]==="заявка"?"заявки":(W_OF[m]||W_OF.book)[0]==="заказ"?"заказы":"запись"}, отвечает на частые вопросы и сразу присылает всё вам в Telegram`,7],
+  ["calculator","Калькулятор стоимости","Клиент сам считает цену на сайте и сразу оставляет заявку",4],
+  ["automation","Автоматизация","Напоминания клиентам, таблица всех заявок и отчёт за месяц без ручной работы",5]] }
+window.DEMO={SVC,PROFILES:P,byId,detect,improve,gapsToCode,codeToGaps,enc,dec,today,TTL:14,sig,NOTIFY};
 })();
