@@ -119,6 +119,7 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 .sendbox{border-color:var(--ink)}
 .sendbox .wa{width:100%;min-height:52px;font-size:17px;margin-top:10px}
 .sendbox .contacts{margin-top:8px}
+.contacts .btn{text-align:center}
 .quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .quick .btn{font-size:14px;padding:8px 6px}
 details.acc{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0}
@@ -245,6 +246,12 @@ ol.steps{padding-left:20px;margin:4px 0}
     <div><label for="pr_calculator">Калькулятор</label><input id="pr_calculator"></div>
     <div><label for="pr_automation">Автоматизация</label><input id="pr_automation"></div>
   </div>
+  <h2>Реквизиты для договора и счёта</h2>
+  <label for="s_legal">Исполнитель: ФИО или ИП</label><input id="s_legal" placeholder="ИП Иванов Юрий Сергеевич">
+  <label for="s_iin">ИИН или БИН</label><input id="s_iin" inputmode="numeric" placeholder="12 цифр">
+  <label for="s_kaspi">Номер для перевода на Kaspi</label><input id="s_kaspi" inputmode="tel" placeholder="+7 7__ ___ __ __">
+  <label for="s_bank">Банковские реквизиты (по желанию)</label><input id="s_bank" placeholder="IBAN, банк, БИК">
+  <p class="note">Подставляются в договор и счёт. Договор — простой шаблон: для крупных сумм покажи его юристу.</p>
   <h2>План на день</h2>
   <label for="s_goal">Сколько компаниям писать в день</label><input id="s_goal" inputmode="numeric" placeholder="15">
   <p class="note">Лучше 15–25 в день: больше — WhatsApp может заблокировать номер за рассылку.</p>
@@ -261,7 +268,8 @@ ol.steps{padding-left:20px;margin:4px 0}
   <h2>Облако и второй телефон</h2>
   <p class="note" id="cloudInfo"></p>
   <div class="row"><button type="button" id="cloudNow">Сохранить сейчас</button><button type="button" id="digestTest">Прислать сводку</button></div>
-  <p class="note">Каждое утро в 9:00 бот присылает план на день: кому ответить, кому напомнить, что сдать.</p>
+  <p class="note">Каждое утро в 9:00 бот присылает план на день: кому ответить, кому напомнить, что сдать. По понедельникам — новые компании без сайта, которые появились на карте в твоих нишах.</p>
+  <button type="button" id="mapNow" style="width:100%">Проверить карту сейчас</button>
   <details class="acc"><summary>Открыть на другом телефоне</summary><div>
     <p class="note" style="margin-top:0">На этом телефоне скопируй код. На другом открой приложение → Настройки → вставь код ниже. Код никому не показывай — по нему открываются все твои компании.</p>
     <button type="button" id="cloudCode" style="width:100%">Скопировать код</button>
@@ -636,7 +644,7 @@ async function runSearch(){
     }
     save("lf_leads",LEADS);
     prog(`Найдено компаний: ${total}. Подходят: ${leads}. Новых добавлено: ${added}.`+(found.failed&&found.failed.length?` Не загрузились: ${found.failed.join(", ")} — нажми «Найти» ещё раз позже.`:""));
-    renderList(); updateNav();
+    renderList(); updateNav(); syncWatch();
     if(added) setTimeout(()=>show("leads"),700);
   }catch(e){ prog("Ошибка: "+e.message) }
   finally{ $("#go").disabled=false }
@@ -667,7 +675,7 @@ function renderList(){
 function rowHtml(l){
   const gap=l.gaps.includes("no_site")?"нет сайта":l.gaps.includes("no_telegram")?"нет бота":"";
   const via=l.gaps.includes("has_whatsapp")?"WhatsApp":l.gaps.includes("has_instagram")?"Instagram":l.phone?"телефон":"";
-  const side=l.callBackAt&&l.callBackAt<=Date.now()+DAY&&!["отказ","в работе","оплачено"].includes(l.status)?`<span class="ls due">перезвонить</span>`:l.acceptAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">готовы обсудить</span>`:l.deal&&l.status==="в работе"?`<span class="ls ok">в работе</span>`:l.formAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">заявка в демо</span>`:l.openedAt&&["не связывались","написал"].includes(l.status)?`<span class="ls hot">смотрел демо</span>`:isDue(l)?`<span class="ls due">напомнить</span>`:l.status!==STATUSES[0]?`<span class="ls ${["ответили","демо","в работе","оплачено"].includes(l.status)?"ok":""}">${esc(l.status)}</span>`:"";
+  const side=l.fromMap&&l.status===STATUSES[0]&&Date.now()-l.fromMap<14*DAY?`<span class="ls hot">новая на карте</span>`:l.callBackAt&&l.callBackAt<=Date.now()+DAY&&!["отказ","в работе","оплачено"].includes(l.status)?`<span class="ls due">перезвонить</span>`:l.acceptAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">готовы обсудить</span>`:l.deal&&l.status==="в работе"?`<span class="ls ok">в работе</span>`:l.formAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<span class="ls hot">заявка в демо</span>`:l.openedAt&&["не связывались","написал"].includes(l.status)?`<span class="ls hot">смотрел демо</span>`:isDue(l)?`<span class="ls due">напомнить</span>`:l.status!==STATUSES[0]?`<span class="ls ${["ответили","демо","в работе","оплачено"].includes(l.status)?"ok":""}">${esc(l.status)}</span>`:"";
   return `<button type="button" class="lead" data-id="${esc(l.id)}"><span class="score ${cls(l.score)}">${l.score}</span>
   <span class="lm"><b>${esc(l.name)}</b><small>${esc(tplOf(l).l)}${gap?" · "+gap:""}${via?" · "+via:""}</small></span>${side}</button>`;
 }
@@ -695,6 +703,7 @@ function openLead(id){
   ${l.openedAt?`<div class="box seen"><b>${l.formAt?"Оставили заявку в демо":"Смотрели демо"}</b><p class="note" style="margin:4px 0 0">${l.opens||1} ${plural(l.opens||1,"раз","раза","раз")}, последний — ${fmtWhen(l.formAt||l.openedAt)}${l.openedSecs?`, ${Math.round(l.openedSecs/60)||"<1"} мин`:""}. Хороший момент написать.</p>
     ${wa?`<a class="btn wa" style="margin-top:8px;width:100%" href="https://wa.me/${wa}?text=${encodeURIComponent(seenMsg(l))}" target="_blank" rel="noopener">Написать им</a>`:`<button type="button" id="cpSeen" style="margin-top:8px;width:100%">Копировать сообщение</button>`}</div>`:""}
   ${dealBox(l)}
+  ${siteBox(l,wa)}
   ${l.acceptAt&&!["в работе","оплачено","отказ"].includes(l.status)?`<div class="box seen"><b>Готовы обсудить расчёт</b><p class="note" style="margin:4px 0 0">Нажали «Обсудить» ${fmtWhen(l.acceptAt)}${l.acceptSum?", выбрали на "+esc(l.acceptSum):""}. Позвони или напиши им сейчас.</p></div>`:""}
   ${followBox(l,wa)}
   ${["ответили","демо"].includes(l.status)?objBox(l,wa,true)+quoteBox(l,wa,true):""}
@@ -818,8 +827,24 @@ function dealBox(l){
   ${d.sum?`<div class="tbar"><i style="width:${Math.min(100,paid/d.sum*100)}%"></i></div><p class="note" style="margin:0">${left?"Осталось получить "+fmtT(left):"Оплачено полностью"}</p>`:""}
   ${left||!d.sum?`<div class="contacts" style="margin-top:10px">${paid<pre50(d.sum)?`<button type="button" id="dPre">Получил предоплату ${fmtT(pre50(d.sum))}</button>`:""}<button type="button" id="dAll">${d.sum?"Получил всё":"Укажи сумму"}</button></div>`:""}
   <div class="row" style="margin-top:8px"><input id="dPay" inputmode="numeric" placeholder="Другая сумма, ₸" aria-label="Другая сумма"><button type="button" id="dPayGo" style="flex:0 0 auto">Добавить</button></div>
+  ${docBox(l,digits(l.whatsapp||l.phone))}
   ${d.pay.length?`<ul class="pays">${d.pay.map(p=>`<li><span>${fmtDate(p.at)}</span><span>${fmtT(p.a)}</span></li>`).join("")}</ul><button type="button" id="dUndo" style="margin-top:6px;width:100%;font-size:14px">Отменить последнюю оплату</button>`:""}
   </div>`;
+}
+async function siteAction(id,l){
+  const btn=$("#"+id), was=btn.textContent; btn.disabled=true; btn.textContent="Собираю…";
+  try{
+    const html=await buildSite(l);
+    if(id==="siteDl"){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([html],{type:"text/html"})); a.download=slugOf(l.name)+".html"; document.body.appendChild(a); a.click(); a.remove(); toast("Файл сайта сохранён") }
+    else{
+      if(!cloudOn()){ toast("Сначала подключи бота в Настройках — сайты публикуются через твой сервер"); throw 0 }
+      const slug=l.siteSlug||slugOf(l.name)+"-"+Math.random().toString(36).slice(2,6);
+      const r=await fetch(DEMO.NOTIFY+"/site",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:S.ntfKey,slug,html})}).then(r=>r.json());
+      if(!r.ok) throw new Error(r.error||"");
+      l.siteSlug=slug; l.siteUrl=r.url; save("lf_leads",LEADS); toast("Сайт опубликован"); reopen(); return;
+    }
+  }catch(e){ if(e) toast("Не получилось собрать сайт — проверь интернет") }
+  if(document.body.contains(btn)){ btn.disabled=false; btn.textContent=was }
 }
 function reopen(){ const id=current.id, y=$("#sheet").scrollTop; openLead(id); $("#sheet").scrollTop=y }
 
@@ -925,6 +950,94 @@ function callBox(l,wa){
   <button type="button" data-call="no" style="width:100%;margin-top:8px">Не интересно</button>
   </div></details>`;
 }
+
+/* ---------- сайт для клиента: анкета → готовый сайт ---------- */
+function briefUrl(l){ return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,p:l.phone,a:l.address,ig:l.instagram,h:String(l.opening_hours||"").slice(0,80),...maker(),b:1,e:DEMO.today()+30}) }
+function briefMsg(l){ return vy(l,`Добрый день! Чтобы собрать сайт для «${l.name}», заполните, пожалуйста, короткую анкету — 5 минут: услуги, цены, часы работы и куда присылать заявки.\n${briefUrl(l)}\n\nФото и логотип можно прислать сюда в WhatsApp.`) }
+const TR={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"ts",ч:"ch",ш:"sh",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya",ә:"a",ғ:"g",қ:"k",ң:"n",ө:"o",ұ:"u",ү:"u",һ:"h",і:"i"};
+const slugOf=s=>String(s||"").toLowerCase().split("").map(c=>TR[c]??c).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50)||"site";
+function siteData(l){
+  const b=(l.brief&&l.brief.a)||{};
+  return {n:b.n||l.name,k:l.niche,v:tplOf(l).id,s:b.s||"",p:b.p||l.phone,wa:b.wa||l.whatsapp||l.phone,a:b.a||l.address,ig:b.ig||l.instagram,h:b.h||l.opening_hours||"",ll:llOf(l),
+    it:(b.it&&b.it.length?b.it:tplOf(l).it).map(x=>[x[0],+x[1]||0,x[2]||""]),m:S.name,mc:S.phone||(S.tg?"Telegram "+S.tg:"")};
+}
+function previewUrl(l){ const u=new URL("demo.html",location.href); u.search="d="+DEMO.enc({...siteData(l),site:1}); return u.href }
+async function buildSite(l){
+  const [html,prof]=await Promise.all([fetch("demo.html",{cache:"no-store"}).then(r=>r.text()),fetch("profiles.js",{cache:"no-store"}).then(r=>r.text())]);
+  const data=JSON.stringify(siteData(l)).replace(/</g,"\\u003c");
+  const tag='<script src="profiles.js"><\/script>'; if(!html.includes(tag)) throw new Error("demo");
+  return html.replace(tag,()=>"<script>"+prof.replace(/<\/script/gi,"<\\/script")+"<\/script>\n<script>window.SITE="+data+"<\/script>").replace(/<title>[^<]*<\/title>/,"<title>"+esc(siteData(l).n)+"</title>");
+}
+function siteBox(l,wa){
+  if(!l.deal&&!["в работе","оплачено"].includes(l.status)) return "";
+  const b=l.brief&&l.brief.a;
+  return `<div class="box"><h3>Сайт для клиента</h3>
+  ${b?`<p class="note" style="margin-top:0">Анкета заполнена ${fmtWhen(l.brief.at)}: услуг ${b.it.length}, заявки в WhatsApp ${esc(b.wa||"—")}.${b.x?"<br>Пожелания: "+esc(b.x):""}</p>`
+     :`<p class="note" style="margin-top:0">1. Отправь клиенту анкету — он заполнит услуги, цены, часы и WhatsApp для заявок.<br>2. Когда заполнит, бот напишет, а здесь можно будет опубликовать сайт.</p>
+       ${wa?`<a class="btn wa" style="width:100%" href="https://wa.me/${wa}?text=${encodeURIComponent(briefMsg(l))}" target="_blank" rel="noopener">Отправить анкету в WhatsApp</a>`:""}
+       <div class="contacts" style="margin-top:8px"><a class="btn" href="${esc(briefUrl(l))}" target="_blank" rel="noopener">Заполнить самому</a><button type="button" id="cpBrief">Копировать сообщение</button></div>`}
+  ${b||l.siteUrl?`<div class="contacts" style="margin-top:8px"><button type="button" id="sitePub" class="primary" style="grid-column:1/-1">${l.siteUrl?"Обновить сайт":"Опубликовать сайт"}</button>
+    <button type="button" id="siteDl">Скачать файл</button><a class="btn" href="${esc(previewUrl(l))}" target="_blank" rel="noopener">Посмотреть</a></div>`:""}
+  ${l.siteUrl?`<p class="note">Сайт: <a href="${esc(l.siteUrl)}" target="_blank" rel="noopener">${esc(l.siteUrl.replace("https://",""))}</a></p>
+    <div class="contacts"><button type="button" id="cpSite">Копировать ссылку</button>${wa?`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(vy(l,`Готово! Сайт «${l.name}» уже работает:\n${l.siteUrl}\n\nЗаявки с него приходят Вам в WhatsApp. Посмотрите и напишите, если что-то поправить.`))}" target="_blank" rel="noopener">Отправить клиенту</a>`:""}</div>`:""}
+  ${!b&&!l.siteUrl?`<p class="note">Можно и без анкеты: <button type="button" id="sitePub" style="display:inline;min-height:0;padding:0;border:0;background:none;color:var(--acc);text-decoration:underline;font-size:13px">опубликовать по данным из карточки</button></p>`:""}
+  </div>`;
+}
+
+/* ---------- договор и счёт ---------- */
+function docItems(l){
+  const d=l.deal, sel=l.quote?qSel(l):[];
+  if(sel.length&&qTotal(l)===d.sum) return sel.map(x=>[x[1],qPrice(l,x[0])]);
+  return [[sel.length?"Работы: "+sel.map(x=>x[1].toLowerCase()).join(", "):"Создание сайта",d.sum]];
+}
+function docUrl(l,kind){
+  const d=ensureDeal(l); if(!d.no){ S.docNo=(+S.docNo||0)+1; d.no=S.docNo; save("lf_settings",S) }
+  const pp=(l.quote&&l.quote.pp)||50, pre=pre50(d.sum), paid=paidOf(l);
+  return signedUrl(l,{doc:kind,n:l.name,k:l.niche,v:tplOf(l).id,...maker(),e:DEMO.today()+60,lg:S.legal,iin:S.iin,kp:S.kaspi,bk:S.bank,cl:d.client,
+    it:docItems(l),sum:d.sum,pp:pp===50?0:pp,days:l.quote?qDays(l):10,no:d.no,dt:DEMO.today(),pay:kind==="i"?(paid<pre?pre-paid:Math.max(0,d.sum-paid)):0});
+}
+function docMsg(l,kind){
+  const d=l.deal, pre=pre50(d.sum), paid=paidOf(l), pay=paid<pre?pre-paid:Math.max(0,d.sum-paid);
+  return kind==="c"?vy(l,`Добрый день! Отправляю договор на сайт для «${l.name}»:\n${docUrl(l,"c")}\n\nЕсли всё в порядке — его можно сохранить в PDF или распечатать.`)
+    :vy(l,`Счёт на ${paid<pre?"предоплату":"оплату остатка"} — ${fmtT(pay)}:\n${docUrl(l,"i")}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`);
+}
+function docBox(l,wa){
+  const d=l.deal; if(!d||!d.sum) return "";
+  const miss=!S.legal||!(S.kaspi||S.bank);
+  return `<h3 style="margin:16px 0 4px">Документы</h3>
+  ${miss?`<p class="note" style="color:var(--brown)">Заполни в Настройках «Реквизиты для договора и счёта» — ФИО или ИП и номер Kaspi.</p>`:""}
+  <label for="dClient" style="margin-top:4px">Заказчик</label><input id="dClient" value="${esc(d.client||"")}" placeholder="ИП Сапарова А. К. или ТОО «${esc(l.name)}»">
+  <div class="contacts" style="margin-top:8px">${["c","i"].map(k=>wa?`<a class="btn" data-doc="${k}" href="https://wa.me/${wa}?text=${encodeURIComponent(docMsg(l,k))}" target="_blank" rel="noopener">${k==="c"?"Договор":"Счёт"} в WhatsApp</a>`:`<button type="button" data-doccp="${k}">Копировать ${k==="c"?"договор":"счёт"}</button>`).join("")}</div>
+  <div class="contacts" style="margin-top:8px"><a class="btn" href="${esc(docUrl(l,"c"))}" target="_blank" rel="noopener">Открыть договор</a><a class="btn" href="${esc(docUrl(l,"i"))}" target="_blank" rel="noopener">Открыть счёт</a></div>`;
+}
+
+/* ---------- новые компании с карты ---------- */
+function watchQuery(){
+  const city=S.city||"Алматы", box=load("lf_bbox",{})[city]; if(!box||!S.niches||!S.niches.length) return null;
+  const byKey={}; for(const k of S.niches) for(const f of NICHES[k].osm){ const [a,b]=f.split("="); (byKey[a]=byKey[a]||[]).push(b) }
+  const flt='[!"website"][!"contact:website"][!"url"]';
+  const parts=Object.entries(byKey).map(([a,vals])=>`  nwr["${a}"~"^(${vals.join("|")})$"]["name"]${flt}(${box});`).join("\n");
+  const cols='::type,::id,::lat,::lon,name,phone,"contact:phone","contact:mobile",whatsapp,"contact:whatsapp",instagram,"contact:instagram",email,"contact:email","contact:telegram",telegram,opening_hours,"addr:street","addr:housenumber","addr:city",amenity,shop,craft,beauty,healthcare,"healthcare:speciality",leisure,sport,tourism,office,club,cuisine';
+  return `[out:csv(${cols};true;"\\t")][timeout:120];\n(\n${parts}\n);\nout center;`;
+}
+async function syncWatch(force){
+  if(!cloudOn()) return; const q=watchQuery(); if(!q||(q===S.watchQ&&!force)) return;
+  try{ const r=await fetch(DEMO.NOTIFY+"/watch",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:S.ntfKey,q,city:S.city||"Алматы",now:!!force})}).then(r=>r.json());
+    if(r.ok){ S.watchQ=q; save("lf_settings",S) } }catch{}
+}
+async function pullNewLeads(){
+  if(!cloudOn()) return;
+  try{
+    const r=await fetch(DEMO.NOTIFY+"/newleads?k="+encodeURIComponent(S.ntfKey)+"&since="+(S.nlSince||0)).then(r=>r.json());
+    if(!r.ok||!r.items.length) return;
+    const have=new Set(LEADS.map(l=>l.id)), norm=s=>(s||"").toLowerCase().replace(/[^\p{L}\d]/gu,"");
+    const seen=new Set(LEADS.map(l=>norm(l.name)+"|"+(l.phone||"").replace(/\D/g,"").slice(-10))); let added=0;
+    for(const x of r.items){ const L=osmLead(x.el,r.city||S.city||"Алматы"), key=norm(L.name)+"|"+(L.phone||"").replace(/\D/g,"").slice(-10);
+      if(have.has(L.id)||seen.has(key)||!isLead(gapsOf(L))) continue; seen.add(key); L.added=x.at; L.fromMap=x.at; LEADS.push(analyze(L)); added++ }
+    S.nlSince=Math.max(...r.items.map(x=>x.at)); save("lf_settings",S);
+    if(added){ save("lf_leads",LEADS); updateNav(); renderList(); if(!$("#tab-today").hidden) renderToday(); toast(`Новых компаний с карты: ${added}`) }
+  }catch{}
+}
 /* ---------- Сегодня ---------- */
 function streak(){ const d=S.daily||{}, g=+S.goal||15; let n=0, t=Date.now(); if((d[dayKey(t)]||0)<g) t-=DAY;
   while((d[dayKey(t)]||0)>=g){ n++; t-=DAY } return n }
@@ -939,7 +1052,7 @@ function renderToday(){
   const callback=LEADS.filter(l=>l.callBackAt&&l.callBackAt<=eod.getTime()&&!["отказ","в работе","оплачено"].includes(l.status)).sort((a,b)=>a.callBackAt-b.callBackAt);
   const soon=LEADS.filter(l=>l.deal&&l.deal.due&&l.status==="в работе"&&new Date(l.deal.due+"T23:59").getTime()-Date.now()<3*DAY).sort((a,b)=>a.deal.due.localeCompare(b.deal.due));
   const due=LEADS.filter(isDue).sort((a,b)=>a.wroteAt-b.wroteAt);
-  const fresh=LEADS.filter(l=>l.status===STATUSES[0]&&!l.openedAt).sort((a,b)=>b.score-a.score).slice(0,Math.max(0,g-done));
+  const fresh=LEADS.filter(l=>l.status===STATUSES[0]&&!l.openedAt).sort((a,b)=>(b.fromMap||0)-(a.fromMap||0)||b.score-a.score).slice(0,Math.max(0,g-done));
   const sec=(id,t,hint,list,btn)=>list.length?`<h2 class="tsec">${t}<span>${list.length}</span></h2>${hint?`<p class="note" style="margin:0">${hint}</p>`:""}${btn?`<button type="button" class="startq" data-q="${id}">${btn}</button>`:""}${list.slice(0,id==="fresh"?50:20).map(rowHtml).join("")}`:"";
   TQ={soon,callback,seen,answered,due,fresh};
   const html=sec("soon","Сдать скоро","Срок сдачи — в ближайшие 3 дня",soon)+sec("callback","Перезвонить","Обещал набрать сегодня — скрипт звонка в карточке",callback)+sec("seen","Смотрели демо или расчёт","Они открыли ссылку — напиши, пока помнят",seen)+sec("answered","Ответили — ответь им","Готовые ответы на возражения — в карточке",answered)+sec("due","Пора напомнить","Прошло 3 дня — одно короткое напоминание",due,due.length>1?"Напомнить всем по очереди":"")
@@ -956,17 +1069,20 @@ async function pullEvents(){
   try{
     const r=await fetch(DEMO.NOTIFY+"/events?k="+encodeURIComponent(S.ntfKey)+"&since="+(S.evSince||0)).then(r=>r.json());
     if(!r.ok||!r.events.length) return;
-    const byId=new Map(LEADS.map(l=>[l.id,l])); let news=0;
+    const byId=new Map(LEADS.map(l=>[l.id,l])); let news=0; const briefs=[];
     for(const e of r.events.slice().reverse()){
       const l=byId.get(e.l); if(!l) continue;
       if(e.t==="open"&&e.q){ l.quoteOpenedAt=Math.max(l.quoteOpenedAt||0,e.at); news++ }
-      else if(e.t==="open"){ l.openedAt=Math.max(l.openedAt||0,e.at); l.opens=(l.opens||0)+1; news++ }
+      else if(e.t==="open"&&(!e.k||e.k==="демо")){ l.openedAt=Math.max(l.openedAt||0,e.at); l.opens=(l.opens||0)+1; news++ }
       if(e.t==="left"&&e.q) l.quoteSecs=Math.max(l.quoteSecs||0,e.secs||0);
-      else if(e.t==="left") l.openedSecs=Math.max(l.openedSecs||0,e.secs||0);
+      else if(e.t==="left"&&(!e.k||e.k==="демо")) l.openedSecs=Math.max(l.openedSecs||0,e.secs||0);
+      if(e.t==="brief"){ l.briefAt=e.at; news++; briefs.push(l) }
       if(e.t==="accept"){ l.acceptAt=Math.max(l.acceptAt||0,e.at); l.acceptSum=e.sum||l.acceptSum; news++ }
       if(e.t==="form"){ l.formAt=Math.max(l.formAt||0,e.at); news++ }
     }
+    for(const l of briefs){ try{ const b=await fetch(DEMO.NOTIFY+"/brief?k="+encodeURIComponent(S.ntfKey)+"&l="+encodeURIComponent(l.id)).then(r=>r.json()); if(b.ok&&b.brief) l.brief=b.brief }catch{} }
     S.evSince=Math.max(...r.events.map(e=>e.at)); save("lf_settings",S); save("lf_leads",LEADS);
+    if(briefs.length){ toast(`Анкету заполнили: ${briefs.map(l=>l.name).join(", ")}`); if(current&&briefs.includes(current)) reopen() }
     if(news) toast(`Новые просмотры: ${news}`);
     if(!$("#tab-today").hidden) renderToday(); if(!$("#tab-leads").hidden) renderList();
   }catch{}
@@ -1058,7 +1174,7 @@ function show(tab){
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   $("#hTitle").textContent=TITLES[tab][0]; $("#hSub").textContent=TITLES[tab][1];
   $("#addLead").hidden=tab!=="leads";
-  if(tab==="leads") renderList(); if(tab==="settings"){ bkInfo(); ntfInfo(); cloudInfo() } if(tab==="today"){ renderToday(); pullEvents() } if(tab==="stats") renderStats(); scrollTo(0,0);
+  if(tab==="leads") renderList(); if(tab==="settings"){ bkInfo(); ntfInfo(); cloudInfo() } if(tab==="today"){ renderToday(); pullEvents(); pullNewLeads() } if(tab==="stats") renderStats(); scrollTo(0,0);
 }
 document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.tab) });
 $("#niches").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; const k=b.dataset.k;
@@ -1092,6 +1208,7 @@ $("#statsBody").addEventListener("click",e=>{ const p=e.target.closest("[data-pe
 $("#cloudNow").onclick=async()=>{ const b=$("#cloudNow"); b.disabled=true; if(!META.localAt){ META.localAt=Date.now(); saveMeta() } const ok=await syncPush(); b.disabled=false; toast(ok?"Сохранено в облако":"Нет связи с сервером") };
 $("#digestTest").onclick=async()=>{ await syncPush(); try{ const r=await fetch(DEMO.NOTIFY+"/digest",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:S.ntfKey})}).then(r=>r.json()); toast(r.ok?"Сводка отправлена — проверь бота":r.error||"Не получилось") }catch{ toast("Нет связи с сервером") } };
 $("#cloudCode").onclick=()=>copy(S.ntfKey);
+$("#mapNow").onclick=async()=>{ if(!watchQuery()){ toast("Сначала запусти поиск на вкладке «Поиск»"); return } await syncWatch(true); toast("Проверяю — бот напишет через минуту") };
 $("#cloudLoad").onclick=async()=>{
   const k=$("#cloudIn").value.trim(); if(k.length<20){ toast("Код слишком короткий"); return }
   const b=$("#cloudLoad"); b.disabled=true; b.textContent="Загружаю…";
@@ -1144,7 +1261,7 @@ async function syncPull(){
 function cloudInfo(){
   const el=$("#cloudInfo"); if(!el) return;
   el.textContent=!cloudOn()?"Сначала подключи бота выше — облако работает через тот же сервер.":META.syncAt?`Сохранено в облако ${fmtWhen(META.syncAt)}${META.localAt>META.syncAt?" · есть новые изменения, сохраню через несколько секунд":""}.`:"Ещё не сохранялось.";
-  ["#cloudNow","#digestTest","#cloudCode"].forEach(s=>$(s).disabled=!cloudOn());
+  ["#cloudNow","#digestTest","#cloudCode","#mapNow"].forEach(s=>$(s).disabled=!cloudOn());
 }
 /* ---------- резервная копия ---------- */
 function backupText(){ return JSON.stringify({app:"leads",v:1,saved:new Date().toISOString(),settings:S,leads:LEADS}) }
@@ -1188,6 +1305,10 @@ $("#shBody").addEventListener("click",e=>{
   if(e.target.id==="dPre"){ addPay(current,pre50(current.deal.sum)-paidOf(current)); if(current.status!=="в работе") setStatus(current,"в работе"); save("lf_leads",LEADS); toast("Записал предоплату"); reopen(); return }
   if(e.target.id==="dAll"){ if(!current.deal.sum){ $("#dSum").focus(); return } setStatus(current,"оплачено"); toast("Оплачено полностью"); reopen(); return }
   if(e.target.id==="dPayGo"){ const a=priceNum($("#dPay").value); if(!a){ $("#dPay").focus(); return } addPay(current,a); if(current.deal.sum&&paidOf(current)>=current.deal.sum) current.status="оплачено"; save("lf_leads",LEADS); toast("Записал "+fmtT(a)); reopen(); return }
+  if(e.target.id==="cpBrief") copy(briefMsg(current));
+  if(e.target.id==="cpSite") copy(current.siteUrl);
+  if(e.target.closest("[data-doccp]")) copy(docMsg(current,e.target.closest("[data-doccp]").dataset.doccp));
+  if(e.target.id==="sitePub"||e.target.id==="siteDl"){ siteAction(e.target.id,current); return }
   if(e.target.id==="dUndo"){ current.deal.pay.pop(); if(current.status==="оплачено"&&paidOf(current)<current.deal.sum) current.status="в работе"; save("lf_leads",LEADS); reopen(); return }
   if(e.target.closest("[data-short]")){ markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpShort"){ copy(current.short); markWrote(current); save("lf_leads",LEADS) }
@@ -1212,13 +1333,14 @@ $("#shBody").addEventListener("input",e=>{
   if(qk){ const q=quoteState(current); q.sel=e.target.checked?[...new Set([...q.sel,qk])]:q.sel.filter(k=>k!==qk); save("lf_leads",LEADS); updQuote(); return }
   if(qp){ const q=quoteState(current), v=e.target.value.trim(); if(v==="") delete q.pr[qp]; else q.pr[qp]=priceNum(v); save("lf_leads",LEADS); updQuote(); return }
   if(e.target.id==="dSum"){ ensureDeal(current).sum=priceNum(e.target.value); save("lf_leads",LEADS); return }
+  if(e.target.id==="dClient"){ ensureDeal(current).client=e.target.value; save("lf_leads",LEADS); return }
   if(e.target.id==="dDue"){ ensureDeal(current).due=e.target.value; save("lf_leads",LEADS); return }
   if(e.target.id==="notes") current.notes=e.target.value;
   if(e.target.id==="tplSel"){ current.tpl=e.target.value===DEMO.detect(current.name,current.niche,current.tags).id?undefined:e.target.value; save("lf_leads",LEADS); const id=current.id, y=$("#sheet").scrollTop; openLead(id); $("#sheet").scrollTop=y; toast("Шаблон: "+tplOf(current).l); return }
   save("lf_leads",LEADS);
 });
-$("#shBody").addEventListener("change",e=>{ if(current&&e.target.id==="dSum") reopen() });
-const FIELDS={s_goal:"goal",s_name:"name",s_role:"role",s_phone:"phone",s_tg:"tg",s_email:"email",s_key:"key",p_kolesa_short:"kolesa_short",p_kolesa_link:"kolesa_link",
+$("#shBody").addEventListener("change",e=>{ if(current&&(e.target.id==="dSum"||e.target.id==="dClient")) reopen() });
+const FIELDS={s_legal:"legal",s_iin:"iin",s_kaspi:"kaspi",s_bank:"bank",s_goal:"goal",s_name:"name",s_role:"role",s_phone:"phone",s_tg:"tg",s_email:"email",s_key:"key",p_kolesa_short:"kolesa_short",p_kolesa_link:"kolesa_link",
 p_pc_short:"pc_short",p_pc_link:"pc_link",pr_site_card:"site_card",pr_landing:"landing",pr_site_full:"site_full",pr_bot:"bot",pr_calculator:"calculator",pr_automation:"automation"};
 for(const [id,k] of Object.entries(FIELDS)){ const el=document.getElementById(id); el.value=S[k]||""; el.addEventListener("input",()=>{ S[k]=el.value; save("lf_settings",S) }) }
 $("#exportCsv").onclick=exportCSV;
@@ -1228,7 +1350,7 @@ $("#clearAll").onclick=()=>{ const b=$("#clearAll"); if(b.dataset.sure){ LEADS=[
 $("#city").value=S.city||"Алматы";
 renderNiches(); renderList(); updateNav();
 show(LEADS.length?"today":"search");
-pullEvents(); syncPull();
+pullEvents(); syncPull(); setTimeout(()=>{ syncWatch(); pullNewLeads() },3000);
 }
 </script>
 </body>

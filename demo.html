@@ -232,6 +232,38 @@ footer b{color:var(--ink);font-weight:500}
 .map iframe{display:block;width:100%;height:100%;border:0}
 [data-th=night] .map iframe{filter:invert(.9) hue-rotate(180deg) saturate(.6)}
 
+/* готовый сайт клиента */
+html.site .bubble,html.site .notif{display:none}
+html.site .sapp{padding-top:40px}
+
+/* анкета */
+.bwrap{max-width:720px}
+.bcard{background:var(--card);border-radius:16px;padding:24px;box-shadow:0 0 0 1px var(--line),0 1px 2px var(--shadow);margin:0 0 64px}
+.bcard h2{font-size:22px;margin:32px 0 4px}.bcard h2:first-child{margin-top:0}
+.bcard .sub{margin:0 0 8px;color:var(--ink2);font-size:15px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 112px 40px;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.brow .full{grid-column:1/-1}
+.brow button{height:48px;border:0;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--mute);font-size:18px;cursor:pointer}
+.brow input{height:44px!important}
+.bok{text-align:left;padding:40px 0 96px}
+
+/* договор и счёт */
+.doc{max-width:760px;margin:24px auto 64px;background:#fff;color:#1a1a1a;border-radius:8px;box-shadow:0 0 0 1px var(--line),0 12px 32px var(--shadow);padding:40px 32px;font:15px/1.6 "Golos Text",system-ui,sans-serif}
+.doc h1{font:600 22px/1.3 "Golos Text",system-ui,sans-serif;letter-spacing:0;margin:0 0 4px;text-align:center}
+.doc .dsub{text-align:center;color:#555;margin:0 0 24px}
+.doc h3{font-size:15px;margin:20px 0 4px}
+.doc p{margin:0 0 8px}
+.doc table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums}
+.doc th,.doc td{border:1px solid #d8d8d8;padding:8px;text-align:left;vertical-align:top}
+.doc td.r,.doc th.r{text-align:right;white-space:nowrap}
+.doc .sig{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px}
+.doc .sig div{border-top:1px solid #999;padding-top:6px;font-size:13px;color:#555}
+.doc .pay{background:#f6f6f4;border-radius:8px;padding:16px;margin:16px 0}
+.doc .pay b{font-size:20px}
+.dbar{max-width:760px;margin:16px auto 0;padding:0 16px;display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.doc{padding:24px 16px;border-radius:0;margin:12px 0 48px}}
+@media print{.strip,.dbar,nav{display:none!important}body{background:#fff}.doc{box-shadow:none;margin:0;max-width:none;padding:0}}
+
 /* срок показа закончился */
 .gone{min-height:100vh;display:grid;place-items:center;padding:24px}
 .gone .card{max-width:420px;text-align:left}
@@ -252,14 +284,18 @@ const money=v=>v?Math.round(v).toLocaleString("ru-RU")+" ₸":"бесплатн�
 
 /* --- данные ссылки: новая (d=base64) или старая (n, k, p…) --- */
 const Q=new URLSearchParams(location.search);
-const D0=Q.get("d")?DM.dec(Q.get("d"))||{}:{};
+const RAWD=Q.get("d")?DM.dec(Q.get("d"))||{}:{};
+const SITE=window.SITE||(RAWD.site?RAWD:null);   /* готовый сайт клиента: данные встроены в файл (или предпросмотр по ссылке) */
+const D0=SITE||RAWD;
+if(SITE) document.documentElement.classList.add("site");
 const get=k=>D0[k]??Q.get(k)??"";
 const name=String(get("n")||"Ваша компания").slice(0,80), niche=get("k")||"general";
 const phone=get("p"), addr=get("a"), ig=get("ig"), maker=get("m"), mc=get("mc");
 /* часы работы из OpenStreetMap: "Mo-Fr 09:00-18:00; Sa 10:00-16:00" → "Пн–Пт 09:00–18:00, Сб 10:00–16:00" */
-const hours=DM.hours(get("h"));
+const hours=DM.hours(get("h"))||(SITE?String(get("h")).slice(0,120):"");
 const LL=(()=>{ const m=String(get("ll")||"").match(/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/); return m?[+m[1],+m[2]]:null })();
-const P=DM.byId[get("v")]||DM.detect(name,niche,get("t"));
+const P0=DM.byId[get("v")]||DM.detect(name,niche,get("t"));
+const P=SITE&&Array.isArray(SITE.it)&&SITE.it.length?Object.assign({},P0,{it:SITE.it,s:SITE.s||P0.s}):P0;
 const gaps=get("g")?DM.codeToGaps(get("g")):["no_site","no_telegram"];
 const expired=D0.e&&DM.today()>+D0.e;
 
@@ -289,7 +325,7 @@ const rs=document.documentElement.style;
 rs.setProperty("--acc",P.c);
 rs.setProperty("--on",P.th==="night"?"#16130f":"#fff");
 rs.setProperty("--acc-ink",P.c);
-document.title=name+" — демо-сайт";
+document.title=SITE?name+(P.s?" — "+P.s:""):name+" — демо-сайт";
 
 /* --- монограмма: буква самого узнаваемого слова, форма по типу, один цвет --- */
 const GENERIC=/^(салон|студия|кафе|кофейня|ресторан|бар|паб|стоматология|клиника|центр|медцентр|барбершоп|магазин|сто|автосервис|автомойка|шиномонтаж|отель|гостиница|хостел|школа|ателье|пекарня|кондитерская|донер|пицца|суши|фитнес|ип|тоо|ооо|демо|гостевой|дом|the|cafe|coffee|studio|salon|beauty|clinic|hotel|hostel|apart|barbershop|shop|pizza|sushi|doner|bar|pub|fitness|gym|restaurant|lounge|house|dental|nails?|lash|brow|центр|сеть|компания|group|kz|almaty|алматы)$/i;
@@ -329,7 +365,98 @@ if(expired){
    <h1>${D0.q?"Расчёт":"Демо"} для «${esc(name)}» больше не показывается</h1>
    <p>Срок показа закончился. ${maker?esc(maker)+" пришлёт":"Напишите автору — пришлём"} актуальную ссылку и ответит на вопросы.</p>
    ${link?`<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Написать ${maker?esc(maker):"автору"}</a>`:""}</div></div>`;
-}else if(Array.isArray(D0.q)) renderQuote(); else render();
+}else if(Array.isArray(D0.q)) renderQuote(); else if(D0.b) renderBrief(); else if(D0.doc) renderDoc(); else render();
+
+/* ---------- анкета для сайта ---------- */
+function renderBrief(){
+  document.title=`Анкета для сайта «${name}»`;
+  const rows=P.it.slice(0,10).map(x=>[x[0],x[1],x[2]||""]);
+  const row=(r,i)=>`<div class="brow" data-r="${i}"><input aria-label="Услуга" placeholder="Услуга" value="${esc(r[0])}"><input aria-label="Цена, ₸" inputmode="numeric" placeholder="Цена, ₸" value="${r[1]||""}"><button type="button" data-del="${i}" aria-label="Убрать">×</button><input class="full" aria-label="Что входит" placeholder="Коротко: что входит" value="${esc(r[2])}"></div>`;
+  $("#app").innerHTML=`
+<div class="strip">Анкета для сайта «${esc(name)}»${maker?" · "+esc(maker):""}</div>
+<div class="wrap bwrap">
+  <nav>${mark(name,36)}<b>${esc(name)}</b></nav>
+  <header style="padding:24px 0 32px"><h1>Анкета для сайта</h1><p class="lead" style="margin:0">Заполните, что знаете, — это 5 минут. Остальное ${maker?esc(maker)+" уточнит":"уточним"} по телефону</p></header>
+  <form class="bcard" id="bf" novalidate>
+    <h2>О компании</h2>
+    <label for="b_n">Название</label><input id="b_n" value="${esc(name)}">
+    <label for="b_s">Одной фразой: почему выбирают вас</label><input id="b_s" placeholder="${esc(P.s)}">
+    <label for="b_a">Адрес</label><input id="b_a" value="${esc(addr)}" placeholder="ул. Абая, 10">
+    <label for="b_h">Часы работы</label><input id="b_h" value="${esc(hours)}" placeholder="Пн–Сб 10:00–20:00">
+    <h2>Куда приходят заявки</h2>
+    <p class="sub">Заявки с сайта будут приходить сюда готовым сообщением</p>
+    <label for="b_wa">WhatsApp для заявок</label><input id="b_wa" inputmode="tel" value="${esc(phone)}" placeholder="+7 7__ ___ __ __">
+    <label for="b_p">Телефон для звонков</label><input id="b_p" inputmode="tel" value="${esc(phone)}">
+    <label for="b_ig">Instagram</label><input id="b_ig" value="${esc(ig)}" placeholder="@название">
+    <h2>Услуги и цены</h2>
+    <p class="sub">Мы подставили примерные — поправьте под себя, лишнее уберите</p>
+    <div id="b_it">${rows.map(row).join("")}</div>
+    <button class="btn sec" type="button" id="b_add" style="margin-top:12px;width:100%">Добавить услугу</button>
+    <h2>Что ещё важно</h2>
+    <label for="b_x" style="margin-top:8px">Акции, особенности, пожелания к сайту</label><textarea id="b_x"></textarea>
+    <p class="note">Фото работ и логотип, если есть, пришлите в WhatsApp${maker?" "+esc(maker):""} — так быстрее</p>
+    <p class="err" id="berr" role="alert"></p>
+    <button class="btn" type="submit" style="width:100%">Отправить анкету</button>
+  </form>
+</div>`;
+  const list=$("#b_it");
+  $("#b_add").onclick=()=>{ list.insertAdjacentHTML("beforeend",row(["",0,""],list.children.length)); list.lastElementChild.querySelector("input").focus() };
+  list.addEventListener("click",e=>{ const b=e.target.closest("[data-del]"); if(b) b.closest(".brow").remove() });
+  $("#bf").addEventListener("input",()=>{ formTouched=true });
+  $("#bf").onsubmit=async e=>{
+    e.preventDefault();
+    const v=id=>$("#"+id).value.trim();
+    const it=[...list.querySelectorAll(".brow")].map(r=>{ const i=r.querySelectorAll("input"); return [i[0].value.trim(),+(i[1].value.replace(/\D/g,""))||0,i[2].value.trim()] }).filter(r=>r[0]);
+    const a={n:v("b_n")||name,s:v("b_s"),a:v("b_a"),h:v("b_h"),wa:v("b_wa"),p:v("b_p"),ig:v("b_ig"),x:v("b_x"),it};
+    if(a.wa.replace(/\D/g,"").length<10){ $("#berr").textContent="Укажите WhatsApp, куда присылать заявки"; $("#b_wa").focus(); return }
+    if(!it.length){ $("#berr").textContent="Добавьте хотя бы одну услугу"; return }
+    const btn=e.submitter||$("#bf button[type=submit]"); btn.disabled=true; btn.textContent="Отправляю…";
+    let ok=false;
+    if(NT){ const r=await ping({t:"brief",a}); ok=!!(r&&r.ok) }
+    if(!ok){
+      const link=contactLink(), txt=`Анкета для сайта «${a.n}»\n${a.s}\nАдрес: ${a.a}\nЧасы: ${a.h}\nWhatsApp: ${a.wa}\nТелефон: ${a.p}\nInstagram: ${a.ig}\n\nУслуги:\n${it.map(r=>`— ${r[0]}: ${r[1]?r[1].toLocaleString("ru-RU")+" ₸":"цена по запросу"}${r[2]?" ("+r[2]+")":""}`).join("\n")}${a.x?"\n\n"+a.x:""}`;
+      if(link&&link.includes("wa.me")){ open(link+"?text="+encodeURIComponent(txt),"_blank","noopener"); ok=true }
+    }
+    btn.disabled=false; btn.textContent="Отправить анкету";
+    if(!ok){ $("#berr").textContent="Не получилось отправить — попробуйте ещё раз"; return }
+    $("#bf").outerHTML=`<div class="bok"><h2>Спасибо, анкета отправлена</h2><p class="lead">${maker?esc(maker)+" соберёт":"Соберём"} сайт и пришлёт ссылку. Если что-то забыли — просто напишите в WhatsApp</p></div>`;
+    scrollTo(0,0);
+  };
+}
+
+/* ---------- договор и счёт ---------- */
+function renderDoc(){
+  const isC=D0.doc==="c", no=String(D0.no||1), dt=new Date((+D0.dt||DM.today())*864e5).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+  const it=(Array.isArray(D0.it)?D0.it:[]).filter(x=>Array.isArray(x)&&x[0]).map(x=>[String(x[0]).slice(0,120),Math.max(0,+x[1]||0)]);
+  const sum=Math.max(0,+D0.sum||it.reduce((s,x)=>s+x[1],0)), pp=Math.min(100,Math.max(0,+D0.pp||50)), pre=Math.round(sum*pp/100/1000)*1000;
+  const fmt=v=>Math.round(v).toLocaleString("ru-RU")+" ₸";
+  const exe=String(D0.lg||maker||"Исполнитель").slice(0,120), iin=String(D0.iin||"").slice(0,20), kp=String(D0.kp||"").slice(0,30), bk=String(D0.bk||"").slice(0,300), cl=String(D0.cl||"«"+name+"»").slice(0,160);
+  const days=Math.max(1,+D0.days||10), pay=Math.max(0,+D0.pay||pre);
+  const tbl=`<table><thead><tr><th>№</th><th>Работа</th><th class="r">Сумма</th></tr></thead><tbody>${it.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td class="r">${fmt(x[1])}</td></tr>`).join("")}<tr><td></td><td><b>Итого</b></td><td class="r"><b>${fmt(sum)}</b></td></tr></tbody></table>`;
+  document.title=isC?`Договор № ${no} — ${name}`:`Счёт № ${no} — ${name}`;
+  const body=isC?`
+    <h1>Договор № ${esc(no)} на создание сайта</h1><p class="dsub">г. Алматы, ${esc(dt)}</p>
+    <p>${esc(exe)}${iin?", ИИН/БИН "+esc(iin):""}, далее «Исполнитель», и ${esc(cl)}, далее «Заказчик», заключили настоящий договор о следующем.</p>
+    <h3>1. Что делает Исполнитель</h3><p>Исполнитель создаёт для Заказчика («${esc(name)}») следующие работы:</p>${tbl}
+    <h3>2. Стоимость и оплата</h3><p>Общая стоимость работ — ${fmt(sum)}. Предоплата ${pp}% (${fmt(pre)}) вносится в течение 3 дней после подписания договора, остаток (${fmt(sum-pre)}) — после сдачи работ.${kp?` Оплата переводом на Kaspi по номеру ${esc(kp)}`:""}${bk?`${kp?" или":" Оплата"} по реквизитам: ${esc(bk)}`:""}.</p>
+    <h3>3. Сроки</h3><p>Исполнитель выполняет работы за ${days} рабочих дней с момента получения предоплаты и материалов от Заказчика: перечня услуг и цен, контактов, фото и логотипа при наличии.</p>
+    <h3>4. Сдача работ</h3><p>Исполнитель показывает готовый результат. В течение 3 рабочих дней Заказчик принимает работы или присылает список правок. В стоимость входят 2 круга правок в рамках перечня из раздела 1. Новые функции, не указанные в перечне, оцениваются отдельно.</p>
+    <h3>5. Права и размещение</h3><p>После полной оплаты права на сайт и его файлы переходят Заказчику. До полной оплаты сайт размещается на сервере Исполнителя. Расходы на домен и платный хостинг, если они нужны, оплачивает Заказчик.</p>
+    <h3>6. Прочее</h3><p>Договор вступает в силу с момента подписания и действует до полного исполнения обязательств. Споры решаются переговорами, а при недостижении согласия — в порядке, установленном законодательством Республики Казахстан.</p>
+    <div class="sig"><div>Исполнитель: ${esc(exe)}<br><br>____________________</div><div>Заказчик: ${esc(cl)}<br><br>____________________</div></div>`
+  :`
+    <h1>Счёт на оплату № ${esc(no)}</h1><p class="dsub">от ${esc(dt)}</p>
+    <p><b>Исполнитель:</b> ${esc(exe)}${iin?", ИИН/БИН "+esc(iin):""}<br><b>Заказчик:</b> ${esc(cl)}</p>${tbl}
+    <div class="pay"><span>К оплате ${pay<sum?(pay===pre?`— предоплата ${pp}%`:"— остаток"):""}</span><br><b>${fmt(pay)}</b></div>
+    <h3>Как оплатить</h3>
+    <p>${kp?`Переводом на Kaspi по номеру <b>${esc(kp)}</b>. В комментарии укажите «Счёт № ${esc(no)}».`:""}${bk?`${kp?"<br>":""}Реквизиты: ${esc(bk)}`:""}${!kp&&!bk?"Реквизиты для оплаты пришлёт Исполнитель.":""}</p>
+    <div class="sig"><div>Исполнитель: ${esc(exe)}<br><br>____________________</div><div></div></div>`;
+  $("#app").innerHTML=`<div class="strip">${isC?"Договор":"Счёт"} для «${esc(name)}»${maker?" · "+esc(maker):""}</div>
+  <div class="dbar"><button class="btn" type="button" id="dPrint">Скачать PDF или распечатать</button>${!isC&&kp?`<button class="btn sec" type="button" id="dKp">Скопировать номер Kaspi</button>`:""}</div>
+  <div class="doc">${body}</div>`;
+  $("#dPrint").onclick=()=>print();
+  if($("#dKp")) $("#dKp").onclick=async()=>{ try{ await navigator.clipboard.writeText(kp.replace(/[^\d+]/g,"")); $("#dKp").textContent="Номер скопирован" }catch{ $("#dKp").textContent=kp } };
+}
 
 /* ---------- расчёт цены ---------- */
 function renderQuote(){
@@ -420,7 +547,7 @@ const paid=P.it[0];
 const classes=(P.it.map(x=>x[0]).filter(t=>!/абонемент|пробн|аренда|прокат|форма|лагер|тест|турнир|взнос|разов|посещен|индивид|персонал|репетит|постановк/i.test(t))).concat(["Группа","Открытое занятие"]).slice(0,4);
 
 $("#app").innerHTML=`
-<div class="strip">Демо-версия сайта для «${esc(name)}» — так он может выглядеть</div>
+${SITE?"":`<div class="strip">Демо-версия сайта для «${esc(name)}» — так он может выглядеть</div>`}
 <div class="wrap">
   <nav>${mark(name,36)}<b>${esc(name)}</b><a class="navcta" href="#book">${esc(P.cta)}</a></nav>
   <header class="hero">
@@ -432,17 +559,17 @@ $("#app").innerHTML=`
     </div>
     ${hero()}
   </header>
-  <section class="better">
+  ${SITE?"":`  <section class="better">
     <h2>Что изменится для «${esc(name)}»</h2>
     <p class="sub">Сейчас и с таким сайтом</p>
     <ul class="blist">${DM.improve(gaps,P.m).map(([a,b])=>`<li><span class="was">${esc(a)}</span><span class="arr">${ic("arr")}</span><span class="now">${esc(b)}</span></li>`).join("")}</ul>
-  </section>
+  </section>`}
   <div class="cols">
     <section id="svc">
       <h2>Услуги и цены</h2>
       <p class="sub">${isOrder?"Можно заказать прямо на сайте":isStay?"Можно забронировать прямо на сайте":isReq?"Заявку можно оставить прямо на сайте":"Можно записаться прямо на сайте"}</p>
       <ul class="svc">${P.it.map(([t,p,d])=>`<li><b>${esc(t)}</b><span class="pr">${money(p)}</span><small>${esc(d)}</small></li>`).join("")}</ul>
-      <p class="note">Цены в демо примерные — на настоящем сайте будут ваши</p>
+      ${SITE?"":`<p class="note">Цены в демо примерные — на настоящем сайте будут ваши</p>`}
     </section>
     <section id="book"><div id="form"></div><div id="ok"></div></section>
   </div>
@@ -455,7 +582,7 @@ $("#app").innerHTML=`
 </div>
 <footer><div class="wrap">
   <div class="row2"><span><b>${esc(name)}</b>${addr?" · "+esc(addr):""}${phone?" · "+esc(phone):""}</span><span>${isOrder?"Онлайн-заказ":isStay?"Онлайн-бронирование":isReq?"Онлайн-заявка":"Онлайн-запись"} круглосуточно</span></div>
-  <div class="maker">${maker?`Демо подготовил ${esc(maker)}${mc?" · "+esc(mc):""}. Сделаем такой сайт и Telegram-бота под вас — с вашими ценами, фото и ${isOrder?"заказами":isStay?"бронированием":"записью"}`:"Демо-версия. Сделаем такой сайт и Telegram-бота под вас"}</div>
+  <div class="maker">${SITE?(maker?`Сайт сделал ${esc(maker)}`:""):maker?`Демо подготовил ${esc(maker)}${mc?" · "+esc(mc):""}. Сделаем такой сайт и Telegram-бота под вас — с вашими ценами, фото и ${isOrder?"заказами":isStay?"бронированием":"записью"}`:"Демо-версия. Сделаем такой сайт и Telegram-бота под вас"}</div>
 </div></footer>`;
 
 /* ---------- главный визуал ---------- */
@@ -597,6 +724,17 @@ function submit(){
   else if(isReq) lines=P.it[$("#svcSel").value][0]+($("#desc").value.trim()?"\n"+$("#desc").value.trim():"");
   else lines=(isClass?classes:P.it.map(x=>x[0]))[$("#svcSel").value];
   const head=isOrder?"Новый заказ":isStay?"Новая бронь":isReq?"Новая заявка":"Новая запись";
+  if(SITE){
+    const wa=String(SITE.wa||SITE.p||"").replace(/\D/g,"").replace(/^8(\d{10})$/,"7$1");
+    const msg=`Здравствуйте! ${head.replace("Новый","Хочу оформить").replace("Новая","Хочу оформить").replace("оформить заявка","оставить заявку").replace("оформить запись","записаться").replace("оформить бронь","забронировать").replace("оформить заказ","сделать заказ")}:\n${lines}\nКогда: ${when}\nИмя: ${nm}, телефон: ${ph}`;
+    const ok=$("#ok"); $("#form").style.display="none"; ok.style.display="block";
+    ok.innerHTML=`<h2>Осталось отправить</h2><p style="color:var(--ink2);margin:0 0 16px">Откроется WhatsApp с готовым сообщением — нажмите «Отправить», и мы ответим в рабочее время.</p>
+      <a class="btn" style="width:100%" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Открыть WhatsApp</a>
+      <button class="btn sec" type="button" id="again" style="margin-top:12px;width:100%">Изменить</button>`;
+    if(wa.length>=11) open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`,"_blank","noopener");
+    $("#again").onclick=()=>{ ok.style.display="none"; $("#form").style.display="block" };
+    return;
+  }
   ping({t:"form",f:{what:lines,when,name:nm,phone:ph}});
   const ok=$("#ok"); $("#form").style.display="none"; ok.style.display="block";
   ok.innerHTML=`<h2>${isOrder?"Заказ принят":isStay?"Бронь принята":isReq?"Заявка отправлена":"Вы записаны"}</h2>
