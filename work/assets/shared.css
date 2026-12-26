@@ -5,13 +5,15 @@
 @keyframes shot-grow{to{transform:none;width:100vw;height:100vh}}
 @keyframes shot-fade{0%,55%{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-.kit-next{background:#17191c;color:#fff;font-size:17px;line-height:1.5;padding:40px 24px calc(40px + env(safe-area-inset-bottom))}
-.kit-next div{max-width:1200px;margin:auto;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center;justify-content:space-between}
+.kit-next{background:#17191c;color:#fff;font-size:17px;line-height:1.5;padding:40px 0 calc(40px + env(safe-area-inset-bottom))}
+.kit-next div{margin-inline:auto;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center;justify-content:space-between}
 .kit-next p{margin:0;max-width:34rem;font-size:inherit;color:#fff}.kit-next b{display:block;font-weight:500;font-size:22px;line-height:1.25;margin-bottom:6px}
 .kit-next span{display:flex;flex-wrap:wrap;gap:12px}
 .kit-next a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:4px;text-decoration:none;font-weight:500;color:#fff;border:1px solid rgba(255,255,255,.4)}
 .kit-next a:first-child{background:#ffd257;border-color:#ffd257;color:#17191c}.kit-next a:hover{background:rgba(255,255,255,.12)}.kit-next a:first-child:hover{background:#ffc62b}
 .kit-next a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* полоска над концептом и пометка у кнопки отправки */
-.dm{margin:0;min-height:36px;padding:6px 20px;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;justify-content:center;background:#17191c;color:#d5d8dc;font-size:14px;line-height:1.4;text-align:center}.dm a{color:#fff;text-underline-offset:3px}.part .dm{display:none}
-.dn{margin:0!important;font-size:15px;line-height:1.45;opacity:.94}.done>p{margin-top:14px}.done .btn{margin-top:24px}.done h3:focus{outline:none}
+.dm{margin:0;min-height:36px;padding:6px 20px;display:flex;gap:16px;align-items:center;justify-content:center;white-space:nowrap;background:#17191c;color:#d5d8dc;font-size:14px;line-height:1.4;text-align:center}.dm a{color:#fff;text-underline-offset:3px}.part .dm{display:none}
+.dnote{margin:0!important;font-size:15px;line-height:1.45;opacity:.94}.done>p{margin-top:14px}.done .btn{margin-top:24px}.done h3:focus{outline:none}
+@media(max-width:560px){.kit-next span{width:100%}.kit-next a{flex:1 1 100%;justify-content:center}}
+@media(max-width:350px){.dm{padding-inline:8px;gap:10px;font-size:13px;letter-spacing:-.01em}}
