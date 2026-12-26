@@ -134,4 +134,5 @@ D.innerHTML=`<button class="x" data-x aria-label="Закрыть">×</button><di
 Kit.pick($(".vol",D),x=>{v=+x;$("#pa").textContent="В корзину, "+fmt(p.v[v][1])});$("#pa").onclick=()=>{D.close();add(p.id,v)};D.showModal()}});
 $("#pd").addEventListener("click",e=>{if(e.target===$("#pd")||"x" in e.target.dataset)$("#pd").close()});
 Kit.menu();Kit.reveal();
+if(location.hash==="#cart"){history.replaceState(null,"",location.pathname);$("#bag").click()}
 </script></body></html>
