@@ -5,10 +5,10 @@
 @keyframes shot-grow{to{transform:none;width:100vw;height:100vh}}
 @keyframes shot-fade{0%,55%{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-.kit-next{background:#0f1629;color:#fff;font:400 17px/1.5 "Golos Text",system-ui,sans-serif;padding:40px 24px calc(40px + env(safe-area-inset-bottom))}
+.kit-next{background:#17191c;color:#fff;font-size:17px;line-height:1.5;padding:40px 24px calc(40px + env(safe-area-inset-bottom))}
 .kit-next div{max-width:1200px;margin:auto;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center;justify-content:space-between}
 .kit-next p{margin:0;max-width:34rem;font-size:inherit;color:#fff}.kit-next b{display:block;font-weight:500;font-size:22px;line-height:1.25;margin-bottom:6px}
 .kit-next span{display:flex;flex-wrap:wrap;gap:12px}
-.kit-next a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:10px;text-decoration:none;font-weight:500;color:#fff;border:1px solid rgba(255,255,255,.4)}
-.kit-next a:first-child{background:#ffd257;border-color:#ffd257;color:#12182a}.kit-next a:hover{background:rgba(255,255,255,.12)}.kit-next a:first-child:hover{background:#ffc62b}
+.kit-next a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:4px;text-decoration:none;font-weight:500;color:#fff;border:1px solid rgba(255,255,255,.4)}
+.kit-next a:first-child{background:#ffd257;border-color:#ffd257;color:#17191c}.kit-next a:hover{background:rgba(255,255,255,.12)}.kit-next a:first-child:hover{background:#ffc62b}
 .kit-next a:focus-visible{outline:3px solid #fff;outline-offset:3px}

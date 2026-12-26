@@ -54,7 +54,9 @@ footer{background:var(--p);padding:32px 0;font-size:15px;color:var(--ink2)}foote
 .hero .sub{grid-template-columns:1fr;margin-bottom:32px}.hero p{font-size:17px}.plan{margin-inline:-20px;padding:24px 20px 32px}.seg{flex-wrap:nowrap;overflow-x:auto;margin-inline:-20px;padding-inline:20px;scrollbar-width:none;max-width:100vw}.seg button{flex:none}.tl u{display:none}.pd{grid-template-columns:1fr;gap:12px;min-height:190px;align-content:start}.pd div:last-child{text-align:left}
 .stop,.prg,.bk{grid-template-columns:1fr}.stop svg{width:150px}.sum{position:static}.two{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
-</style></head><body>
+/* ?part=1: только рабочий блок, для показа внутри портфолио */
+.part body>header,.part #mnav,.part .hero h1,.part .hero .sub,.part main>section,.part footer{display:none!important}.part .hero{padding:0!important;min-height:0!important;background:none}.part .hero .w{width:100%;max-width:none}.part .plan{margin:0!important}.part body{background:#fff}.part,.part body{min-height:0!important;overflow:hidden}
+</style><script>if(/[?&]part=/.test(location.search))document.documentElement.classList.add("part")</script></head><body>
 <header><div class="w nav"><a class="logo" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23a11 11 0 0 1 22 0" fill="none" stroke="#fff" stroke-width="5"/><circle cx="16" cy="22" r="3.5" fill="#ffd2c2"/></svg>Сабыр</a><a href="#stop">Как лечим</a><a href="#price">Цены</a><a href="#faq">Вопросы</a><a class="btn" href="#book">Записаться</a><button id="burger" aria-label="Меню" aria-controls="mnav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></header>
 <nav id="mnav" aria-label="Меню"><a href="#stop">Как лечим</a><a href="#price">Цены</a><a href="#faq">Вопросы</a><a href="#book">Записаться</a></nav>
 <main id="top">

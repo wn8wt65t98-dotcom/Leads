@@ -43,7 +43,7 @@ export function create(canvas, { small = false } = {}) {
   const land = ground(520, 380, small ? 230 : 340, small ? 170 : 250, 0, 30, GH, (k, x, y, z, n) => { k.copy(g1).lerp(g2, clamp(fbm(x * .05, z * .05) * 1.9 - .5)).lerp(g3, clamp(fbm(x * .02 + 9, z * .03) * 2.4 - 1)); k.lerp(rock, ss(.8, .6, n) * .8); k.multiplyScalar(.95 + hash(x, z) * .3); }, 1);
   const MH = (x, z) => { const t = ss(-70, -560, z); return H(x, Math.max(z, -119)) - 14 + t * (6 + ridge(x * .0042 + 2.3, z * .0042 + 1.1) * 330) + ridge(x * .017, z * .017, 4) * 34 * ss(-120, -300, z); };
   ground(2200, 900, small ? 230 : 330, small ? 110 : 160, 0, -530, MH, (k, x, y, z, n) => { k.copy(g3).lerp(rock2, ss(52, 100, y + fbm(x * .03, z * .03) * 50)); k.lerp(tmp.copy(rock), clamp(fbm(x * .06, z * .06) - .2) * .6); k.lerp(snow, ss(105, 150, y + (fbm(x * .04, z * .04) - .5) * 90) * ss(.34, .62, n)); });
-  const plain = new T.Mesh(new T.PlaneGeometry(4200, 2200), new T.MeshStandardMaterial({ color: 0x6d6c66, roughness: 1, envMapIntensity: .2 })); plain.rotation.x = -Math.PI / 2; plain.position.set(0, -72.5, 1200); S.add(plain);
+  const plain = new T.Mesh(new T.PlaneGeometry(9000, 3600), new T.MeshStandardMaterial({ color: 0x6d6c66, roughness: 1, envMapIntensity: .2 })); plain.rotation.x = -Math.PI / 2; plain.position.set(0, -72.5, 500); S.add(plain);
 
   /* дом */
   const N = 5, W = 34, D = 11, F = 3.4, ST = 5, Z0 = 13, Y0 = H(0, Z0) + .6, OX = [0, 2.4, -1.4, 2.8, -.6];
