@@ -48,6 +48,6 @@ $("#hf").addEventListener("submit", async e => {
   e.preventDefault(); if (!Kit.valid(e.target)) return; const s = $("#st"), b = $("#go"); b.disabled = true; s.className = ""; s.textContent = "Отправляю"; let r = 0;
   try { r = (await fetch("https://notify.leadsapp-kz.workers.dev/hello", { method: "POST", body: JSON.stringify({ n: $("#n").value, c: $("#c").value, m: $("#m").value.trim(), w: $("#wb").value }) })).status; } catch (x) {}
   b.disabled = false; if (r === 200) { e.target.reset(); s.className = "ok"; s.textContent = "Получил. Отвечу сегодня или завтра"; }
-  else s.textContent = r === 429 ? "Одна заявка уже пришла. Следующую можно отправить через минуту" : "Не отправилось, это сбой на моей стороне. Текст сохранён в форме, попробуйте ещё раз чуть позже";
+  else s.textContent = r === 429 ? "Одна заявка уже пришла. Следующую можно отправить через минуту" : "Не отправилось, это сбой на моей стороне. Текст сохранён в форме. Можно написать мне в Telegram: @neverthellees";
 });
 })();
