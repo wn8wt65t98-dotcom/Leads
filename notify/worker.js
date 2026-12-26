@@ -173,6 +173,19 @@ export default {
       return out({ ok: true, brief: br });
     }
 
+    // заявка с сайта-портфолио: {n имя, c контакт, m текст, w ловушка для ботов}
+    if (url.pathname === "/hello" && req.method === "POST") {
+      const b = await body(req), cfg = await env.KV.get("cfg", "json");
+      if (b.w) return out({ ok: true });
+      const n = clip(b.n, 60), c = clip(b.c, 80), m = clip(b.m, 600);
+      if (n.length < 2 || c.length < 4) return out({ ok: false, error: "fields" }, 400);
+      if (!cfg) return out({ ok: false, error: "no bot" }, 503);
+      const ip = req.headers.get("CF-Connecting-IP") || "x";
+      if (await limited(env, "hello:" + ip, 60)) return out({ ok: false, error: "often" }, 429);
+      const r = await tg(cfg.token, "sendMessage", { chat_id: cfg.chat, text: `Заявка с портфолио\n\nИмя: ${n}\nКонтакт: ${c}${m ? `\nЗадача: ${m}` : ""}` });
+      return out({ ok: !!r.ok }, r.ok ? 200 : 502);
+    }
+
     if (url.pathname === "/setup" && req.method === "POST") {
       const b = await body(req);
       if (!b.token || !b.key || String(b.key).length < 20) return out({ ok: false, error: "Нет токена или ключа" }, 400);

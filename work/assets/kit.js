@@ -1,0 +1,49 @@
+/* Общее поведение всех концептов: меню, появление блоков, маска телефона, дни записи, выбор чипов, проверка формы.
+   Внешний вид у каждого сайта свой и лежит в его index.html. */
+window.Kit = (() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const WD = ["вс","пн","вт","ср","чт","пт","сб"], MN = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+  const fmt = n => Math.round(n).toLocaleString("ru-RU") + " ₸";
+  const pl = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function reveal() {
+    const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { threshold: .08 });
+    $$(".rv").forEach(e => io.observe(e));
+  }
+  function menu() {
+    const b = $("#burger"), m = $("#mnav"); if (!b) return;
+    const set = o => { m.classList.toggle("open", o); m.inert = !o; b.setAttribute("aria-expanded", o); };
+    set(false); b.onclick = () => set(!m.classList.contains("open"));
+    m.addEventListener("click", e => e.target.closest("a") && set(false));
+    addEventListener("keydown", e => e.key === "Escape" && set(false));
+  }
+  /* принимает 8701…, 7701…, 701… и +7 701…: казахстанские коды начинаются с 7 */
+  function phone(el) {
+    const show = d => { d = d.slice(0, 11); el.value = d ? ("+7 " + [d.slice(1, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)].filter(Boolean).join(" ")).trim() : ""; };
+    el.addEventListener("input", e => {
+      let d = el.value.replace(/\D/g, "");
+      if (d.length < 2 && (e.inputType || "").startsWith("delete")) return show("");
+      if (d[0] === "8") d = "7" + d.slice(1);
+      if (d && (d[0] !== "7" || (d.length > 1 && d[1] !== "7"))) d = "7" + d;
+      show(d);
+    });
+    el.addEventListener("change", () => { const d = el.value.replace(/\D/g, ""); if (d.length === 10) show("7" + d); });
+  }
+  function days(n, from = 0) {
+    return Array.from({ length: n }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i + from);
+      return { wd: WD[d.getDay()], d: d.getDate(), label: `${WD[d.getDay()]}, ${d.getDate()} ${MN[d.getMonth()]}`, i: i + from }; });
+  }
+  /* группа кнопок с одним выбранным значением */
+  function pick(box, cb) {
+    box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return;
+      $$("button", box).forEach(x => x.setAttribute("aria-pressed", x === b)); cb(b.dataset.v, b); });
+  }
+  /* имя ≥ 2 букв, телефон из 11 цифр; ошибка пишется под полем */
+  function valid(form) {
+    let bad = null;
+    $$("[data-req]", form).forEach(i => { const ok = i.dataset.req === "phone" ? i.value.replace(/\D/g, "").length === 11 : i.value.trim().length > 1;
+      i.closest(".f").classList.toggle("bad", !ok); i.setAttribute("aria-invalid", !ok); if (!ok && !bad) bad = i; });
+    if (bad) bad.focus(); return !bad;
+  }
+  return { $, $$, fmt, pl, esc, reveal, menu, phone, days, pick, valid };
+})();
