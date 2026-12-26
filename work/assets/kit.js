@@ -12,7 +12,7 @@ window.Kit = (() => {
   }
   function menu() {
     const b = $("#burger"), m = $("#mnav"); if (!b) return;
-    const set = o => { m.classList.toggle("open", o); m.inert = !o; b.setAttribute("aria-expanded", o); };
+    const set = o => { if (o) m.style.top = $("header").getBoundingClientRect().bottom + "px"; m.classList.toggle("open", o); m.inert = !o; b.setAttribute("aria-expanded", o); };
     set(false); b.onclick = () => set(!m.classList.contains("open"));
     m.addEventListener("click", e => e.target.closest("a") && set(false));
     addEventListener("keydown", e => e.key === "Escape" && set(false));
@@ -45,10 +45,16 @@ window.Kit = (() => {
       i.closest(".f").classList.toggle("bad", !ok); i.setAttribute("aria-invalid", !ok); if (!ok && !bad) bad = i; });
     if (bad) bad.focus(); return !bad;
   }
+  /* демо-подтверждение: форма остаётся на месте, к ней можно вернуться */
+  function done(box, html) {
+    const f = $("form", box), o = document.createElement("div"); f.style.display = "none"; o.className = "done"; o.innerHTML = html + '<button type="button" class="btn">Изменить</button>';
+    box.append(o); $("h3", o).focus({ preventScroll: true }); o.scrollIntoView({ block: "center" });
+    $("button", o).onclick = () => { o.remove(); f.style.display = ""; $("input", f).focus(); };
+  }
   /* на каждом концепте после подвала: путь обратно в портфолио и к заявке */
   const slug = (location.pathname.match(/\/(terrace|dala|sabyr|okto|qonyr)\//) || [])[1], foot = $("footer");
   const part = document.documentElement.classList.contains("part");
   if (part) addEventListener("click", e => { const a = e.target.closest("a[href^='#']"); if (a) { e.preventDefault(); top.location.href = location.pathname + a.getAttribute("href"); } });
   if (slug && foot && !part) foot.insertAdjacentHTML("afterend", `<aside class="kit-next" aria-label="Об этом концепте"><div><p><b>Нужен похожий сайт?</b>Это концепт Юрия, компания вымышлена. Такой же сайт можно собрать под ваши услуги и цены</p><span><a href="../?from=${slug}#talk">Обсудить свой сайт</a><a href="../#${slug}">Вернуться в портфолио</a></span></div></aside>`);
-  return { $, $$, fmt, pl, esc, reveal, menu, phone, days, pick, valid };
+  return { $, $$, fmt, pl, esc, reveal, menu, phone, days, pick, valid, done };
 })();

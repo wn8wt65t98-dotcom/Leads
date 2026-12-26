@@ -12,3 +12,6 @@
 .kit-next a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:4px;text-decoration:none;font-weight:500;color:#fff;border:1px solid rgba(255,255,255,.4)}
 .kit-next a:first-child{background:#ffd257;border-color:#ffd257;color:#17191c}.kit-next a:hover{background:rgba(255,255,255,.12)}.kit-next a:first-child:hover{background:#ffc62b}
 .kit-next a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* полоска над концептом и пометка у кнопки отправки */
+.dm{margin:0;min-height:36px;padding:6px 20px;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;justify-content:center;background:#17191c;color:#d5d8dc;font-size:14px;line-height:1.4;text-align:center}.dm a{color:#fff;text-underline-offset:3px}.part .dm{display:none}
+.dn{margin:0!important;font-size:15px;line-height:1.45;opacity:.94}.done>p{margin-top:14px}.done .btn{margin-top:24px}.done h3:focus{outline:none}

@@ -233,6 +233,8 @@ ol.steps{padding-left:20px;margin:4px 0}
   <label for="s_tg">Telegram</label><input id="s_tg" placeholder="@username">
   <label for="s_email">E-mail</label><input id="s_email" inputmode="email">
   <h2>Портфолио</h2>
+  <label for="p_port">Ссылка на сайт-портфолио</label><input id="p_port" inputmode="url" autocapitalize="off">
+  <p class="note">Добавляется во все сообщения, письма и ответ «Есть примеры?». Открывается сразу на работе, похожей на нишу компании.</p>
   <label for="p_kolesa_short">Колёса-бот — описание</label><textarea id="p_kolesa_short"></textarea>
   <label for="p_kolesa_link">Колёса-бот — ссылка</label><input id="p_kolesa_link" placeholder="https://t.me/...">
   <label for="p_pc_short">Компьютер-бот — описание</label><textarea id="p_pc_short"></textarea>
@@ -328,7 +330,7 @@ const GAP_PILL = {no_site:"нет сайта",no_telegram:"нет бота",has_
 const HIGH = ["dental","realty","hotel","legal","furniture"], MID = ["auto","beauty","food","fitness","education"];
 const DEF = {
   city:"Алматы", name:"Юрий", role:"Разработка сайтов и Telegram-ботов", phone:"", tg:"", email:"", key:"",
-  kolesa_short:"Telegram-бот, который отслеживает объявления на Kolesa.kz по заданным фильтрам и сразу присылает новые в Telegram", kolesa_link:"",
+  port:"https://wn8wt65t98-dotcom.github.io/Leads/work/", kolesa_short:"Telegram-бот, который отслеживает объявления на Kolesa.kz по заданным фильтрам и сразу присылает новые в Telegram", kolesa_link:"",
   pc_short:"Telegram-бот для удалённого управления компьютером: доступ к ПК, команды и контроль прямо из мессенджера", pc_link:"",
   site_card:"от 50 000 ₸", landing:"от 80 000 ₸", site_full:"от 150 000 ₸", bot:"от 60 000 ₸", calculator:"от 40 000 ₸", automation:"от 30 000 ₸",
   niches:["beauty","auto"], goal:"15"
@@ -361,13 +363,20 @@ const llOf=l=>l.lat&&l.lon?(+l.lat).toFixed(5)+","+(+l.lon).toFixed(5):"";
 function demoUrl(l){ return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,p:l.phone,a:l.address,ig:l.instagram,h:String(l.opening_hours||"").slice(0,80),ll:llOf(l),...maker(),g:DEMO.gapsToCode(l.gaps),e:DEMO.today()+DEMO.TTL}) }
 const prettyUrl = l => demoUrl(l);
 const betterOf = l => DEMO.improve(l.gaps, tplOf(l).m);
+/* портфолио: одна ссылка, открывается на работе, близкой к нише компании */
+const PORT="https://wn8wt65t98-dotcom.github.io/Leads/work/";
+const PORT_AT={auto:"okto",repair:"okto",food:"qonyr",bakery:"qonyr",dental:"sabyr",beauty:"sabyr",fitness:"sabyr",pets:"sabyr",education:"sabyr",flowers:"dala",furniture:"dala",realty:"terrace",hotel:"terrace"};
+const portUrl=l=>{ const u=(S.port||PORT).trim(), a=PORT_AT[l.niche]; return a&&u===PORT?u+"#"+a:u };
+const portLine=l=>`Моё портфолио, пять примеров сайтов: ${portUrl(l)}`;
+/* в тексты, сохранённые раньше, ссылка добавляется при показе */
+const withPort=(t,l)=>{ t=t||""; if(t.includes(portUrl(l))) return t; const m=t.match(/(\n\n|\s)(Если (?:это |сейчас )?(?:неинтересно|неактуально))/); return m?t.slice(0,m.index)+`\n\n${portLine(l)}\n\n`+t.slice(m.index+m[1].length):t+`\n\n${portLine(l)}` };
 function demoMsg(l){
   const formal=NICHES[l.niche].tone==="formal", you=formal?"Вас":"вас";
-  return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для «${l.name}» демо-версию сайта — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЧто изменится:\n${betterOf(l).slice(0,3).map(x=>"— "+x[1].charAt(0).toLowerCase()+x[1].slice(1)).join("\n")}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
+  return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для «${l.name}» демо-версию сайта — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЧто изменится:\n${betterOf(l).slice(0,3).map(x=>"— "+x[1].charAt(0).toLowerCase()+x[1].slice(1)).join("\n")}\n\n${portLine(l)}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
 }
 function followMsg(l){
   const formal=NICHES[l.niche].tone==="formal", idea=(l.ideas[0]?.t||"бот для заявок");
-  return `Добрый день! Писал ${formal?"Вам":"вам"} на днях про «${idea.toLowerCase()}» для «${l.name}». Собрал небольшое демо — можно посмотреть за минуту:\n${prettyUrl(l)}\n\nЕсли сейчас неактуально — без проблем, просто напишите.`;
+  return `Добрый день! Писал ${formal?"Вам":"вам"} на днях про «${idea.toLowerCase()}» для «${l.name}». Собрал небольшое демо — можно посмотреть за минуту:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nЕсли сейчас неактуально — без проблем, просто напишите.`;
 }
 let current = null;
 
@@ -691,7 +700,7 @@ function openLead(id){
   const quick=[
     l.phone&&`<a class="btn" href="tel:+${digits(l.phone)}">Позвонить</a>`,
     l.instagram&&`<a class="btn" href="${esc(instaUrl(l.instagram))}" target="_blank" rel="noopener">Instagram</a>`,
-    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.body)}">Почта</a>`,
+    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(withPort(l.body,l))}">Почта</a>`,
     `<a class="btn" href="https://2gis.kz/search/${g2}" target="_blank" rel="noopener">2ГИС</a>`,
     `<a class="btn" href="https://www.google.com/search?q=${g2}" target="_blank" rel="noopener">Google</a>`
   ].filter(Boolean).join("");
@@ -724,8 +733,8 @@ function openLead(id){
   ${acc("Чего не хватает и зачем им это",`<ul>${l.gaps.map(g=>`<li>${esc(GAP_TEXT[g]||g)}</li>`).join("")}${!l.email?"<li>нет e-mail — пиши в WhatsApp/Instagram или звони</li>":""}</ul>
     <p>${esc(N.why[0].toUpperCase()+N.why.slice(1))}.</p><ul>${N.pains.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`)}
   ${acc("Топ-10: что можно им сделать",`<ol class="ideas">${l.ideas.map(x=>`<li><span class="k">${esc(x.k)}</span> <b>${esc(x.t)}</b><br>${esc(x.d)} <span class="p">· ${esc(priceOf(x.k))}</span></li>`).join("")}</ol>`)}
-  ${acc("Короткое сообщение без демо",`<pre id="shShort">${esc(l.short)}</pre><div class="row">${wa?`<a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent(l.short)}" target="_blank" rel="noopener" data-short="1">В WhatsApp</a>`:""}<button type="button" id="cpShort">Копировать</button></div>`)}
-  ${acc("Письмо на почту",`<p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(l.body)}</pre>
+  ${acc("Короткое сообщение без демо",`<pre id="shShort">${esc(withPort(l.short,l))}</pre><div class="row">${wa?`<a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent(withPort(l.short,l))}" target="_blank" rel="noopener" data-short="1">В WhatsApp</a>`:""}<button type="button" id="cpShort">Копировать</button></div>`)}
+  ${acc("Письмо на почту",`<p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(withPort(l.body,l))}</pre>
     <div class="row"><button type="button" id="cpBody">Копировать письмо</button><button type="button" id="cpSubj">Копировать тему</button></div>
     <p class="note">Добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>`)}
   ${acc("Как отправлять, чтобы не украли",`<ul><li>Ссылка работает ${DEMO.TTL} дней, потом вместо сайта — «напишите автору». Нужна новая — просто отправь ещё раз.</li>
@@ -749,12 +758,12 @@ function objections(l){
   const port=[S.kolesa_short&&("— Колёса-бот: "+S.kolesa_short+(S.kolesa_link?" "+S.kolesa_link:"")),S.pc_short&&("— Компьютер-бот: "+S.pc_short+(S.pc_link?" "+S.pc_link:""))].filter(Boolean).join("\n");
   return [
     ["«Дорого»",`Понимаю. Давайте посчитаем: если сайт приводит хотя бы 2–3 новых клиента в месяц, он окупается за первый месяц-два. Можно начать с простой версии ${S.site_card} — страница с ценами и онлайн-${what==="заявку"?"заявкой":what==="запись"?"записью":what==="заказ"?"заказом":"бронированием"}, а Telegram-бота добавить позже. Оплата частями: 50% на старте, 50% после запуска.`],
-    ["«Сколько стоит?»",`Сайт с ценами и онлайн-${what==="заявку"?"заявкой":what==="запись"?"записью":what==="заказ"?"заказом":"бронированием"} — ${S.site_card}, лендинг под рекламу — ${S.landing}, Telegram-бот для заявок — ${S.bot}. Срок — от 5 рабочих дней. Точную цену скажу после короткого созвона: зависит от количества услуг и нужна ли онлайн-оплата.`],
+    ["«Сколько стоит?»",`Сайт с ценами и онлайн-${what==="заявку"?"заявкой":what==="запись"?"записью":what==="заказ"?"заказом":"бронированием"} — ${S.site_card}, лендинг под рекламу — ${S.landing}, Telegram-бот для заявок — ${S.bot}. Срок — около недели с момента, когда согласуем структуру и будут материалы. Точную цену скажу после короткого созвона: зависит от количества услуг и нужна ли онлайн-оплата.`],
     ["«У нас есть Instagram»",`Instagram отлично работает — сайт его не заменяет, а усиливает. Ссылка в шапке профиля ведёт сразу на ${what}: клиенту не нужно писать в директ и ждать ответа, а Вам — отвечать вручную. Плюс Вас начнут находить в Google по запросам вроде «${P.l.toLowerCase()} рядом».`],
     ["«Подумаем»",`Конечно. Демо будет открываться ещё несколько дней — покажите его коллегам или партнёру. Если удобно, наберу Вам в ${dw[nd.getDay()]}, отвечу на вопросы за 10 минут.`],
-    ["«Нет времени этим заниматься»",`От Вас нужно минимум: 15 минут на созвон и фото с ценами, если есть. Тексты и всё остальное делаю я, Вы только проверяете готовый сайт.`],
+    ["«Нет времени этим заниматься»",`От Вас нужно минимум: 15 минут на созвон, список услуг с ценами и фото, если есть. Сайт собираю я, Вы проверяете готовый результат.`],
     ["«Уже делали сайт, не помогло»",`Частая история: сайт сделали и забыли. Здесь упор на действие — клиент сразу оставляет ${what}, и Вы тут же получаете уведомление в Telegram — ничего не теряется. Через месяц покажу, сколько заявок пришло с сайта.`],
-    ["«Кто вы? Есть примеры?»",`Я ${S.name||"…"}, делаю сайты и Telegram-ботов для малого бизнеса${l.city?" в "+l.city:""}.${port?"\nИз последних работ:\n"+port:""}\nДемо для «${l.name}» собрал специально под Вас: ${demoUrl(l)}`],
+    ["«Кто вы? Есть примеры?»",`Я ${S.name||"…"}, делаю сайты и Telegram-ботов для малого бизнеса${l.city?" в "+l.city:""}.${port?"\nИз последних работ:\n"+port:""}\nДемо для «${l.name}» собрал специально под Вас: ${demoUrl(l)}\n${portLine(l)}`],
     ["«Не нужно» — вежливо закрыть",`Понял, спасибо, что ответили. Если что-то изменится — пишите в любое время, буду рад помочь.`]
   ].map(([t,x])=>[t,vy(l,x)]);
 }
@@ -933,7 +942,7 @@ function callScript(l){
   const fx=t=>f?t:vy(l,t);
   return {steps:steps.map(([a,b])=>[a,fx(b)]),obj:obj.map(([a,b])=>[a,fx(b)])};
 }
-function callMsg(l){ return vy(l,`Добрый день! Это ${S.name||"…"}, мы только что созванивались. Вот демо-сайт для «${l.name}»:\n${prettyUrl(l)}\n\nПосмотрите, когда будет минутка. Если что-то поправить — напишите.`) }
+function callMsg(l){ return vy(l,`Добрый день! Это ${S.name||"…"}, мы только что созванивались. Вот демо-сайт для «${l.name}»:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nПосмотрите, когда будет минутка. Если что-то поправить — напишите.`) }
 function callBox(l,wa){
   if(!l.phone) return "";
   const c=callScript(l), calls=l.calls||[];
@@ -1311,8 +1320,8 @@ $("#shBody").addEventListener("click",e=>{
   if(e.target.id==="sitePub"||e.target.id==="siteDl"){ siteAction(e.target.id,current); return }
   if(e.target.id==="dUndo"){ current.deal.pay.pop(); if(current.status==="оплачено"&&paidOf(current)<current.deal.sum) current.status="в работе"; save("lf_leads",LEADS); reopen(); return }
   if(e.target.closest("[data-short]")){ markWrote(current); save("lf_leads",LEADS) }
-  if(e.target.id==="cpShort"){ copy(current.short); markWrote(current); save("lf_leads",LEADS) }
-  if(e.target.id==="cpBody") copy(current.body);
+  if(e.target.id==="cpShort"){ copy(withPort(current.short,current)); markWrote(current); save("lf_leads",LEADS) }
+  if(e.target.id==="cpBody") copy(withPort(current.body,current));
   if(e.target.id==="cpSubj") copy(current.subject);
   if(e.target.id==="editLead"){ openForm(current); return }
   if(e.target.id==="delLead"){ LEADS=LEADS.filter(x=>x!==current); save("lf_leads",LEADS); updateNav(); closeLead(); toast("Удалено") }
@@ -1340,7 +1349,7 @@ $("#shBody").addEventListener("input",e=>{
   save("lf_leads",LEADS);
 });
 $("#shBody").addEventListener("change",e=>{ if(current&&(e.target.id==="dSum"||e.target.id==="dClient")) reopen() });
-const FIELDS={s_legal:"legal",s_iin:"iin",s_kaspi:"kaspi",s_bank:"bank",s_goal:"goal",s_name:"name",s_role:"role",s_phone:"phone",s_tg:"tg",s_email:"email",s_key:"key",p_kolesa_short:"kolesa_short",p_kolesa_link:"kolesa_link",
+const FIELDS={p_port:"port",s_legal:"legal",s_iin:"iin",s_kaspi:"kaspi",s_bank:"bank",s_goal:"goal",s_name:"name",s_role:"role",s_phone:"phone",s_tg:"tg",s_email:"email",s_key:"key",p_kolesa_short:"kolesa_short",p_kolesa_link:"kolesa_link",
 p_pc_short:"pc_short",p_pc_link:"pc_link",pr_site_card:"site_card",pr_landing:"landing",pr_site_full:"site_full",pr_bot:"bot",pr_calculator:"calculator",pr_automation:"automation"};
 for(const [id,k] of Object.entries(FIELDS)){ const el=document.getElementById(id); el.value=S[k]||""; el.addEventListener("input",()=>{ S[k]=el.value; save("lf_settings",S) }) }
 $("#exportCsv").onclick=exportCSV;
