@@ -13,11 +13,8 @@ site(); msg();  $("#co").onchange = () => msg(1); Kit.pick($("#ch"), v => { k = 
 /* живые куски концептов: высота по содержимому, появляются готовыми */
 $$(".live iframe").forEach(f => { const go = () => { const d = f.contentDocument; if (!d || !d.body || !d.documentElement.classList.contains("part")) return; const fit = () => { f.style.height = d.body.offsetHeight + "px"; }; new ResizeObserver(fit).observe(d.body); fit(); f.classList.add("on"); }; f.addEventListener("load", go); if (f.contentDocument?.readyState === "complete") go(); });
 
-/* кейсы: ролик играет, только пока виден; экран телефона листается вместе со страницей */
-if (!calm) {
-  const io = new IntersectionObserver(es => es.forEach(({ target: v, isIntersecting: s }) => s ? v.play().then(() => v.classList.add("on")).catch(() => {}) : v.pause()), { threshold: .3 });
-  $$(".md video").forEach(v => io.observe(v));
-}
+/* Терраса: кадр один, пока на него смотрят, наступает вечер */
+{ const v = $("#terrace .md"), io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setTimeout(() => v.classList.add("eve"), 900); } }, { threshold: .6 }); io.observe(v); }
 /* переход: кадр кейса разрастается в сайт */
 document.addEventListener("click", e => { const a = e.target.closest(".case a.md,.case .go a:first-child"); if (!a) return; const m = a.closest(".case").querySelector(".md"), r = m.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) m.style.viewTransitionName = "shot"; });
 addEventListener("pageshow", () => $$(".md").forEach(m => m.style.viewTransitionName = ""));
