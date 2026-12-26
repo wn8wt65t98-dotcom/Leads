@@ -12,10 +12,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 -->
-<style>
+<script>
+/* фильм показываем, если есть WebGL и человек не просил меньше движения; иначе остаётся рисованный первый экран */
+(()=>{try{const c=document.createElement("canvas");if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&c.getContext("webgl2"))document.documentElement.classList.add("film-on")}catch(e){}})();
+</script>
+<link rel="stylesheet" href="../assets/shared.css">
+<link rel="canonical" href="https://wn8wt65t98-dotcom.github.io/Leads/work/terrace/"><meta property="og:title" content="Терраса 1200 — квартиры с террасой в предгорьях Алматы"><meta property="og:description" content="Квартиры с террасой выше смога. Подбор, планировки, ипотечный калькулятор. Концепт для портфолио"><meta property="og:image" content="https://wn8wt65t98-dotcom.github.io/Leads/work/assets/shots/terrace-og.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<style>@view-transition{navigation:auto}
+
 :root{
   --bg:#f2eee6;--card:#fbf9f4;--raised:#e9e3d8;--line:rgba(29,36,32,.1);
-  --ink:#1d2420;--ink2:#545a52;--mute:#757a70;
+  --ink:#1d2420;--ink2:#545a52;--mute:#5f645a;
   --acc:#9a4f2a;--acc-ink:#fff;--pine:#33463c;
   --serif:"Cormorant Garamond",Georgia,serif;--sans:Manrope,system-ui,sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);
@@ -59,7 +66,7 @@ header.scrolled{border-color:var(--line)}
 }
 
 /* hero */
-.hero{position:relative;min-height:calc(100svh - 68px);display:flex;flex-direction:column;overflow:hidden}
+.hero{position:relative;min-height:calc(100svh - 168px);display:flex;flex-direction:column;overflow:hidden}
 .scene{position:absolute;inset:0;z-index:0}
 .scene svg{width:100%;height:100%;object-fit:cover}
 .hero-txt{position:relative;z-index:1;padding:clamp(48px,9vh,112px) 0 32px}
@@ -92,6 +99,22 @@ section{padding:clamp(72px,10vw,128px) 0}
 .sec-h h2{font-family:var(--serif);font-weight:500;font-size:clamp(36px,4.4vw,56px);line-height:1.04;letter-spacing:-.02em;margin-top:16px}
 .sec-h p{color:var(--ink2);max-width:32rem;font-size:17px}
 @media(max-width:860px){.sec-h{grid-template-columns:1fr;gap:16px;margin-bottom:40px}}
+
+/* фильм, которым управляет прокрутка */
+.film{display:none;padding:0;position:relative;height:720svh;margin-top:-68px;background:#a98f86}
+.film-on .film{display:block}.film-on .hero{display:none}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;color:#fff;background:linear-gradient(#57779f,#e2b49c 45%,#7d7449 70%)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s var(--ease)}.stage canvas.on{opacity:1}
+.stage::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(16,18,20,.58),rgba(16,18,20,.24) 36%,transparent 56%),linear-gradient(0deg,rgba(16,18,20,.28),transparent 26%),linear-gradient(rgba(16,18,20,.5),transparent 20%);pointer-events:none}
+.cap{position:absolute;z-index:2;left:max(24px,calc(50vw - 620px));bottom:clamp(64px,13vh,136px);width:min(560px,100% - 48px);opacity:0;visibility:hidden}
+.cap h1,.cap h2{font-family:var(--serif);font-weight:500;font-size:clamp(44px,5.9vw,88px);line-height:.98;letter-spacing:-.025em}.cap h2{font-size:clamp(38px,4.8vw,70px)}
+.cap p{font-size:clamp(17px,1.4vw,20px);line-height:1.5;margin-top:20px;max-width:28rem;color:#f0ece4}
+.cap .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.cap .btn-p{background:#f2eee6;color:var(--ink)}.cap .btn-p:hover{background:#fff}.cap .btn-s{border-color:rgba(255,255,255,.55);color:#fff}.cap .btn-s:hover{background:rgba(255,255,255,.14)}
+.clock{position:absolute;z-index:2;right:max(24px,calc(50vw - 620px));bottom:clamp(24px,5vh,48px);font-size:15px;font-variant-numeric:tabular-nums;text-align:right;color:#f0ece4}
+.film :focus-visible{outline-color:#fff}
+header.over{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent;color:#fff}
+header.over .nav ul a{color:#f0ece4}header.over .btn-p{background:#f2eee6;color:var(--ink)}header.over .burger{color:var(--ink)}
+@media(max-width:760px){.stage::after{background:linear-gradient(0deg,rgba(16,18,20,.82) 8%,rgba(16,18,20,.5) 36%,transparent 62%),linear-gradient(rgba(16,18,20,.34),transparent 16%)}.cap{bottom:64px}.cap p{margin-top:14px}.cap .cta{margin-top:20px}.clock{left:24px;right:auto;bottom:24px}}
 
 /* why: altitude profile */
 .alt{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:center}
@@ -155,7 +178,7 @@ dialog[open]{animation:pop .3s var(--ease)}
 
 /* mortgage */
 #mortgage{background:var(--pine);color:#eef0ea}
-#mortgage .eyebrow{color:#aab6ad}
+#mortgage .eyebrow{color:#c3cec6}
 #mortgage .sec-h p{color:#c3ccc5}
 .calc{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
 .calc-in,.calc-out{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px}
@@ -165,12 +188,12 @@ dialog[open]{animation:pop .3s var(--ease)}
 .cfield .row b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
 .cfield input[type=range]{width:100%;accent-color:#e3b08f}
 .calc-out{display:flex;flex-direction:column;gap:6px}
-.calc-out small{color:#aab6ad;font-size:13px}
+.calc-out small{color:#c3cec6;font-size:13px}
 .calc-out .big{font-family:var(--serif);font-size:clamp(44px,5vw,64px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;margin:6px 0 20px}
 .calc-out dl{display:grid;grid-template-columns:1fr auto;gap:10px 16px;font-size:14px;padding-top:20px;border-top:1px solid rgba(255,255,255,.12);margin-bottom:24px}
-.calc-out dt{color:#aab6ad}.calc-out dd{font-variant-numeric:tabular-nums;text-align:right}
+.calc-out dt{color:#c3cec6}.calc-out dd{font-variant-numeric:tabular-nums;text-align:right}
 .calc-out .btn{margin-top:auto;background:#f2eee6;color:var(--ink)}
-.calc-out .note{font-size:12px;color:#93a097;margin-top:12px}
+.calc-out .note{font-size:12px;color:#c3cec6;margin-top:12px}
 @media(max-width:860px){.calc{grid-template-columns:1fr}}
 
 /* progress */
@@ -243,6 +266,18 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-bet
 </nav>
 
 <main id="top">
+<section class="film" id="film" aria-label="Дом в течение дня: от чертежа на склоне до вечерних огней">
+  <div class="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="cap" data-a="-1" data-b=".1"><h1>Квартиры с&nbsp;террасой выше городского смога</h1><p>Четыре дома на склоне в предгорьях Алматы, 1&nbsp;200&nbsp;м над уровнем моря. Листайте, и дом построится</p><div class="cta"><a class="btn btn-p" href="#flats">Подобрать квартиру</a><a class="btn btn-s" href="#book">Записаться на просмотр</a></div></div>
+    <div class="cap" data-a=".15" data-b=".33"><h2>Дом повторяет гору</h2><p>Каждый этаж отступает на пять метров вглубь склона, поэтому соседи сверху не закрывают вам солнце</p></div>
+    <div class="cap" data-a=".38" data-b=".54"><h2>Крыша снизу становится вашей террасой</h2><p>От 17 до 38 м². Глубины хватает, чтобы поставить стол на шестерых</p></div>
+    <div class="cap" data-a=".58" data-b=".74"><h2>Сад начинается за&nbsp;стеклом</h2><p>Деревья в кадках и живая изгородь по краю входят в проект. Напротив небо, а не окна соседей</p></div>
+    <div class="cap" data-a=".78" data-b=".89"><h2>148 квартир в&nbsp;четырёх домах</h2><p>Цены от 47 млн ₸. Первую очередь сдаём в&nbsp;IV&nbsp;квартале 2027</p></div>
+    <div class="cap" data-a=".945" data-b="2"><h2>Город внизу. Смог&nbsp;тоже&nbsp;там</h2><div class="cta"><a class="btn btn-p" href="#flats">Подобрать квартиру</a><a class="btn btn-s" href="#book">Приехать посмотреть</a></div></div>
+    <div class="clock" id="clock" aria-hidden="true">06:40</div>
+  </div>
+</section>
 <section class="hero" style="padding:0">
   <div class="scene" aria-hidden="true">
     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">
@@ -312,6 +347,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-bet
       <a class="btn btn-s" href="#book">Записаться на просмотр</a>
     </div>
   </div>
+</section>
+
+<div class="facts-row">
   <div class="facts">
     <div class="wrap">
       <div class="fact"><b>от 47 млн ₸</b><span>1-комнатные с террасой</span></div>
@@ -320,7 +358,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-bet
       <div class="fact"><b>148</b><span>квартир в четырёх домах</span></div>
     </div>
   </div>
-</section>
+</div>
 
 <section id="why">
   <div class="wrap">
@@ -331,7 +369,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-bet
     <div class="alt">
       <div class="alt-chart rv" role="img" aria-label="Схема: высота над уровнем моря. Центр города около 800 метров, слой смога до 900–1000 метров, Терраса 1200 выше этого слоя">
         <svg viewBox="0 0 640 360">
-          <g font-family="Manrope,sans-serif" font-size="12" fill="#757a70">
+          <g font-family="Manrope,sans-serif" font-size="12" fill="#5f645a">
             <g stroke="#1d2420" stroke-opacity=".08"><path d="M48 40H620M48 110H620M48 180H620M48 250H620M48 320H620"/></g>
             <text x="0" y="44">1 300</text><text x="0" y="114">1 100</text><text x="0" y="184">900</text><text x="0" y="254">700</text><text x="0" y="324">500</text>
           </g>
@@ -632,6 +670,31 @@ $("#again").onclick=()=>{$("#bookFields").hidden=false;$("#bookDone").hidden=tru
 const sc=$(".scene svg"),mq=matchMedia("(max-width:760px)");
 const crop=()=>sc.setAttribute("viewBox",mq.matches?"800 215 640 427":"0 0 1440 900");
 mq.addEventListener("change",crop);crop();
+
+/* фильм: прокрутка → p → кадр. Рисуем, только когда что-то меняется */
+if(document.documentElement.classList.contains("film-on"))(async()=>{
+  const film=$("#film"),cv=$("#scene"),caps=$$(".cap"),hdr=$("#hdr"),clock=$("#clock"),sm=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
+  const T=[[0,400],[.2,560],[.48,780],[.68,1125],[.81,1190],[1,1290]];
+  const pos=()=>Math.min(1,Math.max(0,scrollY/(film.offsetHeight-innerHeight)));
+  function text(p){
+    caps.forEach(c=>{const a=+c.dataset.a,b=+c.dataset.b,o=sm(a,a+.025,p)*(1-sm(b-.025,b,p));c.style.opacity=o;c.style.visibility=o>.01?"visible":"hidden";c.style.transform=`translateY(${(1-sm(a,a+.03,p))*16-sm(b-.03,b,p)*16}px)`});
+    let i=0;while(i<T.length-2&&p>T[i+1][0])i++;const m=Math.round((T[i][1]+(T[i+1][1]-T[i][1])*(p-T[i][0])/(T[i+1][0]-T[i][0]))/5)*5;
+    clock.textContent=String(m/60|0).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  }
+  const over=()=>hdr.classList.toggle("over",scrollY<film.offsetHeight-80&&!mnav.classList.contains("open"));
+  addEventListener("scroll",over,{passive:true});burger.addEventListener("click",over);mnav.addEventListener("click",()=>setTimeout(over));over();let cur=pos();text(cur);
+  let F;try{const {create}=await import("../assets/3d/scene.js");F=create(cv,{small:innerWidth<760})}catch(e){document.documentElement.classList.remove("film-on");hdr.classList.remove("over");return}
+  let dpr=Math.min(devicePixelRatio||1,innerWidth<760?1.6:1.75),w=0,h=0,raf=0,last=0,slow=0;
+  const fit=()=>{const nw=cv.clientWidth,nh=cv.clientHeight;if(nw!==w||nh!==h){w=nw;h=nh;F.size(w,h,dpr);kick(1)}};
+  function kick(force){if(force)last=0;if(!raf)raf=requestAnimationFrame(tick)}
+  function tick(t){raf=0;if(scrollY>film.offsetHeight+100)return;const go=pos(),dt=last?Math.min(120,t-last):16;
+    if(last&&dt>30){if(++slow>14&&dpr>.9){slow=0;dpr*=.82;F.size(w,h,dpr)}}else slow=Math.max(0,slow-1);
+    cur+=(go-cur)*(1-Math.exp(-dt/110));if(Math.abs(go-cur)<.0002)cur=go;F.draw(cur);text(cur);
+    if(cur!==go){last=t;raf=requestAnimationFrame(tick)}else last=0}
+  addEventListener("resize",fit);addEventListener("scroll",()=>kick(),{passive:true});
+  cv.addEventListener("webglcontextlost",()=>{document.documentElement.classList.remove("film-on");hdr.classList.remove("over")});
+  fit();cv.classList.add("on");
+})();
 
 /* reveal */
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{threshold:.12});

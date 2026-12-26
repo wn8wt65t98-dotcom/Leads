@@ -1,11 +1,12 @@
-# Портфолио
+# Портфолио Юрия: сайты для бизнеса в Алматы
 
-Страница портфолио и пять концептов. Обычные HTML, CSS и JS без сборки: файлы можно открыть на любом хостинге.
+`index.html` главная, пять концептов лежат в своих папках. Сборки нет, кроме трёхмерных сцен.
 
-Запуск у себя: `python3 -m http.server 8000`, затем http://localhost:8000
+- `assets/3d/src/` исходники сцен: `street.js` (улица на главной), `scene.js` («Терраса 1200»), `shops.js` (вывески)
+- пересобрать: `npm i three esbuild && npx esbuild street.js scene.js --bundle --splitting --minify --format=esm --outdir=..`
+- `assets/home.js` расчёт цены, форма, кейсы; `assets/street-ui.js` прокрутка первого экрана; `assets/kit.js` общее для концептов
+- цены меняются в двух местах: массив `O` в `assets/home.js` и JSON-LD в `index.html`
+- заявка уходит в `notify.leadsapp-kz.workers.dev/hello`, оттуда в Telegram
+- без WebGL и при «меньше движения» вместо сцен показываются картинки
 
-- `index.html` портфолио, форма отправляет заявку на `notify…/hello`, оттуда в Telegram
-- `okto/` детейлинг, `sabyr/` стоматология, `qonyr/` ресторан, `dala/` магазин, `terrace/` жилой комплекс
-- `assets/kit.js` общее поведение (меню, телефон, дни, проверка форм), `assets/shots/` превью, `assets/logo/` знаки
-
-Компании, цены и товары в концептах вымышлены. Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+Компании в концептах вымышлены. Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. Three.js, лицензия MIT.
