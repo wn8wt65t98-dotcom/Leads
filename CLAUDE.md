@@ -61,4 +61,4 @@
 
 ## Защита от записи
 
-У проверяющих агентов нет Edit и Write, а их Bash ограничивает `.claude/hooks/readonly-bash.cjs`. Он подключён в файлах агентов и действует, только если папка проекта отмечена в Claude Code как доверенная; в режиме `claude -p` он не запускается. Поэтому после проверяющих агентов тоже сверяй `git status`. Правишь страж: запусти `node .claude/hooks/readonly-bash.test.cjs`.
+У проверяющих агентов нет Edit и Write, а их Bash ограничивает `.claude/hooks/readonly-bash.cjs`. Он подключён в `.claude/settings.json` и в файлах агентов. Нужен Node.js: без него Bash будет заблокирован у всех, включая основную сессию. После проверяющих агентов всё равно сверяй `git status`. Правишь страж: запусти `node .claude/hooks/readonly-bash.test.cjs`.
