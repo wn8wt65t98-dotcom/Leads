@@ -159,7 +159,7 @@ const us=$("#us"),T=["09:00","10:00","11:30","13:00","14:30","16:00","17:30","19
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3),busy=(x,i)=>(i*5+x.d*3)%7<2,free=(x,i,k)=>!busy(x,i)&&mins(T[i])+DB.S[k].m<=1200;
 const daysFor=k=>A.filter(x=>DB.D[DB.S[k].w].d.includes(WD.indexOf(x.wd))).slice(0,6);let L=[],d=0,t="",ask=[];
 function days(keep){const k=us.value,s=DB.S[k],w=DB.D[s.w],was=L[d];L=daysFor(k);d=keep&&was?Math.max(0,L.findIndex(x=>x.i===was.i)):0;
- $("#ui").textContent=`${s.x?"":"От "}${nb(fmt(s.p))}. Принимает ${w.n.toLowerCase()}, ${w.d.length>2?`${WD[w.d[0]]}–${WD[w.d.at(-1)]}`:w.d.map(i=>WD[i]).join(" и ")}. Визит ${s.m} минут`;
+ $("#ui").textContent=`${s.x?"":"От "}${nb(fmt(s.p))}. Принимает ${w.n.toLowerCase()}, ${w.d.length>2?`${WD[w.d[0]]}–\u2060${WD[w.d.at(-1)]}`:w.d.map(i=>WD[i]).join(" и ")}. Визит ${s.m} минут`;
  $("#dy").innerHTML=L.map((x,i)=>`<button type="button" data-v="${i}" data-l="${x.label}">${x.wd} <b>${x.d}</b> ${x.label.split(" ")[2].slice(0,3)}</button>`).join("");times(keep&&t)}
 function times(w){const k=us.value,x=L[d];t=w&&free(x,T.indexOf(w),k)?w:T.find((_,i)=>free(x,i,k));$$("#dy button").forEach((b,i)=>b.setAttribute("aria-pressed",i===d));
  $("#tm").innerHTML=T.map((h,i)=>{const f=free(x,i,k);return`<button type="button" data-v="${h}" ${f?"":"disabled"} aria-pressed="${h===t}">${h}${f?"":'<span class="skip"> занято</span>'}</button>`}).join("");name()}

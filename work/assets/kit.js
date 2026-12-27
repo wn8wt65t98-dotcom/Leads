@@ -3,7 +3,7 @@
 window.Kit = (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const WD = ["вс","пн","вт","ср","чт","пт","сб"], MN = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
-  const fmt = n => Math.round(n).toLocaleString("ru-RU") + " ₸";
+  const fmt = n => Math.round(n).toLocaleString("ru-RU") + "\u00a0₸";
   const pl = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function reveal() {
