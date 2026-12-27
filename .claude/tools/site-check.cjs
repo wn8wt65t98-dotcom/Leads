@@ -210,10 +210,13 @@ async function legibility(page, helper) {
     const seen = new Set(), out = [];
     for (const e of document.querySelectorAll('h1,header a,header button,nav a,[class*=hero] p,[class*=hero] a,[class*=hero] button')) {
       const r = e.getBoundingClientRect(), t = (e.innerText || '').trim();
+      const inner = [...e.querySelectorAll('*')].filter((c) => [...c.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+      if (!own && inner.length && !inner.some((c) => c.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue; // подпись спрятана до прокрутки
       if (!t || seen.has(e) || r.width < 4 || r.height < 4 || r.top >= innerHeight || r.bottom <= 0 || r.right <= 0 || r.left >= innerWidth || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       if (out.length >= 24) break;
       seen.add(e); e.dataset.sc = out.length;
-      out.push({ text: t.replace(/\s+/g, ' ').slice(0, 40), box: { x: Math.max(0, r.left), y: Math.max(0, r.top), width: Math.min(innerWidth, r.right) - Math.max(0, r.left), height: Math.min(innerHeight, r.bottom) - Math.max(0, r.top) }, cut: r.bottom > innerHeight + 2 && r.height < innerHeight });
+      out.push({ text: t.replace(/\s+/g, ' ').slice(0, 40), box: { x: Math.max(0, r.left), y: Math.max(0, r.top), width: Math.min(innerWidth, r.right) - Math.max(0, r.left), height: Math.min(innerHeight, r.bottom) - Math.max(0, r.top) }, cut: innerWidth > 900 && r.bottom > innerHeight + 2 && r.height < innerHeight });
     }
     return out;
   });
