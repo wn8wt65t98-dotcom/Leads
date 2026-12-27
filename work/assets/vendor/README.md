@@ -1,13 +1,7 @@
-# Сторонние библиотеки
+# Библиотеки
 
-Готовые файлы из npm. Код не меняли, только из `lenis.min.js` убрана последняя строка со ссылкой на карту кода. Сборки нет: страница подключает файл напрямую и только тогда, когда он нужен.
-
-| Файл | Библиотека и версия | Откуда | Лицензия | Где работает |
-|---|---|---|---|---|
-| `gsap.min.js` | GSAP 3.15.1 | npm `gsap`, https://gsap.com | Стандартная бесплатная лицензия GSAP, https://gsap.com/standard-license | OKTO, сцена оклейки `#lay` |
-| `ScrollTrigger.min.js` | GSAP ScrollTrigger 3.15.1 | тот же пакет | та же | OKTO, сцена оклейки `#lay` |
-| `lenis.min.js` | Lenis 1.3.32 | npm `lenis`, https://github.com/darkroomengineering/lenis | MIT, `LICENSE-lenis.txt` | OKTO, плавное колесо мыши на компьютере |
-| `vanta.fog.min.js` | Vanta 0.5.24, эффект Fog | npm `vanta`, https://github.com/tengbao/vanta | MIT, `LICENSE-vanta.txt` | Нигде |
-
-- У GSAP файла лицензии в пакете нет: текст лежит по ссылке, указание на него стоит в начале каждого файла.
-- **Vanta добавлена, но не включена.** Она рассчитана на three.js r134, а сайты портфолио собраны на более новых версиях. Чтобы её включить, нужно отдельно загрузить старую three.js (ещё около 600 КБ) и проверить страницу на телефоне.
+| Файл | Откуда | Лицензия | Где работает |
+|---|---|---|---|
+| `gsap.min.js`, `ScrollTrigger.min.js` 3.15.1 | github.com/greensock/GSAP | gsap.com/standard-license, бесплатно для обычных сайтов | OKTO, сцена с плёнкой по прокрутке |
+| `lenis.min.js` 1.3.32 | github.com/darkroomengineering/lenis | MIT | OKTO, плавная прокрутка на компьютере |
+| `vanta/*` 0.5.24 и `vanta/three.r134.min.js` | github.com/tengbao/vanta, github.com/mrdoob/three.js | MIT | нигде, лежит про запас |
