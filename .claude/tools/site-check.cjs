@@ -222,7 +222,7 @@ async function legibility(page, helper) {
   await style(''); const asIs = await grab();
   await style('[data-sc],[data-sc] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-decoration-color:transparent!important;text-shadow:none!important}'); const hidden = await grab();
   // Текст отдельно на белом: так видно, сколько точек он должен занимать.
-  await style('html,body{background:#fff!important}body *{visibility:hidden!important}[data-sc],[data-sc] *{visibility:visible!important;opacity:1!important;color:#000!important;-webkit-text-fill-color:#000!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-shadow:none!important}[data-sc] svg,[data-sc] img{visibility:hidden!important}'); const ideal = await grab();
+  await style('html,body{background:#fff!important}body *{visibility:hidden!important}[data-sc],[data-sc] *{visibility:visible!important;opacity:1!important;color:#000!important;-webkit-text-fill-color:#000!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-shadow:none!important}[data-sc] svg,[data-sc] svg *,[data-sc] img{visibility:hidden!important}'); const ideal = await grab();
   await style('');
   return helper.evaluate(async ({ marks, shots }) => {
     const px = await Promise.all(shots.map(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g; }));
