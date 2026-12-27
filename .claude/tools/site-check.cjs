@@ -22,7 +22,7 @@ const HELP = `node .claude/tools/site-check.cjs <команда> <страниц
   --full              снимок всей страницы, ленивые блоки прокручиваются заранее
   --sel "#price"      снимок одного элемента
   --reduced           prefers-reduced-motion: reduce
-  --post ok|fail      чем отвечать на перехваченные отправки (по умолчанию ok)
+  --post ok|fail|hang чем отвечать на перехваченные отправки (по умолчанию ok, hang молчит)
   --name имя          имя файла снимка
 
 Шаги: click, hover, tap, fill (селектор, текст), press (клавиша), scroll (px), wait (мс),
@@ -83,6 +83,7 @@ async function open(browser, base, o, width, height) {
     const writes = !['GET', 'HEAD', 'OPTIONS'].includes(r.method()) || /\.workers\.dev\.?$/.test(new URL(r.url()).hostname);
     if (!writes) return route.continue();
     log.intercepted.push(`${r.method()} ${r.url().slice(0, 160)} ${(r.postData() || '').slice(0, 300)}`.trim());
+    if (o.post === 'hang') return undefined;
     const ok = o.post !== 'fail';
     return route.fulfill({ status: ok ? 200 : 500, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ok }) });
   });
