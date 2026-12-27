@@ -371,9 +371,11 @@ const PORT_AT={auto:"okto",repair:"okto",food:"qonyr",bakery:"qonyr",dental:"sab
 const portUrl=l=>{ const u=(S.port||PORT).trim(), a=PORT_AT[l.niche]; return a&&u===PORT?u+"#"+a:u };
 const portLine=l=>`Моё портфолио, пять примеров сайтов: ${portUrl(l)}`;
 /* в тексты, сохранённые раньше, ссылка добавляется при показе */
-/* название в кавычках; если свои уже есть, вторых не добавляем */
-const quo=n=>/[«»"“”]/.test(n||"")?n:"«"+n+"»";
-const withPort=(t,l)=>{ t=t||""; if(t.includes(portUrl(l))) return t; const m=t.match(/(\n\n|\s)(Если (?:это |сейчас )?(?:неинтересно|неактуально))/); return m?t.slice(0,m.index)+`\n\n${portLine(l)}\n\n`+t.slice(m.index+m[1].length):t+`\n\n${portLine(l)}` };
+/* название в кавычках-ёлочках, свои кавычки внутри него становятся лапками */
+const quo=n=>"«"+String(n||"").replace(/[«“]/g,"„").replace(/»/g,"“").replace(/"([^"]*)"/g,"„$1“")+"»";
+/* тексты старых лидов сохранены с двойными кавычками, поправляем при показе */
+const oldQ=(t,l)=>String(t||"").split("«"+l.name+"»").join(quo(l.name));
+const withPort=(t,l)=>{ t=oldQ(t,l); if(t.includes(portUrl(l))) return t; const m=t.match(/(\n\n|\s)(Если (?:это |сейчас )?(?:неинтересно|неактуально))/); return m?t.slice(0,m.index)+`\n\n${portLine(l)}\n\n`+t.slice(m.index+m[1].length):t+`\n\n${portLine(l)}` };
 function demoMsg(l){
   const formal=NICHES[l.niche].tone==="formal", you=formal?"Вас":"вас";
   return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для ${quo(l.name)} демо-версию сайта — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЧто изменится:\n${betterOf(l).slice(0,3).map(x=>"— "+x[1].charAt(0).toLowerCase()+x[1].slice(1)).join("\n")}\n\n${portLine(l)}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
@@ -447,11 +449,11 @@ function observation(L,g,formal){
 const OPEN={formal:["Меня зовут {me}, мы делаем сайты и Telegram-ботов для малого бизнеса{c}.","Я {me}, разработчик сайтов и систем автоматизации для компаний{c}."],
 friendly:["Меня зовут {me}, мы делаем сайты и Telegram-ботов для небольших бизнесов{c} 🙂","Я {me}, помогаю местным бизнесам{c} с сайтами и ботами."],
 business:["Меня зовут {me}, делаю сайты и Telegram-ботов для малого бизнеса{c}.","Я {me}, занимаюсь автоматизацией для небольших компаний{c}: сайты, боты, таблицы."]};
-const CTA={formal:"Предлагаю бесплатно подготовить демо-версию под «{n}» за 1–2 дня — Вы посмотрите, как это будет работать, и решите, нужно ли. Удобно созвониться на 10 минут на этой неделе?",
-friendly:"Могу бесплатно собрать демо под «{n}» за 1–2 дня — посмотрите вживую, понравится ли. Ни к чему не обязывает 😉 Удобно, если пришлю ссылку сюда?",
-business:"Могу за 1–2 дня бесплатно сделать демо под «{n}» — посмотрите, как работает, и решите. Если интересно — ответьте, пришлю."};
-const SUBJ={formal:["«{n}»: онлайн-запись и сайт — предложение","Идея для «{n}»: меньше звонков, больше записей"],
-friendly:["Идея для «{n}» 💡","«{n}» + онлайн-запись без переписки"],business:["«{n}»: бот для заявок и сайт","Как разгрузить телефон в «{n}»"]};
+const CTA={formal:"Предлагаю бесплатно подготовить демо-версию под {n} за 1–2 дня — Вы посмотрите, как это будет работать, и решите, нужно ли. Удобно созвониться на 10 минут на этой неделе?",
+friendly:"Могу бесплатно собрать демо под {n} за 1–2 дня — посмотрите вживую, понравится ли. Ни к чему не обязывает 😉 Удобно, если пришлю ссылку сюда?",
+business:"Могу за 1–2 дня бесплатно сделать демо под {n} — посмотрите, как работает, и решите. Если интересно — ответьте, пришлю."};
+const SUBJ={formal:["{n}: онлайн-запись и сайт — предложение","Идея для {n}: меньше звонков, больше записей"],
+friendly:["Идея для {n} 💡","{n} + онлайн-запись без переписки"],business:["{n}: бот для заявок и сайт","Как разгрузить телефон в {n}"]};
 
 function letters(L,g,ideas){
   const N=NICHES[L.niche], tone=N.tone, formal=tone==="formal", seed=L.name+L.id;
@@ -478,14 +480,14 @@ ${opener}
 ${formal?"Что можно сделать конкретно для Вас:":"Что можно сделать именно для вас:"}
 ${ideas.slice(0,3).map((x,i)=>`${i+1}. ${x.t} — ${x.d}.`).join("\n")}
 ${pf?`\n${formal?"Примеры наших работ:":"Что мы уже делали:"}\n${pf}\n`:""}
-${CTA[tone].replace("{n}",L.name)}
+${CTA[tone].replace("{n}",()=>quo(L.name))}
 
 Если это неактуально — просто ответьте «нет», больше не побеспокою.
 
 ${sign}`;
   let t1=ideas[0]?ideas[0].t:"бот для заявок"; if(t1.slice(0,2)!==t1.slice(0,2).toUpperCase()) t1=t1[0].toLowerCase()+t1.slice(1);
   const short=`${greet} Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${c}. Увидел ${quo(L.name)} на карте — ${obs.split(";")[0]}. Могу бесплатно сделать демо: ${t1}. Прислать пример? Если неинтересно — напишите «нет», не побеспокою.`;
-  return {subject:pick(SUBJ[tone],seed).replace("{n}",L.name), body, short};
+  return {subject:pick(SUBJ[tone],seed).replace("{n}",()=>quo(L.name)), body, short};
 }
 function analyze(L){
   const g=gapsOf(L), ideas=topIdeas(L,g);
@@ -704,7 +706,7 @@ function openLead(id){
   const quick=[
     l.phone&&`<a class="btn" href="tel:+${digits(l.phone)}">Позвонить</a>`,
     l.instagram&&`<a class="btn" href="${esc(instaUrl(l.instagram))}" target="_blank" rel="noopener">Instagram</a>`,
-    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(withPort(l.body,l))}">Почта</a>`,
+    l.email&&`<a class="btn" href="mailto:${esc(l.email)}?subject=${encodeURIComponent(oldQ(l.subject,l))}&body=${encodeURIComponent(withPort(l.body,l))}">Почта</a>`,
     `<a class="btn" href="https://2gis.kz/search/${g2}" target="_blank" rel="noopener">2ГИС</a>`,
     `<a class="btn" href="https://www.google.com/search?q=${g2}" target="_blank" rel="noopener">Google</a>`
   ].filter(Boolean).join("");
@@ -738,7 +740,7 @@ function openLead(id){
     <p>${esc(N.why[0].toUpperCase()+N.why.slice(1))}.</p><ul>${N.pains.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`)}
   ${acc("Топ-10: что можно им сделать",`<ol class="ideas">${l.ideas.map(x=>`<li><span class="k">${esc(x.k)}</span> <b>${esc(x.t)}</b><br>${esc(x.d)} <span class="p">· ${esc(priceOf(x.k))}</span></li>`).join("")}</ol>`)}
   ${acc("Короткое сообщение без демо",`<pre id="shShort">${esc(withPort(l.short,l))}</pre><div class="row">${wa?`<a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent(withPort(l.short,l))}" target="_blank" rel="noopener" data-short="1">В WhatsApp</a>`:""}<button type="button" id="cpShort">Копировать</button></div>`)}
-  ${acc("Письмо на почту",`<p class="note">Тема: ${esc(l.subject)}</p><pre id="shBodyTxt">${esc(withPort(l.body,l))}</pre>
+  ${acc("Письмо на почту",`<p class="note">Тема: ${esc(oldQ(l.subject,l))}</p><pre id="shBodyTxt">${esc(withPort(l.body,l))}</pre>
     <div class="row"><button type="button" id="cpBody">Копировать письмо</button><button type="button" id="cpSubj">Копировать тему</button></div>
     <p class="note">Добавь в письмо одну живую деталь о компании — так ответов будет больше.</p>`)}
   ${acc("Как отправлять, чтобы не украли",`<ul><li>Ссылка работает ${DEMO.TTL} дней, потом вместо сайта — «напишите автору». Нужна новая — просто отправь ещё раз.</li>
@@ -1326,7 +1328,7 @@ $("#shBody").addEventListener("click",e=>{
   if(e.target.closest("[data-short]")){ markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpShort"){ copy(withPort(current.short,current)); markWrote(current); save("lf_leads",LEADS) }
   if(e.target.id==="cpBody") copy(withPort(current.body,current));
-  if(e.target.id==="cpSubj") copy(current.subject);
+  if(e.target.id==="cpSubj") copy(oldQ(current.subject,current));
   if(e.target.id==="editLead"){ openForm(current); return }
   if(e.target.id==="delLead"){ LEADS=LEADS.filter(x=>x!==current); save("lf_leads",LEADS); updateNav(); closeLead(); toast("Удалено") }
   if(e.target.id==="cpDemo") copy(prettyUrl(current));

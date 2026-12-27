@@ -284,8 +284,8 @@ html.site .sapp{padding-top:40px}
 const DM=window.DEMO;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-/* название в кавычках; если свои кавычки уже есть, вторых не добавляем */
-const quo=n=>/[«»"“”]/.test(n)?n:"«"+n+"»";
+/* название в кавычках-ёлочках, свои кавычки внутри него становятся лапками */
+const quo=n=>"«"+String(n||"").replace(/[«“]/g,"„").replace(/»/g,"“").replace(/"([^"]*)"/g,"„$1“")+"»";
 /* «от» стоит перед ценой, а не отдельной подписью */
 const cost=(p,d)=>(d==="от"?"от ":"")+money(p), sub=d=>d==="от"?"":d;
 const money=v=>v?Math.round(v).toLocaleString("ru-RU")+" ₸":"бесплатно";
@@ -438,7 +438,7 @@ function renderDoc(){
   const it=(Array.isArray(D0.it)?D0.it:[]).filter(x=>Array.isArray(x)&&x[0]).map(x=>[String(x[0]).slice(0,120),Math.max(0,+x[1]||0)]);
   const sum=Math.max(0,+D0.sum||it.reduce((s,x)=>s+x[1],0)), pp=Math.min(100,Math.max(0,+D0.pp||50)), pre=Math.round(sum*pp/100/1000)*1000;
   const fmt=v=>Math.round(v).toLocaleString("ru-RU")+" ₸";
-  const exe=String(D0.lg||maker||"Исполнитель").slice(0,120), iin=String(D0.iin||"").slice(0,20), kp=String(D0.kp||"").slice(0,30), bk=String(D0.bk||"").slice(0,300), cl=String(D0.cl||"«"+name+"»").slice(0,160);
+  const exe=String(D0.lg||maker||"Исполнитель").slice(0,120), iin=String(D0.iin||"").slice(0,20), kp=String(D0.kp||"").slice(0,30), bk=String(D0.bk||"").slice(0,300), cl=String(D0.cl||quo(name)).slice(0,160);
   const days=Math.max(1,+D0.days||10), pay=Math.max(0,+D0.pay||pre);
   const tbl=`<table><thead><tr><th>№</th><th>Работа</th><th class="r">Сумма</th></tr></thead><tbody>${it.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td class="r">${fmt(x[1])}</td></tr>`).join("")}<tr><td></td><td><b>Итого</b></td><td class="r"><b>${fmt(sum)}</b></td></tr></tbody></table>`;
   document.title=isC?`Договор № ${no} — ${name}`:`Счёт № ${no} — ${name}`;
@@ -672,20 +672,24 @@ let seed=0; for(const ch of name) seed=(seed*31+ch.codePointAt(0))>>>0;
 const busy=(di,h)=>((seed>>((di*3+h)%24))&1)===1&&((di+h)%3!==0);
 const HOURS=isClass?[8,9,10,12,18,19,20,21]:[10,11,12,13,14,15,16,17,18,19,20,21];
 /* часы по дням недели из графика компании; если график не разобрать, часы обычные */
-const WEEK=(()=>{ const W=["вс","пн","вт","ср","чт","пт","сб"], out=Array(7).fill(null); let cur=[], fresh=true, ok=false;
-  if(!hours||/круглосуточно/i.test(hours)) return null;
-  for(const raw of hours.toLowerCase().split(/[,;]\s*/)){
+const week=hours=>{ const W=["вс","пн","вт","ср","чт","пт","сб"], out=Array(7).fill(null); let cur=[], fresh=true, ok=false;
+  if(!hours||/круглосуточно|кроме/i.test(hours)) return null;
+  const h=hours.toLowerCase().replace(/без\s+(выходных|перерыв[а-я]*|обед[а-я]*)/g," ").replace(/понедельник[а-я]*/g,"пн").replace(/вторник[а-я]*/g,"вт").replace(/сред[аыуе]/g,"ср").replace(/четверг[а-я]*/g,"чт").replace(/пятниц[а-я]*/g,"пт").replace(/суббот[а-я]*/g,"сб").replace(/воскресень[а-я]*/g,"вс")
+    .replace(/будн[а-я]*(\s+дни)?/g,"пн-пт").replace(/(в|по)\s+выходн[а-я]*(\s+дни)?|выходные(?=\s*:?\s*(с\s*)?\d)/g,"сб-вс").replace(/(^|\s)с\s*(\d[\d:.]*)\s*до\s*(\d)/g,"$1$2-$3").replace(/[(\s]*(обед|перерыв)/g,", $1").replace(/(\d)\s+(?=(пн|вт|ср|чт|пт|сб|вс))/g,"$1, ");
+  for(const raw of h.split(/[,;\n]\s*/)){
     const t=raw.match(/(\d{1,2})[:.]?(\d{2})?\s*[–—-]\s*(\d{1,2})[:.]?(\d{2})?/), off=/вых/.test(raw), ds=[];
+    if(t&&/обед|перерыв/.test(raw)){ const a=+t[1]+(+t[2]||0)/60, b=+t[3]+(+t[4]||0)/60; out.forEach((r,d)=>{ if(r) out[d]=r.flatMap(([x,y])=>[[x,Math.min(y,a)],[Math.max(x,b),y]].filter(z=>z[1]>z[0])) }); continue }
     if(/ежедневно|каждый день/.test(raw)) ds.push(0,1,2,3,4,5,6);
     else { const m=raw.match(/(пн|вт|ср|чт|пт|сб|вс)\s*[–—-]\s*(пн|вт|ср|чт|пт|сб|вс)/);
       if(m) for(let i=W.indexOf(m[1]);;i=(i+1)%7){ ds.push(i); if(i===W.indexOf(m[2])) break }
       else for(const x of raw.match(/пн|вт|ср|чт|пт|сб|вс/g)||[]) ds.push(W.indexOf(x)) }
     if(ds.length){ cur=fresh?ds:cur.concat(ds); fresh=false } else if(/праздник/.test(raw)) continue;
-    if(off){ cur.forEach(d=>out[d]=null); fresh=true }
+    if(off){ if(!fresh) cur.forEach(d=>out[d]=null); fresh=true }
     else if(t){ if(!cur.length) cur=[0,1,2,3,4,5,6]; const a=+t[1]+(+t[2]||0)/60; let b=+t[3]+(+t[4]||0)/60; if(b<=a) b=24;
       cur.forEach(d=>(out[d]=out[d]&&!ds.length?out[d]:[]).push([a,b])); ok=true; fresh=true }
   }
-  return ok?out:null })();
+  return ok&&out.some(Boolean)?out:null };
+const WEEK=week(hours);
 const slots=di=>{ if(!WEEK) return HOURS; const r=WEEK[days[di].getDay()]; if(!r) return [];
   const all=[...Array(24).keys()].filter(x=>r.some(([a,b])=>x>=a&&x+1<=b)), cl=isClass?all.filter(x=>HOURS.includes(x)):all; return cl.length?cl:all };
 const freeAt=(di,x)=>!busy(di,x)&&!(di===0&&x<=new Date().getHours());
