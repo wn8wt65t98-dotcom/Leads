@@ -11,7 +11,7 @@ const msg = a => { const m = $("#mg"); m.innerHTML = `<b>${N[k][2]}: ${esc(co())
 site(); msg();  $("#co").onchange = () => msg(1); Kit.pick($("#ch"), v => { k = v; site(); msg(1); }); $("#sb").onclick = () => msg(1);
 
 /* живые куски концептов: высота по содержимому, появляются готовыми */
-$$(".live iframe").forEach(f => { const go = () => { const d = f.contentDocument; if (!d || !d.body || !d.documentElement.classList.contains("part")) return; const fit = () => { f.style.height = d.body.offsetHeight + "px"; }; new ResizeObserver(fit).observe(d.body); fit(); f.classList.add("on"); }; f.addEventListener("load", go); if (f.contentDocument?.readyState === "complete") go(); });
+$$(".live iframe").forEach(f => { const go = () => { const d = f.contentDocument; if (!d || !d.body || !d.documentElement.classList.contains("part")) return; if ("fix" in f.dataset) { f.classList.add("on"); return; } const fit = () => { f.style.height = d.body.offsetHeight + "px"; }; new ResizeObserver(fit).observe(d.body); fit(); f.classList.add("on"); }; f.addEventListener("load", go); if (f.contentDocument?.readyState === "complete") go(); });
 
 /* Терраса: кадр один, пока на него смотрят, наступает вечер */
 { const v = $("#terrace .md"), io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setTimeout(() => v.classList.add("eve"), 900); } }, { threshold: .6 }); io.observe(v); }
