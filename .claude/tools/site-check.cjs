@@ -12,7 +12,9 @@ const HELP = `node .claude/tools/site-check.cjs <команда> <страниц
 Страница: путь от корня проекта (work/okto/) или адрес http(s).
 
   audit    ошибки JS и загрузки, прокрутка вбок, битые ссылки, SEO, LCP, CLS, вес;
-           ширины 390, 768, 1440 (с --w только одна, так быстрее)
+           ширины 390, 768, 1440 и широкое низкое окно 2000×775 (с --w только одна)
+  first    первый экран на пяти размерах: пустая полоса сверху, закрытый, бледный и обрезанный текст;
+           снимки сохраняются, их нужно открыть
   shot     снимок экрана, путь к файлу печатается
   run      сценарий: --steps '[["click","#buy"],["fill","#n","Тест"],["shot","после"]]'
   headers  код ответа и заголовки адреса
@@ -178,7 +180,7 @@ function brokenLinks(info, page, base) {
 
 async function audit(browser, base, o) {
   const report = { page: o._[1], note: 'Локальный замер без замедления сети и процессора; LCP и вес годятся для сравнения версий, а не как полевые данные. blockingMs на страницах с WebGL завышен: без видеокарты сцену рисует процессор.', widths: {} };
-  const sizes = [[390, 844], [768, 1024], [1440, 900]];
+  const sizes = [[390, 844], [768, 1024], [1440, 900], [2000, 775]];
   for (const [w, h] of o.w ? [[+o.w, +(o.h || (o.w <= 820 ? 844 : 900))]] : sizes) {
     const s = await open(browser, base, o, w, h);
     const res = await s.goto(o._[1]);
@@ -199,6 +201,66 @@ async function audit(browser, base, o) {
     await s.ctx.close();
   }
   if (!/^http/.test(o._[1])) report.site = { robotsTxt: fs.existsSync(path.join(ROOT, 'robots.txt')), sitemapXml: fs.existsSync(path.join(ROOT, 'sitemap.xml')) };
+  return report;
+}
+
+// Доля видимых точек текста и его контраст. Сравниваются три кадра: текст как есть, скрытый и поднятый поверх всего.
+async function legibility(page, helper) {
+  const marks = await page.evaluate(() => {
+    const seen = new Set(), out = [];
+    for (const e of document.querySelectorAll('h1,header a,header button,nav a,[class*=hero] p,[class*=hero] a,[class*=hero] button')) {
+      const r = e.getBoundingClientRect(), t = (e.innerText || '').trim();
+      if (!t || seen.has(e) || r.width < 4 || r.height < 4 || r.top >= innerHeight || r.bottom <= 0 || r.right <= 0 || r.left >= innerWidth || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (out.length >= 24) break;
+      seen.add(e); e.dataset.sc = out.length;
+      out.push({ text: t.replace(/\s+/g, ' ').slice(0, 40), box: { x: Math.max(0, r.left), y: Math.max(0, r.top), width: Math.min(innerWidth, r.right) - Math.max(0, r.left), height: Math.min(innerHeight, r.bottom) - Math.max(0, r.top) }, cut: r.bottom > innerHeight + 2 && r.height < innerHeight });
+    }
+    return out;
+  });
+  const style = (css) => page.evaluate((v) => { let e = document.getElementById('sc-css'); if (!e) { e = document.createElement('style'); e.id = 'sc-css'; document.head.append(e); } e.textContent = '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}video{visibility:hidden!important}' + v; }, css);
+  const grab = async () => { await page.waitForTimeout(120); return (await page.screenshot({ scale: 'css' })).toString('base64'); };
+  await style(''); const asIs = await grab();
+  await style('[data-sc],[data-sc] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-decoration-color:transparent!important;text-shadow:none!important}'); const hidden = await grab();
+  // Текст отдельно на белом: так видно, сколько точек он должен занимать.
+  await style('html,body{background:#fff!important}body *{visibility:hidden!important}[data-sc],[data-sc] *{visibility:visible!important;opacity:1!important;color:#000!important;-webkit-text-fill-color:#000!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-shadow:none!important}[data-sc] svg,[data-sc] img{visibility:hidden!important}'); const ideal = await grab();
+  await style('');
+  return helper.evaluate(async ({ marks, shots }) => {
+    const px = await Promise.all(shots.map(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g; }));
+    const lum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    return marks.map((m) => {
+      const [a, h, t] = px.map((g) => g.getImageData(m.box.x, m.box.y, Math.max(1, m.box.width), Math.max(1, m.box.height)).data);
+      let ink = 0, shown = 0; const ratio = [];
+      for (let i = 0; i < t.length; i += 4) {
+        if (t[i] > 60) continue;
+        ink++;
+        const A = lum(a[i], a[i + 1], a[i + 2]), H = lum(h[i], h[i + 1], h[i + 2]), c = (Math.max(A, H) + 0.05) / (Math.min(A, H) + 0.05);
+        ratio.push(c); if (c >= 1.5) shown++;
+      }
+      ratio.sort((x, y) => x - y);
+      return { text: m.text, cut: m.cut, ink, visible: ink ? Math.round((shown / ink) * 100) : null, contrast: ink ? Number(ratio[ratio.length >> 1].toFixed(1)) : null };
+    });
+  }, { marks, shots: [asIs, hidden, ideal] });
+}
+
+async function first(browser, base, o) {
+  const report = { page: o._[1], problems: [], shots: [] };
+  const sizes = o.w ? [[+o.w, +(o.h || 900)]] : [[390, 844], [1440, 900], [1536, 730], [2000, 775], [2560, 1100]];
+  const helper = await browser.newPage();
+  for (const [w, h] of sizes) {
+    const s = await open(browser, base, o, w, h), at = `${w}×${h}`;
+    await s.goto(o._[1]); await s.page.waitForTimeout(1200);
+    const file = shotPath(`${o.name || o._[1]}-first-${w}`);
+    await s.page.screenshot({ path: file }); report.shots.push(file);
+    const gap = await s.page.evaluate(() => { const y = [...document.body.children].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => r.top); return Math.round(Math.min(...y) + scrollY); });
+    if (gap > 0) report.problems.push(`${at}: пустая полоса ${gap} px над страницей`);
+    for (const t of await legibility(s.page, helper)) {
+      if (t.cut) report.problems.push(`${at}: «${t.text}» обрезан нижним краем экрана`);
+      if (t.ink > 20 && t.visible < 85) report.problems.push(`${at}: «${t.text}» виден на ${t.visible}%`);
+      else if (t.ink > 20 && t.contrast < 3) report.problems.push(`${at}: «${t.text}» бледный, контраст ${t.contrast}:1`);
+    }
+    await s.ctx.close();
+  }
+  report.ok = !report.problems.length;
   return report;
 }
 
@@ -242,7 +304,7 @@ async function run(browser, base, o) {
   const o = options(process.argv.slice(2));
   const [cmd, target] = o._;
   if (o.help || !cmd) { console.log(HELP); return; }
-  if (!target || !['audit', 'shot', 'run', 'headers'].includes(cmd)) fail(HELP);
+  if (!target || !['audit', 'first', 'shot', 'run', 'headers'].includes(cmd)) fail(HELP);
   if (cmd === 'headers') {
     if (!/^https?:\/\//.test(target)) fail('headers принимает адрес http(s)');
     if (/\.workers\.dev\.?$/.test(new URL(target).hostname)) fail('Обработчики workers.dev не вызываются: они рабочие');
@@ -256,7 +318,7 @@ async function run(browser, base, o) {
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   try {
-    const result = await { audit, shot, run }[cmd](browser, base, o);
+    const result = await { audit, first, shot, run }[cmd](browser, base, o);
     console.log(JSON.stringify(result, null, 1));
     if (result.ok === false) process.exitCode = 1;
   } finally { await browser.close(); server.close(); server.closeAllConnections(); }
