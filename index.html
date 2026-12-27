@@ -81,6 +81,7 @@ padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav button{flex:1;border:0;border-radius:0;background:none;min-height:60px;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}
 nav button[aria-current=page]{color:var(--acc)}
 nav svg{width:24px;height:24px}
+nav button{position:relative}nav i{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:var(--bg);font:600 11px/18px inherit;font-style:normal;font-size:11px;line-height:18px;font-weight:600;text-align:center}nav i:empty{display:none}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
 padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -101,11 +102,12 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 .lead b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.3}
 .lead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .lead .ls{flex:none;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mute);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lead .ls.due{background:var(--brown);border-color:var(--brown);color:#fff}
+.lead .ls.due{width:auto;margin:0;background:var(--brown);border-color:var(--brown);color:#fff}
 .lead .ls.hot{background:var(--acc);border-color:var(--acc);color:#fff}
 .lead .ls.ok{background:var(--sea);border-color:var(--sea);color:var(--ink)}
 .more{width:100%;margin:8px 0 16px}
 .fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:28px;background:var(--acc);border-color:var(--acc);color:#fff;z-index:11;box-shadow:0 6px 16px rgba(0,0,0,.18);padding:0}
+#list{padding-bottom:72px}
 .fab svg{width:24px;height:24px}
 /* карточка */
 .chead{display:flex;gap:12px;align-items:center;margin:4px 0 12px}
@@ -114,7 +116,7 @@ padding:10px 16px;border-radius:20px;font-weight:600;z-index:30;opacity:0;transi
 .chead small{display:block;color:var(--mute);font-size:13px}
 .stchips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
 .stchips::-webkit-scrollbar{display:none}
-.stchips button{flex:none;min-height:36px;padding:6px 12px;border-radius:18px;font-size:14px;white-space:nowrap}
+.stchips button{flex:none;min-height:44px;padding:6px 14px;border-radius:22px;font-size:14px;white-space:nowrap}
 .stchips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .sendbox{border-color:var(--ink)}
 .sendbox .wa{width:100%;min-height:52px;font-size:17px;margin-top:10px}
@@ -141,7 +143,7 @@ ol.steps{padding-left:20px;margin:4px 0}
 .obj{border-top:1px solid var(--line);padding:10px 0}
 .obj:first-child{border-top:0;padding-top:0}
 .obj b{display:block;margin-bottom:4px}
-.obj p{margin:0 0 8px;font-size:15px;white-space:pre-line}
+.obj p{margin:0 0 8px;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .obj .row>*{flex:1 1 100px}
 .qrow{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:4px 0}
 .qrow .check{margin:6px 0;font-size:15px}
@@ -308,9 +310,9 @@ ol.steps{padding-left:20px;margin:4px 0}
 
 <button type="button" class="fab" id="addLead" aria-label="Добавить компанию вручную" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <nav>
-  <button data-tab="today" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span id="navToday">Сегодня</span></button>
+  <button data-tab="today" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span id="navToday">Сегодня</span><i id="navTodayN"></i></button>
   <button data-tab="search" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Поиск</button>
-  <button data-tab="leads" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="navLeads">Лиды</span></button>
+  <button data-tab="leads" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="navLeads">Лиды</span><i id="navLeadsN"></i></button>
   <button data-tab="stats" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Итоги</button>
   <button data-tab="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>Настройки</button>
 </nav>
@@ -369,14 +371,16 @@ const PORT_AT={auto:"okto",repair:"okto",food:"qonyr",bakery:"qonyr",dental:"sab
 const portUrl=l=>{ const u=(S.port||PORT).trim(), a=PORT_AT[l.niche]; return a&&u===PORT?u+"#"+a:u };
 const portLine=l=>`Моё портфолио, пять примеров сайтов: ${portUrl(l)}`;
 /* в тексты, сохранённые раньше, ссылка добавляется при показе */
+/* название в кавычках; если свои уже есть, вторых не добавляем */
+const quo=n=>/[«»"“”]/.test(n||"")?n:"«"+n+"»";
 const withPort=(t,l)=>{ t=t||""; if(t.includes(portUrl(l))) return t; const m=t.match(/(\n\n|\s)(Если (?:это |сейчас )?(?:неинтересно|неактуально))/); return m?t.slice(0,m.index)+`\n\n${portLine(l)}\n\n`+t.slice(m.index+m[1].length):t+`\n\n${portLine(l)}` };
 function demoMsg(l){
   const formal=NICHES[l.niche].tone==="formal", you=formal?"Вас":"вас";
-  return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для «${l.name}» демо-версию сайта — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЧто изменится:\n${betterOf(l).slice(0,3).map(x=>"— "+x[1].charAt(0).toLowerCase()+x[1].slice(1)).join("\n")}\n\n${portLine(l)}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
+  return `Здравствуйте! Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:""}. Сделал для ${quo(l.name)} демо-версию сайта — посмотрите, как это может выглядеть у ${you}:\n${prettyUrl(l)}\n\nЧто изменится:\n${betterOf(l).slice(0,3).map(x=>"— "+x[1].charAt(0).toLowerCase()+x[1].slice(1)).join("\n")}\n\n${portLine(l)}\n\nЕсли интересно — сделаем полноценно, с ${formal?"Вашими":"вашими"} ценами и фото. Если неактуально — просто напишите «нет», не побеспокою.`;
 }
 function followMsg(l){
   const formal=NICHES[l.niche].tone==="formal", idea=(l.ideas[0]?.t||"бот для заявок");
-  return `Добрый день! Писал ${formal?"Вам":"вам"} на днях про «${idea.toLowerCase()}» для «${l.name}». Собрал небольшое демо — можно посмотреть за минуту:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nЕсли сейчас неактуально — без проблем, просто напишите.`;
+  return `Добрый день! Писал ${formal?"Вам":"вам"} на днях про «${idea.toLowerCase()}» для ${quo(l.name)}. Собрал небольшое демо — можно посмотреть за минуту:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nЕсли сейчас неактуально — без проблем, просто напишите.`;
 }
 let current = null;
 
@@ -467,7 +471,7 @@ function letters(L,g,ideas){
 
 ${opener}
 
-Нашёл «${L.name}»${where} на ${src}. Обратил внимание: ${obs}.
+Нашёл ${quo(L.name)}${where} на ${src}. Обратил внимание: ${obs}.
 
 В ${formal?"Вашей":"вашей"} сфере частая проблема — ${pain}. Это решается автоматизацией: ${N.why}.
 
@@ -480,7 +484,7 @@ ${CTA[tone].replace("{n}",L.name)}
 
 ${sign}`;
   let t1=ideas[0]?ideas[0].t:"бот для заявок"; if(t1.slice(0,2)!==t1.slice(0,2).toUpperCase()) t1=t1[0].toLowerCase()+t1.slice(1);
-  const short=`${greet} Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${c}. Увидел «${L.name}» на карте — ${obs.split(";")[0]}. Могу бесплатно сделать демо: ${t1}. Прислать пример? Если неинтересно — напишите «нет», не побеспокою.`;
+  const short=`${greet} Я ${S.name||"…"}, делаем сайты и Telegram-ботов для бизнеса${c}. Увидел ${quo(L.name)} на карте — ${obs.split(";")[0]}. Могу бесплатно сделать демо: ${t1}. Прислать пример? Если неинтересно — напишите «нет», не побеспокою.`;
   return {subject:pick(SUBJ[tone],seed).replace("{n}",L.name), body, short};
 }
 function analyze(L){
@@ -660,7 +664,7 @@ async function runSearch(){
 }
 
 /* ---------- список ---------- */
-function updateNav(){ $("#navLeads").textContent=LEADS.length?`Лиды (${LEADS.length})`:"Лиды" }
+function updateNav(){ $("#navLeadsN").textContent=LEADS.length?(LEADS.length>999?"999+":LEADS.length):"" }
 let FILTER="", SHOWN=50, ROWS=[];
 const FCHIPS=()=>[["","Все",LEADS.length],["__hot","Горячие",LEADS.filter(l=>l.score>=70).length],["__due","Пора напомнить",LEADS.filter(isDue).length],...STATUSES.map(st=>[st,st[0].toUpperCase()+st.slice(1),LEADS.filter(l=>l.status===st).length])];
 function filtered(){
@@ -750,7 +754,7 @@ const fmtWhen=t=>{ const d=Math.floor((Date.now()-t)/DAY); const hm=new Date(t).
   return d<1&&new Date(t).getDate()===new Date().getDate()?"сегодня в "+hm:d<2?"вчера в "+hm:fmtDate(t) };
 const formalOf=l=>NICHES[l.niche].tone==="formal";
 const vy=(l,t)=>formalOf(l)?t:t.replace(/(^|[^.?!\n]\s)В(ы|ас|ам|ами|аш[а-яё]*)(?=[^а-яё])/g,(m,a,b)=>a+"в"+b);
-function seenMsg(l){ return vy(l,`Добрый день! Удалось посмотреть демо для «${l.name}»? Могу показать, как это будет выглядеть с Вашими ценами и фото, — займёт 10 минут. Удобно созвониться сегодня или завтра?`) }
+function seenMsg(l){ return vy(l,`Добрый день! Удалось посмотреть демо для ${quo(l.name)}? Могу показать, как это будет выглядеть с Вашими ценами и фото, — займёт 10 минут. Удобно созвониться сегодня или завтра?`) }
 function objections(l){
   const P=tplOf(l), dw=["воскресенье","понедельник","вторник","среду","четверг","пятницу","субботу"], nd=new Date(Date.now()+2*DAY);
   if(nd.getDay()===0) nd.setDate(nd.getDate()+1); if(nd.getDay()===6) nd.setDate(nd.getDate()+2);
@@ -763,7 +767,7 @@ function objections(l){
     ["«Подумаем»",`Конечно. Демо будет открываться ещё несколько дней — покажите его коллегам или партнёру. Если удобно, наберу Вам в ${dw[nd.getDay()]}, отвечу на вопросы за 10 минут.`],
     ["«Нет времени этим заниматься»",`От Вас нужно минимум: 15 минут на созвон, список услуг с ценами и фото, если есть. Сайт собираю я, Вы проверяете готовый результат.`],
     ["«Уже делали сайт, не помогло»",`Частая история: сайт сделали и забыли. Здесь упор на действие — клиент сразу оставляет ${what}, и Вы тут же получаете уведомление в Telegram — ничего не теряется. Через месяц покажу, сколько заявок пришло с сайта.`],
-    ["«Кто вы? Есть примеры?»",`Я ${S.name||"…"}, делаю сайты и Telegram-ботов для малого бизнеса${l.city?" в "+l.city:""}.${port?"\nИз последних работ:\n"+port:""}\nДемо для «${l.name}» собрал специально под Вас: ${demoUrl(l)}\n${portLine(l)}`],
+    ["«Кто вы? Есть примеры?»",`Я ${S.name||"…"}, делаю сайты и Telegram-ботов для малого бизнеса${l.city?" в "+l.city:""}.${port?"\nИз последних работ:\n"+port:""}\nДемо для ${quo(l.name)} собрал специально под Вас: ${demoUrl(l)}\n${portLine(l)}`],
     ["«Не нужно» — вежливо закрыть",`Понял, спасибо, что ответили. Если что-то изменится — пишите в любое время, буду рад помочь.`]
   ].map(([t,x])=>[t,vy(l,x)]);
 }
@@ -791,7 +795,7 @@ const qDays=l=>qSel(l).reduce((s,x)=>s+x[3],0);
 function quoteUrl(l){ const q=quoteState(l); return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,...maker(),g:DEMO.gapsToCode(l.gaps),e:DEMO.today()+DEMO.TTL,q:qSel(l).map(x=>[x[0],qPrice(l,x[0])]),pp:q.pp===50?0:q.pp}) }
 function quoteMsg(l){
   const sel=qSel(l), d=qDays(l), pp=quoteState(l).pp;
-  return vy(l,`Добрый день! Подготовил расчёт для «${l.name}»: ${sel.map(x=>x[1].toLowerCase()).join(" + ")} — ${fmtT(qTotal(l))}, срок ${d} ${plural(d,"рабочий день","рабочих дня","рабочих дней")}.\nВсё по пунктам здесь, лишнее можно снять галочкой — сумма пересчитается:\n${quoteUrl(l)}\n\nПредоплата ${pp}%, остальное после запуска. Удобно обсудить по телефону?`);
+  return vy(l,`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${sel.map(x=>x[1].toLowerCase()).join(" + ")} — ${fmtT(qTotal(l))}, срок ${d} ${plural(d,"рабочий день","рабочих дня","рабочих дней")}.\nВсё по пунктам здесь, лишнее можно снять галочкой — сумма пересчитается:\n${quoteUrl(l)}\n\nПредоплата ${pp}%, остальное после запуска. Удобно обсудить по телефону?`);
 }
 function quoteBox(l,wa,open){
   quoteState(l);
@@ -924,10 +928,10 @@ function callScript(l){
   const pain=(N.pains&&N.pains[0])||"клиенты пишут в разное время и часть заявок теряется";
   const dw=["в воскресенье","в понедельник","во вторник","в среду","в четверг","в пятницу","в субботу"], nd=new Date(Date.now()+2*DAY); if(nd.getDay()===0) nd.setDate(nd.getDate()+1); if(nd.getDay()===6) nd.setDate(nd.getDate()+2);
   const steps=[
-    ["1. Поздороваться и представиться",`Здравствуйте! Меня зовут ${me}, я делаю сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:" в Алматы"}. Это «${l.name}»? Подскажите, кто у Вас решает вопросы по ${area} и рекламе — можно с ним поговорить минуту?`],
-    ["2. Зачем звонишь — коротко, 15 секунд",`Я нашёл «${l.name}» в 2ГИС и заметил, что ${obs||"заявки принимаются только по телефону"}. У многих в Вашей сфере бывает так: ${pain}. У Вас похоже?`],
+    ["1. Поздороваться и представиться",`Здравствуйте! Меня зовут ${me}, я делаю сайты и Telegram-ботов для бизнеса${l.city?" в "+l.city:" в Алматы"}. Это ${quo(l.name)}? Подскажите, кто у Вас решает вопросы по ${area} и рекламе — можно с ним поговорить минуту?`],
+    ["2. Зачем звонишь — коротко, 15 секунд",`Я нашёл ${quo(l.name)} в 2ГИС и заметил, что ${obs||"заявки принимаются только по телефону"}. У многих в Вашей сфере бывает так: ${pain}. У Вас похоже?`],
     ["3. Дай ему ответить и послушай","Это главное. Пусть расскажет, как сейчас приходят клиенты. Что бы ни сказал — согласись и повтори его же словами: «То есть сейчас всё через WhatsApp, и отвечать приходится самим, да?»"],
-    ["4. Предложить демо",`Я как раз собрал для «${l.name}» демо-версию сайта: ${flow}, а Вам сразу приходит уведомление в Telegram. Это бесплатно и ни к чему не обязывает. Скину ссылку в WhatsApp на этот номер — посмотрите, когда будет минутка?`],
+    ["4. Предложить демо",`Я как раз собрал для ${quo(l.name)} демо-версию сайта: ${flow}, а Вам сразу приходит уведомление в Telegram. Это бесплатно и ни к чему не обязывает. Скину ссылку в WhatsApp на этот номер — посмотрите, когда будет минутка?`],
     ["5. Договориться о следующем шаге",`Отлично, отправляю сейчас. Как к Вам обращаться? … Тогда наберу Вам ${dw[nd.getDay()]}, скажете, как Вам. Хорошего дня!`]
   ];
   const obj=[
@@ -942,7 +946,7 @@ function callScript(l){
   const fx=t=>f?t:vy(l,t);
   return {steps:steps.map(([a,b])=>[a,fx(b)]),obj:obj.map(([a,b])=>[a,fx(b)])};
 }
-function callMsg(l){ return vy(l,`Добрый день! Это ${S.name||"…"}, мы только что созванивались. Вот демо-сайт для «${l.name}»:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nПосмотрите, когда будет минутка. Если что-то поправить — напишите.`) }
+function callMsg(l){ return vy(l,`Добрый день! Это ${S.name||"…"}, мы только что созванивались. Вот демо-сайт для ${quo(l.name)}:\n${prettyUrl(l)}\n\n${portLine(l)}\n\nПосмотрите, когда будет минутка. Если что-то поправить — напишите.`) }
 function callBox(l,wa){
   if(!l.phone) return "";
   const c=callScript(l), calls=l.calls||[];
@@ -962,7 +966,7 @@ function callBox(l,wa){
 
 /* ---------- сайт для клиента: анкета → готовый сайт ---------- */
 function briefUrl(l){ return signedUrl(l,{n:l.name,k:l.niche,v:tplOf(l).id,p:l.phone,a:l.address,ig:l.instagram,h:String(l.opening_hours||"").slice(0,80),...maker(),b:1,e:DEMO.today()+30}) }
-function briefMsg(l){ return vy(l,`Добрый день! Чтобы собрать сайт для «${l.name}», заполните, пожалуйста, короткую анкету — 5 минут: услуги, цены, часы работы и куда присылать заявки.\n${briefUrl(l)}\n\nФото и логотип можно прислать сюда в WhatsApp.`) }
+function briefMsg(l){ return vy(l,`Добрый день! Чтобы собрать сайт для ${quo(l.name)}, заполните, пожалуйста, короткую анкету — 5 минут: услуги, цены, часы работы и куда присылать заявки.\n${briefUrl(l)}\n\nФото и логотип можно прислать сюда в WhatsApp.`) }
 const TR={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"ts",ч:"ch",ш:"sh",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya",ә:"a",ғ:"g",қ:"k",ң:"n",ө:"o",ұ:"u",ү:"u",һ:"h",і:"i"};
 const slugOf=s=>String(s||"").toLowerCase().split("").map(c=>TR[c]??c).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50)||"site";
 function siteData(l){
@@ -988,7 +992,7 @@ function siteBox(l,wa){
   ${b||l.siteUrl?`<div class="contacts" style="margin-top:8px"><button type="button" id="sitePub" class="primary" style="grid-column:1/-1">${l.siteUrl?"Обновить сайт":"Опубликовать сайт"}</button>
     <button type="button" id="siteDl">Скачать файл</button><a class="btn" href="${esc(previewUrl(l))}" target="_blank" rel="noopener">Посмотреть</a></div>`:""}
   ${l.siteUrl?`<p class="note">Сайт: <a href="${esc(l.siteUrl)}" target="_blank" rel="noopener">${esc(l.siteUrl.replace("https://",""))}</a></p>
-    <div class="contacts"><button type="button" id="cpSite">Копировать ссылку</button>${wa?`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(vy(l,`Готово! Сайт «${l.name}» уже работает:\n${l.siteUrl}\n\nЗаявки с него приходят Вам в WhatsApp. Посмотрите и напишите, если что-то поправить.`))}" target="_blank" rel="noopener">Отправить клиенту</a>`:""}</div>`:""}
+    <div class="contacts"><button type="button" id="cpSite">Копировать ссылку</button>${wa?`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(vy(l,`Готово! Сайт ${quo(l.name)} уже работает:\n${l.siteUrl}\n\nЗаявки с него приходят Вам в WhatsApp. Посмотрите и напишите, если что-то поправить.`))}" target="_blank" rel="noopener">Отправить клиенту</a>`:""}</div>`:""}
   ${!b&&!l.siteUrl?`<p class="note">Можно и без анкеты: <button type="button" id="sitePub" style="display:inline;min-height:0;padding:0;border:0;background:none;color:var(--acc);text-decoration:underline;font-size:13px">опубликовать по данным из карточки</button></p>`:""}
   </div>`;
 }
@@ -1007,7 +1011,7 @@ function docUrl(l,kind){
 }
 function docMsg(l,kind){
   const d=l.deal, pre=pre50(d.sum), paid=paidOf(l), pay=paid<pre?pre-paid:Math.max(0,d.sum-paid);
-  return kind==="c"?vy(l,`Добрый день! Отправляю договор на сайт для «${l.name}»:\n${docUrl(l,"c")}\n\nЕсли всё в порядке — его можно сохранить в PDF или распечатать.`)
+  return kind==="c"?vy(l,`Добрый день! Отправляю договор на сайт для ${quo(l.name)}:\n${docUrl(l,"c")}\n\nЕсли всё в порядке — его можно сохранить в PDF или распечатать.`)
     :vy(l,`Счёт на ${paid<pre?"предоплату":"оплату остатка"} — ${fmtT(pay)}:\n${docUrl(l,"i")}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`);
 }
 function docBox(l,wa){
@@ -1015,7 +1019,7 @@ function docBox(l,wa){
   const miss=!S.legal||!(S.kaspi||S.bank);
   return `<h3 style="margin:16px 0 4px">Документы</h3>
   ${miss?`<p class="note" style="color:var(--brown)">Заполни в Настройках «Реквизиты для договора и счёта» — ФИО или ИП и номер Kaspi.</p>`:""}
-  <label for="dClient" style="margin-top:4px">Заказчик</label><input id="dClient" value="${esc(d.client||"")}" placeholder="ИП Сапарова А. К. или ТОО «${esc(l.name)}»">
+  <label for="dClient" style="margin-top:4px">Заказчик</label><input id="dClient" value="${esc(d.client||"")}" placeholder="ИП Сапарова А. К. или ТОО ${esc(quo(l.name))}">
   <div class="contacts" style="margin-top:8px">${["c","i"].map(k=>wa?`<a class="btn" data-doc="${k}" href="https://wa.me/${wa}?text=${encodeURIComponent(docMsg(l,k))}" target="_blank" rel="noopener">${k==="c"?"Договор":"Счёт"} в WhatsApp</a>`:`<button type="button" data-doccp="${k}">Копировать ${k==="c"?"договор":"счёт"}</button>`).join("")}</div>
   <div class="contacts" style="margin-top:8px"><a class="btn" href="${esc(docUrl(l,"c"))}" target="_blank" rel="noopener">Открыть договор</a><a class="btn" href="${esc(docUrl(l,"i"))}" target="_blank" rel="noopener">Открыть счёт</a></div>`;
 }
@@ -1068,7 +1072,7 @@ function renderToday(){
     +sec("fresh","Новые на сегодня","Самые перспективные из тех, кому ещё не писал",fresh,fresh.length?"Начать по очереди":"");
   $("#todayBody").innerHTML=html||`<p class="empty">${LEADS.length?(done>=g?"На сегодня всё. Завтра будут новые компании.":"Все компании обработаны — найди новые на вкладке «Поиск»."):"Пока нет компаний. Запусти поиск на вкладке «Поиск»."}</p>`;
   const todo=soon.length+callback.length+seen.length+answered.length+due.length;
-  $("#navToday").textContent=todo?`Сегодня (${todo})`:"Сегодня";
+  $("#navTodayN").textContent=todo||"";
 }
 let TQ={};
 function openQueue(list,id){ ROWS=list.slice(); openLead(id||list[0].id) }
@@ -1110,10 +1114,10 @@ function followBox(l,wa){
   const head=isDue(l)?"Пора напомнить":"Напоминание";
   const when=days>=3?`Написал ${days} ${plural(days,"день","дня","дней")} назад — самое время.`:`Написал ${days?days+" "+plural(days,"день","дня","дней")+" назад":"сегодня"}. Напомнить лучше через 3 дня — ${fmtDate(l.wroteAt+3*DAY)}.`;
   return `<div class="box" style="${isDue(l)?"border-color:var(--brown)":""}"><h3>${head}</h3><p class="note">${when}</p>
-  <pre>${esc(followMsg(l))}</pre>
-  <div class="contacts">${wa?`<a class="btn wa" data-follow="1" href="https://wa.me/${wa}?text=${encodeURIComponent(followMsg(l))}" target="_blank" rel="noopener">Напомнить в WhatsApp</a>`:""}
+  <div class="contacts">${wa?`<a class="btn wa" data-follow="1" style="flex:1 1 100%;grid-column:1/-1" href="https://wa.me/${wa}?text=${encodeURIComponent(followMsg(l))}" target="_blank" rel="noopener">Напомнить в WhatsApp</a>`:""}
   <button type="button" id="cpFollow">Копировать напоминание</button>
-  <button type="button" id="markFollow">Отметить: напомнил</button></div></div>`;
+  <button type="button" id="markFollow">Отметить: напомнил</button></div>
+  <details style="margin-top:12px"><summary>Текст напоминания</summary><pre>${esc(followMsg(l))}</pre></details></div>`;
 }
 /* ---------- ручное добавление / редактирование ---------- */
 function openForm(l){

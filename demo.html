@@ -36,8 +36,10 @@ nav b{font-weight:600;font-size:17px;line-height:1.2;flex:1;overflow:hidden;text
 .hero{display:grid;gap:48px;padding:40px 0 64px;align-items:center}
 @media(min-width:880px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:64px;padding:64px 0 96px}}
 h1{font-size:clamp(36px,8vw,60px);line-height:1.05;letter-spacing:-.02em;margin:0 0 16px}
+h1{overflow-wrap:break-word}
 [data-th=bold] h1{font-size:clamp(30px,6.6vw,50px);letter-spacing:-.01em}
 [data-th=night] h1{font-size:clamp(40px,9.5vw,72px);letter-spacing:0;line-height:1}
+h1.lng.lng{font-size:clamp(28px,7vw,44px);line-height:1.08}
 .lead{font-size:18px;line-height:28px;color:var(--ink2);margin:0 0 32px;max-width:36rem}
 .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:10px;border:0;
@@ -179,6 +181,8 @@ textarea{padding:12px;min-height:96px;resize:vertical;line-height:1.5}
   font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
 .grid button:disabled{background:var(--raised);box-shadow:none;color:var(--mute);text-decoration:line-through;cursor:default}
 .days button[aria-pressed=true],.grid button[aria-pressed=true]{background:var(--acc);color:var(--on);box-shadow:none}
+.grid.two{grid-template-columns:1fr 1fr}
+.days button:disabled{background:var(--raised);box-shadow:none;color:var(--mute);cursor:default}
 .hint{grid-column:1/-1;color:var(--mute);font-size:14px;margin:0}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .item b{font-weight:500;display:block}.item small{color:var(--mute);font-size:14px}
@@ -186,9 +190,9 @@ textarea{padding:12px;min-height:96px;resize:vertical;line-height:1.5}
 .qty button{width:40px;height:40px;border-radius:10px;border:0;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:500 18px "Golos Text";color:var(--ink);cursor:pointer}
 .qty b{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 .total{font-weight:500;font-size:18px;margin:16px 0 0;font-variant-numeric:tabular-nums}
-.err{color:#dc2626;font-size:14px;margin:12px 0 0;min-height:20px}
+.err{color:#dc2626;font-size:14px;margin:8px 0 0}.err:empty{display:none}#form [aria-invalid]{box-shadow:inset 0 0 0 2px #dc2626}
 [data-th=night] .err{color:#f87171}
-#send{width:100%;margin-top:8px}
+#send{width:100%;margin-top:20px}
 #ok{display:none}
 #ok h2{margin-bottom:8px}
 .tgmsg{margin:20px 0;border-radius:12px;background:var(--bg);padding:16px}
@@ -280,6 +284,10 @@ html.site .sapp{padding-top:40px}
 const DM=window.DEMO;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* название в кавычках; если свои кавычки уже есть, вторых не добавляем */
+const quo=n=>/[«»"“”]/.test(n)?n:"«"+n+"»";
+/* «от» стоит перед ценой, а не отдельной подписью */
+const cost=(p,d)=>(d==="от"?"от ":"")+money(p), sub=d=>d==="от"?"":d;
 const money=v=>v?Math.round(v).toLocaleString("ru-RU")+" ₸":"бесплатно";
 
 /* --- данные ссылки: новая (d=base64) или старая (n, k, p…) --- */
@@ -362,18 +370,18 @@ function contactLink(){
 if(expired){
   const link=contactLink();
   $("#app").innerHTML=`<div class="gone"><div class="card">${mark(name,48)}
-   <h1>${D0.q?"Расчёт":"Демо"} для «${esc(name)}» больше не показывается</h1>
+   <h1>${D0.q?"Расчёт":"Демо"} для ${esc(quo(name))} больше не показывается</h1>
    <p>Срок показа закончился. ${maker?esc(maker)+" пришлёт":"Напишите автору — пришлём"} актуальную ссылку и ответит на вопросы.</p>
    ${link?`<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Написать ${maker?esc(maker):"автору"}</a>`:""}</div></div>`;
 }else if(Array.isArray(D0.q)) renderQuote(); else if(D0.b) renderBrief(); else if(D0.doc) renderDoc(); else render();
 
 /* ---------- анкета для сайта ---------- */
 function renderBrief(){
-  document.title=`Анкета для сайта «${name}»`;
+  document.title=`Анкета для сайта ${quo(name)}`;
   const rows=P.it.slice(0,10).map(x=>[x[0],x[1],x[2]||""]);
   const row=(r,i)=>`<div class="brow" data-r="${i}"><input aria-label="Услуга" placeholder="Услуга" value="${esc(r[0])}"><input aria-label="Цена, ₸" inputmode="numeric" placeholder="Цена, ₸" value="${r[1]||""}"><button type="button" data-del="${i}" aria-label="Убрать">×</button><input class="full" aria-label="Что входит" placeholder="Коротко: что входит" value="${esc(r[2])}"></div>`;
   $("#app").innerHTML=`
-<div class="strip">Анкета для сайта «${esc(name)}»${maker?" · "+esc(maker):""}</div>
+<div class="strip">Анкета для сайта ${esc(quo(name))}${maker?" · "+esc(maker):""}</div>
 <div class="wrap bwrap">
   <nav>${mark(name,36)}<b>${esc(name)}</b></nav>
   <header style="padding:24px 0 32px"><h1>Анкета для сайта</h1><p class="lead" style="margin:0">Заполните, что знаете, — это 5 минут. Остальное ${maker?esc(maker)+" уточнит":"уточним"} по телефону</p></header>
@@ -414,7 +422,7 @@ function renderBrief(){
     let ok=false;
     if(NT){ const r=await ping({t:"brief",a}); ok=!!(r&&r.ok) }
     if(!ok){
-      const link=contactLink(), txt=`Анкета для сайта «${a.n}»\n${a.s}\nАдрес: ${a.a}\nЧасы: ${a.h}\nWhatsApp: ${a.wa}\nТелефон: ${a.p}\nInstagram: ${a.ig}\n\nУслуги:\n${it.map(r=>`— ${r[0]}: ${r[1]?r[1].toLocaleString("ru-RU")+" ₸":"цена по запросу"}${r[2]?" ("+r[2]+")":""}`).join("\n")}${a.x?"\n\n"+a.x:""}`;
+      const link=contactLink(), txt=`Анкета для сайта ${quo(a.n)}\n${a.s}\nАдрес: ${a.a}\nЧасы: ${a.h}\nWhatsApp: ${a.wa}\nТелефон: ${a.p}\nInstagram: ${a.ig}\n\nУслуги:\n${it.map(r=>`— ${r[0]}: ${r[1]?r[1].toLocaleString("ru-RU")+" ₸":"цена по запросу"}${r[2]?" ("+r[2]+")":""}`).join("\n")}${a.x?"\n\n"+a.x:""}`;
       if(link&&link.includes("wa.me")){ open(link+"?text="+encodeURIComponent(txt),"_blank","noopener"); ok=true }
     }
     btn.disabled=false; btn.textContent="Отправить анкету";
@@ -437,7 +445,7 @@ function renderDoc(){
   const body=isC?`
     <h1>Договор № ${esc(no)} на создание сайта</h1><p class="dsub">г. Алматы, ${esc(dt)}</p>
     <p>${esc(exe)}${iin?", ИИН/БИН "+esc(iin):""}, далее «Исполнитель», и ${esc(cl)}, далее «Заказчик», заключили настоящий договор о следующем.</p>
-    <h3>1. Что делает Исполнитель</h3><p>Исполнитель создаёт для Заказчика («${esc(name)}») следующие работы:</p>${tbl}
+    <h3>1. Что делает Исполнитель</h3><p>Исполнитель создаёт для Заказчика (${esc(quo(name))}) следующие работы:</p>${tbl}
     <h3>2. Стоимость и оплата</h3><p>Общая стоимость работ — ${fmt(sum)}. Предоплата ${pp}% (${fmt(pre)}) вносится в течение 3 дней после подписания договора, остаток (${fmt(sum-pre)}) — после сдачи работ.${kp?` Оплата переводом на Kaspi по номеру ${esc(kp)}`:""}${bk?`${kp?" или":" Оплата"} по реквизитам: ${esc(bk)}`:""}.</p>
     <h3>3. Сроки</h3><p>Исполнитель выполняет работы за ${days} рабочих дней с момента получения предоплаты и материалов от Заказчика: перечня услуг и цен, контактов, фото и логотипа при наличии.</p>
     <h3>4. Сдача работ</h3><p>Исполнитель показывает готовый результат. В течение 3 рабочих дней Заказчик принимает работы или присылает список правок. В стоимость входят 2 круга правок в рамках перечня из раздела 1. Новые функции, не указанные в перечне, оцениваются отдельно.</p>
@@ -451,7 +459,7 @@ function renderDoc(){
     <h3>Как оплатить</h3>
     <p>${kp?`Переводом на Kaspi по номеру <b>${esc(kp)}</b>. В комментарии укажите «Счёт № ${esc(no)}».`:""}${bk?`${kp?"<br>":""}Реквизиты: ${esc(bk)}`:""}${!kp&&!bk?"Реквизиты для оплаты пришлёт Исполнитель.":""}</p>
     <div class="sig"><div>Исполнитель: ${esc(exe)}<br><br>____________________</div><div></div></div>`;
-  $("#app").innerHTML=`<div class="strip">${isC?"Договор":"Счёт"} для «${esc(name)}»${maker?" · "+esc(maker):""}</div>
+  $("#app").innerHTML=`<div class="strip">${isC?"Договор":"Счёт"} для ${esc(quo(name))}${maker?" · "+esc(maker):""}</div>
   <div class="dbar"><button class="btn" type="button" id="dPrint">Скачать PDF или распечатать</button>${!isC&&kp?`<button class="btn sec" type="button" id="dKp">Скопировать номер Kaspi</button>`:""}</div>
   <div class="doc">${body}</div>`;
   $("#dPrint").onclick=()=>print();
@@ -467,14 +475,14 @@ function renderQuote(){
   const what=(()=>{ const ks=items.map(x=>x.k), site=ks.find(k=>/site|landing/.test(k)), bot=ks.includes("bot");
     return site&&bot?"Сайт и Telegram-бот":site?SV[site][1]:bot?"Telegram-бот":items[0]?items[0].t:"Расчёт" })();
   const who=maker||"автор";
-  document.title=`Расчёт для «${name}»`;
+  document.title=`Расчёт для ${quo(name)}`;
   $("#app").innerHTML=`
-<div class="strip">Расчёт стоимости для «${esc(name)}»${maker?" · подготовил "+esc(maker):""}</div>
+<div class="strip">Расчёт стоимости для ${esc(quo(name))}${maker?" · подготовил "+esc(maker):""}</div>
 <div class="wrap">
   <nav>${mark(name,36)}<b>${esc(name)}</b></nav>
   <header class="qhero">
     <div>
-      <h1>${esc(what)} для «${esc(name)}»</h1>
+      <h1>${esc(what)} для ${esc(quo(name))}</h1>
       <p class="lead">Отметьте, что нужно, — сумма и срок пересчитаются сами</p>
       <ul class="facts">
         <li>${ic("clock")}<span id="qDays"></span></li>
@@ -487,7 +495,7 @@ function renderQuote(){
       ${items.map((x,i)=>`<label class="qt" for="qi${i}"><input type="checkbox" id="qi${i}" data-i="${i}" checked><span>${esc(x.t)}</span><span class="pr">${money(x.pr)}</span></label>`).join("")}
       <div class="qsum"><small>Итого</small><b id="qTot"></b></div>
       <div class="qmeta"><div><span>Предоплата ${pp}%</span><span id="qPre"></span></div><div><span>После запуска</span><span id="qPost"></span></div></div>
-      <button class="btn" type="button" id="qGo" style="width:100%">Обсудить с ${esc(who)}</button>
+      <button class="btn" type="button" id="qGo" style="width:100%">Обсудить расчёт</button>
       <p class="qok" id="qOk" role="status"></p>
     </div>
   </header>
@@ -507,13 +515,13 @@ function renderQuote(){
     </ol>
   </section>
   <section class="better">
-    <h2>Что изменится для «${esc(name)}»</h2>
+    <h2>Что изменится для ${esc(quo(name))}</h2>
     <p class="sub">Сейчас и после запуска</p>
     <ul class="blist">${DM.improve(gaps,P.m).map(([a,b])=>`<li><span class="was">${esc(a)}</span><span class="arr">${ic("arr")}</span><span class="now">${esc(b)}</span></li>`).join("")}</ul>
   </section>
 </div>
 <footer><div class="wrap">
-  <div class="row2"><span><b>Расчёт для «${esc(name)}»</b></span>${until?`<span>Действует до ${esc(until)}</span>`:""}</div>
+  <div class="row2"><span><b>Расчёт для ${esc(quo(name))}</b></span>${until?`<span>Действует до ${esc(until)}</span>`:""}</div>
   <div class="maker">${maker?`Подготовил ${esc(maker)}${mc?" · "+esc(mc):""}`:""}</div>
 </div></footer>`;
   const plural=(n,a,b,c)=>{ n=Math.abs(n)%100; const m=n%10; return n>10&&n<20?c:m>1&&m<5?b:m===1?a:c };
@@ -533,7 +541,7 @@ function renderQuote(){
     const {on,tot}=upd(), list=on.map(x=>x.t).join(", "), sum=Math.round(tot).toLocaleString("ru-RU")+" ₸";
     ping({t:"accept",f:{what:list,sum}});
     const link=contactLink();
-    const msg=`Здравствуйте! Посмотрели расчёт для «${name}»: ${list} — ${sum}. Давайте обсудим.`;
+    const msg=`Здравствуйте! Посмотрели расчёт для ${quo(name)}: ${list} — ${sum}. Давайте обсудим.`;
     if(link){ const u=link.includes("wa.me")?link+"?text="+encodeURIComponent(msg):link; open(u,"_blank","noopener"); $("#qOk").textContent=`${who} получит сообщение и ответит` }
     else $("#qOk").textContent=NT?`${who} уже получил уведомление и свяжется с вами`:`Напишите ${who}: ${mc||""}`;
   };
@@ -547,12 +555,12 @@ const paid=P.it[0];
 const classes=(P.it.map(x=>x[0]).filter(t=>!/абонемент|пробн|аренда|прокат|форма|лагер|тест|турнир|взнос|разов|посещен|индивид|персонал|репетит|постановк/i.test(t))).concat(["Группа","Открытое занятие"]).slice(0,4);
 
 $("#app").innerHTML=`
-${SITE?"":`<div class="strip">Демо-версия сайта для «${esc(name)}» — так он может выглядеть</div>`}
+${SITE?"":`<div class="strip">Демо-версия сайта для ${esc(quo(name))} — так он может выглядеть</div>`}
 <div class="wrap">
   <nav>${mark(name,36)}<b>${esc(name)}</b><a class="navcta" href="#book">${esc(P.cta)}</a></nav>
   <header class="hero">
     <div>
-      <h1>${esc(name)}</h1>
+      <h1${name.length>24||name.split(/[\s-]+/).some(w=>w.length>13)?' class="lng"':""}>${esc(name)}</h1>
       <p class="lead">${esc(P.s)}</p>
       <div class="actions"><a class="btn" href="#book">${esc(P.cta)}</a><a class="btn sec" href="#svc">Цены</a></div>
       <ul class="facts">${[addr&&`<li>${ic("pin")}${esc(addr)}</li>`,hours&&`<li>${ic("clock")}${esc(hours)}</li>`,phone&&`<li>${ic("phone")}${esc(phone)}</li>`,ig&&`<li>${ic("cam")}${esc(ig)}</li>`,`<li>${ic(hours?"bell":"clock")}${word} онлайн круглосуточно</li>`].filter(Boolean).join("")}</ul>
@@ -560,7 +568,7 @@ ${SITE?"":`<div class="strip">Демо-версия сайта для «${esc(na
     ${hero()}
   </header>
   ${SITE?"":`  <section class="better">
-    <h2>Что изменится для «${esc(name)}»</h2>
+    <h2>Что изменится для ${esc(quo(name))}</h2>
     <p class="sub">Сейчас и с таким сайтом</p>
     <ul class="blist">${DM.improve(gaps,P.m).map(([a,b])=>`<li><span class="was">${esc(a)}</span><span class="arr">${ic("arr")}</span><span class="now">${esc(b)}</span></li>`).join("")}</ul>
   </section>`}
@@ -568,7 +576,7 @@ ${SITE?"":`<div class="strip">Демо-версия сайта для «${esc(na
     <section id="svc">
       <h2>Услуги и цены</h2>
       <p class="sub">${isOrder?"Можно заказать прямо на сайте":isStay?"Можно забронировать прямо на сайте":isReq?"Заявку можно оставить прямо на сайте":"Можно записаться прямо на сайте"}</p>
-      <ul class="svc">${P.it.map(([t,p,d])=>`<li><b>${esc(t)}</b><span class="pr">${money(p)}</span><small>${esc(d)}</small></li>`).join("")}</ul>
+      <ul class="svc">${P.it.map(([t,p,d])=>`<li><b>${esc(t)}</b><span class="pr">${cost(p,d)}</span>${sub(d)?`<small>${esc(d)}</small>`:""}</li>`).join("")}</ul>
       ${SITE?"":`<p class="note">Цены в демо примерные — на настоящем сайте будут ваши</p>`}
     </section>
     <section id="book"><div id="form"></div><div id="ok"></div></section>
@@ -663,30 +671,51 @@ const dLabel=(d,i)=>i===0?"сегодня":i===1?"завтра":wdS[d.getDay()]+
 let seed=0; for(const ch of name) seed=(seed*31+ch.codePointAt(0))>>>0;
 const busy=(di,h)=>((seed>>((di*3+h)%24))&1)===1&&((di+h)%3!==0);
 const HOURS=isClass?[8,9,10,12,18,19,20,21]:[10,11,12,13,14,15,16,17,18,19,20,21];
-let st={day:-1,time:"",cart:{},nights:2};
-const dayBtns=n=>days.slice(0,n).map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="false">${dTop(d,i)}<b>${d.getDate()}</b></button>`).join("");
+/* часы по дням недели из графика компании; если график не разобрать, часы обычные */
+const WEEK=(()=>{ const W=["вс","пн","вт","ср","чт","пт","сб"], out=Array(7).fill(null); let cur=[], fresh=true, ok=false;
+  if(!hours||/круглосуточно/i.test(hours)) return null;
+  for(const raw of hours.toLowerCase().split(/[,;]\s*/)){
+    const t=raw.match(/(\d{1,2})[:.]?(\d{2})?\s*[–—-]\s*(\d{1,2})[:.]?(\d{2})?/), off=/вых/.test(raw), ds=[];
+    if(/ежедневно|каждый день/.test(raw)) ds.push(0,1,2,3,4,5,6);
+    else { const m=raw.match(/(пн|вт|ср|чт|пт|сб|вс)\s*[–—-]\s*(пн|вт|ср|чт|пт|сб|вс)/);
+      if(m) for(let i=W.indexOf(m[1]);;i=(i+1)%7){ ds.push(i); if(i===W.indexOf(m[2])) break }
+      else for(const x of raw.match(/пн|вт|ср|чт|пт|сб|вс/g)||[]) ds.push(W.indexOf(x)) }
+    if(ds.length){ cur=fresh?ds:cur.concat(ds); fresh=false } else if(/праздник/.test(raw)) continue;
+    if(off){ cur.forEach(d=>out[d]=null); fresh=true }
+    else if(t){ if(!cur.length) cur=[0,1,2,3,4,5,6]; const a=+t[1]+(+t[2]||0)/60; let b=+t[3]+(+t[4]||0)/60; if(b<=a) b=24;
+      cur.forEach(d=>(out[d]=out[d]&&!ds.length?out[d]:[]).push([a,b])); ok=true; fresh=true }
+  }
+  return ok?out:null })();
+const slots=di=>{ if(!WEEK) return HOURS; const r=WEEK[days[di].getDay()]; if(!r) return [];
+  const all=[...Array(24).keys()].filter(x=>r.some(([a,b])=>x>=a&&x+1<=b)), cl=isClass?all.filter(x=>HOURS.includes(x)):all; return cl.length?cl:all };
+const freeAt=(di,x)=>!busy(di,x)&&!(di===0&&x<=new Date().getHours());
+/* день закрыт: выходной, сегодня уже поздно или всё занято. Для заезда график не важен */
+const shut=di=>isStay?false:!slots(di).some(x=>isOrder||isReq?!(di===0&&x<=new Date().getHours()):freeAt(di,x));
+let st={day:-1,time:"",cart:{},nights:2,ship:false};
+const dayBtns=n=>days.slice(0,n).map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="false" ${shut(i)?"disabled":""}>${dTop(d,i)}<b>${d.getDate()}</b></button>`).join("");
 const contact=()=>`<label for="cName">Ваше имя</label><input id="cName" autocomplete="name" placeholder="Айгерим">
   <label for="cPhone">Телефон</label><input id="cPhone" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __">
   <p class="err" id="err" role="alert"></p>
   <button class="btn" type="button" id="send">${isOrder?"Оформить заказ":isStay?"Забронировать":isReq?"Отправить заявку":"Подтвердить запись"}</button>
-  ${NT?`<p class="note">Это демо: ${isOrder?"заказ":"заявка"} придёт автору демо${maker?" — "+esc(maker):""}, а не в «${esc(name)}»</p>`:""}`;
+  ${NT?`<p class="note">Это демо: ${isOrder?"заказ":"заявка"} придёт автору демо${maker?" — "+esc(maker):""}, а не в ${esc(quo(name))}</p>`:""}`;
 const select=(id,label,list)=>`<label for="${id}">${label}</label><select id="${id}">${list.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join("")}</select>`;
 function formHtml(){
   const h=`<h2>${esc(P.cta)}</h2>`;
-  if(isOrder) return h+`<div>${P.it.map(([t,p,d],i)=>`<div class="item"><div><b>${esc(t)}</b><small>${esc(d)} · ${money(p)}</small></div>
+  if(isOrder) return h+`<div>${P.it.map(([t,p,d],i)=>`<div class="item"><div><b>${esc(t)}</b><small>${sub(d)?esc(d)+" · ":""}${cost(p,d)}</small></div>
     <div class="qty"><button type="button" data-m="${i}" aria-label="Убрать">−</button><b id="q${i}">0</b><button type="button" data-p="${i}" aria-label="Добавить">+</button></div></div>`).join("")}</div>
     <p class="total" id="total">Итого 0 ₸</p>
     <span class="lbl2">Когда</span><div class="days" id="days">${dayBtns(3)}</div>
-    <label for="addr">Адрес доставки или «самовывоз»</label><input id="addr" placeholder="ул. Абая, 10, кв. 5">`+contact();
+    <span class="lbl2">Как получить</span><div class="grid two" id="ship"><button type="button" data-w="0" aria-pressed="true">Самовывоз</button><button type="button" data-w="1" aria-pressed="false">Доставка</button></div>
+    <div id="addrBox" hidden><label for="addr">Адрес доставки</label><input id="addr" autocomplete="street-address" placeholder="ул. Абая, 10, кв. 5"></div>`+contact();
   if(isStay){ const x=P.x||{};
     return h+select("unit",x.unit||"Номер",P.it.filter(i=>/ноч|сутк/.test(i[2])).map(([t,p,d])=>`${t} — ${money(p)} / ${d}`))+
     `<span class="lbl2">${x.a||"Заезд"}</span><div class="days" id="days">${dayBtns(14)}</div>
     <span class="lbl2">${x.per==="ночь"?"Ночей":"Суток"}</span><div class="qty"><button type="button" id="nm" aria-label="Меньше">−</button><b id="nv">2</b><button type="button" id="np" aria-label="Больше">+</button></div>
     <p class="total" id="total"></p>`+contact(); }
-  if(isReq) return h+select("svcSel","Услуга",P.it.map(([t,p,d])=>`${t} — ${money(p)}${/^(от|за|в )/.test(d)?" "+d:""}`))+
+  if(isReq) return h+select("svcSel","Услуга",P.it.map(([t,p,d])=>`${t} — ${cost(p,d)}${/^(от|за|в )/.test(sub(d))?" "+d:""}`))+
     `<label for="desc">Коротко опишите задачу</label><textarea id="desc" placeholder="${esc(P.x&&P.x.dev?P.x.dev+", что случилось":"Размеры, сроки, пожелания")}"></textarea>
     <span class="lbl2">Когда удобно</span><div class="days" id="days">${dayBtns(7)}</div>`+contact();
-  return h+select("svcSel",isClass?"Занятие":"Услуга",(isClass?classes:P.it.map(([t,p])=>`${t} — ${money(p)}`)))+
+  return h+select("svcSel",isClass?"Занятие":"Услуга",(isClass?classes:P.it.map(([t,p,d])=>`${t} — ${cost(p,d)}`)))+
     `<span class="lbl2">День</span><div class="days" id="days">${dayBtns(7)}</div>
     <span class="lbl2">Время</span><div class="grid" id="times"><p class="hint">Сначала выберите день</p></div>`+contact();
 }
@@ -695,14 +724,20 @@ const stayItems=P.it.filter(i=>/ноч|сутк/.test(i[2]));
 const stayTotal=()=>stayItems[+($("#unit")?.value||0)][1]*st.nights;
 function stayUpd(){ if(!isStay) return; $("#nv").textContent=st.nights; $("#total").textContent=`${st.nights} × ${money(stayItems[+$("#unit").value][1])} = ${money(stayTotal())}` }
 function renderTimes(){
-  const t=$("#times"); if(!t) return; const h=new Date().getHours();
-  t.innerHTML=HOURS.map(x=>{const v=x+":00", off=busy(st.day,x)||(st.day===0&&x<=h); return `<button type="button" data-t="${v}" aria-pressed="${st.time===v}" ${off?"disabled":""}>${v}</button>`}).join("");
+  const t=$("#times"); if(!t) return; 
+  t.innerHTML=slots(st.day).map(x=>{const v=x+":00", off=!freeAt(st.day,x); return `<button type="button" data-t="${v}" aria-pressed="${st.time===v}" ${off?"disabled":""}>${v}</button>`}).join("");
 }
 const renderForm=()=>{ $("#form").innerHTML=formHtml(); if(isStay){ $("#unit").onchange=stayUpd; stayUpd() } };
 renderForm();
-$("#form").addEventListener("input",e=>{ formTouched=true; if(e.target.id==="desc") e.target.dataset.touched=1 });
+const okErr=()=>{ const e=$("#err"); if(e) e.textContent=""; document.querySelectorAll("#form [aria-invalid]").forEach(x=>x.removeAttribute("aria-invalid")) };
+const fail=(id,msg)=>{ okErr(); const el=$(id), e=$("#err"); el.after(e); e.textContent=msg; if(el.matches("input")){ el.setAttribute("aria-invalid","true"); el.focus({preventScroll:true}) }
+  el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"center"}) };
+$("#form").addEventListener("input",e=>{ formTouched=true; okErr(); if(e.target.id==="desc") e.target.dataset.touched=1 });
 $("#form").addEventListener("click",e=>{
   const d=e.target.closest("[data-d]"), t=e.target.closest("[data-t]"), pl=e.target.closest("[data-p]"), mi=e.target.closest("[data-m]");
+  const w=e.target.closest("[data-w]");
+  if(d||t||pl||mi||w) okErr();
+  if(w){ st.ship=w.dataset.w==="1"; document.querySelectorAll("#ship button").forEach(b=>b.setAttribute("aria-pressed",b===w)); $("#addrBox").hidden=!st.ship }
   if(d){ st.day=+d.dataset.d; st.time=""; document.querySelectorAll("#days button").forEach(b=>b.setAttribute("aria-pressed",b===d)); renderTimes() }
   if(t){ st.time=t.dataset.t; document.querySelectorAll("#times button").forEach(b=>b.setAttribute("aria-pressed",b===t)) }
   if(pl||mi){ const i=(pl||mi).dataset[pl?"p":"m"]; st.cart[i]=Math.max(0,(st.cart[i]||0)+(pl?1:-1)); $("#q"+i).textContent=st.cart[i]; $("#total").textContent="Итого "+total().toLocaleString("ru-RU")+" ₸" }
@@ -711,13 +746,16 @@ $("#form").addEventListener("click",e=>{
   if(e.target.closest("#send")) submit();
 });
 function submit(){
-  const err=$("#err"), nm=$("#cName").value.trim(), ph=$("#cPhone").value.trim();
-  if(isOrder&&!total()){ err.textContent="Добавьте хотя бы одну позицию"; return }
-  if(st.day<0){ err.textContent="Выберите день"; return }
-  if($("#times")&&!st.time){ err.textContent="Выберите время"; return }
-  if(!nm||ph.replace(/\D/g,"").length<10){ err.textContent="Укажите имя и телефон"; return }
+  const nm=$("#cName").value.trim(), ph=$("#cPhone").value.trim();
+  if(isOrder&&!total())return fail("#total","Добавьте хотя бы одну позицию");
+  if(st.day<0)return fail("#days","Выберите день");
+  if($("#times")&&!st.time)return fail("#times","Выберите время");
+  const adr=isOrder&&st.ship?$("#addr").value.trim():"";
+  if(isOrder&&st.ship&&!adr) return fail("#addr","Укажите адрес доставки");
+  if(!nm) return fail("#cName","Укажите имя");
+  if(ph.replace(/\D/g,"").length<10) return fail("#cPhone","Укажите телефон, по которому вам ответить");
   let when=dLabel(days[st.day],st.day)+(st.time?" в "+st.time:""), lines;
-  if(isOrder) lines=Object.entries(st.cart).filter(([,q])=>q).map(([i,q])=>`${P.it[i][0]} × ${q}`).join("\n")+`\nИтого ${money(total())}\nАдрес: ${$("#addr").value.trim()||"самовывоз"}`;
+  if(isOrder) lines=Object.entries(st.cart).filter(([,q])=>q).map(([i,q])=>`${P.it[i][0]} × ${q}`).join("\n")+`\nИтого ${money(total())}\n${adr?"Доставка: "+adr:"Самовывоз"}`;
   else if(isStay){ const out=new Date(days[st.day]); out.setDate(out.getDate()+st.nights);
     lines=`${stayItems[+$("#unit").value][0]}\n${st.nights} × ${money(stayItems[+$("#unit").value][1])} = ${money(stayTotal())}`;
     when=`${days[st.day].getDate()}.${String(days[st.day].getMonth()+1).padStart(2,"0")} — ${out.getDate()}.${String(out.getMonth()+1).padStart(2,"0")}` }
@@ -738,14 +776,14 @@ function submit(){
   ping({t:"form",f:{what:lines,when,name:nm,phone:ph}});
   const ok=$("#ok"); $("#form").style.display="none"; ok.style.display="block";
   ok.innerHTML=`<h2>${isOrder?"Заказ принят":isStay?"Бронь принята":isReq?"Заявка отправлена":"Вы записаны"}</h2>
-  <p style="color:var(--ink2);margin:0">${esc(nm)}, ${isReq?"свяжемся с вами в течение 15 минут":isStay?"даты "+esc(when)+". Пришлём подтверждение в Telegram или WhatsApp":"ждём вас "+esc(when)+". Пришлём подтверждение и напомним заранее"}.</p>
-  <div class="tgmsg"><small>Так ${isOrder?"заказ":isStay?"бронь":"заявка"} придёт владельцу «${esc(name)}» в Telegram</small>
+  <p style="color:var(--ink2);margin:0">${esc(nm)}, ${isReq?"свяжемся с вами в течение 15 минут":isStay?"даты "+esc(when)+". Пришлём подтверждение в Telegram или WhatsApp":adr?"привезём "+esc(when)+": "+esc(adr)+". Пришлём подтверждение":isOrder?"заказ будет ждать вас "+esc(when)+". Пришлём подтверждение":"ждём вас "+esc(when)+". Пришлём подтверждение и напомним заранее"}.</p>
+  <div class="tgmsg"><small>Так ${isOrder?"заказ":isStay?"бронь":"заявка"} придёт владельцу ${esc(quo(name))} в Telegram</small>
    <div class="bub"><div class="t">${ic("bell")}${head}</div>${esc(lines)}
 Когда: ${esc(when)}
 Клиент: ${esc(nm)}, <span style="white-space:nowrap">${esc(ph)}</span><div class="k"><span>Подтвердить</span><span>${isReq?"Позвонить":"Перенести"}</span></div></div></div>
   <p class="note">${NT?`Это демо — ${isOrder?"заказ":"заявку"} получил автор демо${maker?" "+esc(maker):""}`:`Это демо — ${isOrder?"заказ":"заявка"} никуда не отправлен${isOrder?"":"а"}`}</p>
   <button class="btn sec" type="button" id="again" style="margin-top:16px">Попробовать ещё раз</button>`;
-  $("#again").onclick=()=>{ ok.style.display="none"; $("#form").style.display="block"; st={day:-1,time:"",cart:{},nights:2}; renderForm() };
+  $("#again").onclick=()=>{ ok.style.display="none"; $("#form").style.display="block"; st={day:-1,time:"",cart:{},nights:2,ship:false}; renderForm() };
   ok.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
 }
 }
