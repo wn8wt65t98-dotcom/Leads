@@ -128,7 +128,8 @@ $("#sl").addEventListener("click",e=>{const b=e.target.closest("h3 button");if(!
  if(on)setTimeout(()=>{const r=b.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.7)b.scrollIntoView({block:"start"})},420)});
 
 /* на телефоне список сначала закрыт, чтобы все услуги были видны сразу */
-if(innerWidth<760)$("#sl h3 button[aria-expanded=true]").setAttribute("aria-expanded","false"),$("#sl .bx.on").classList.remove("on");
+if(innerWidth<760){const x=$("#sl .bx.on"),h=location.hash.length>1&&document.getElementById(location.hash.slice(1));x.style.transition="none";$("#sl h3 button[aria-expanded=true]").setAttribute("aria-expanded","false");x.classList.remove("on");x.offsetHeight;x.style.transition="";
+ /* страница стала короче: переход по якорю повторяем */if(h)addEventListener("load",()=>h.scrollIntoView({behavior:"instant"}))}
 
 /* приём: шаги идут сами, знак паузы их останавливает */
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches,LEN=6500,stp=$$("#stp button"),tx=$("#tx"),pz=$("#pz");
