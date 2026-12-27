@@ -241,5 +241,5 @@ dl.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
 return {open,close:()=>dl.close(),state:()=>cur&&{...cur,yaw,pit,fov,cmp,split,k,r:S.r,ld:dl.classList.contains("ld"),tex:[...tx].map(([n,e])=>n+(e.hi?"+":"")),gl:!!g},look(y,p=pit,v=fov){yaw=y;pit=p;fov=v;lims();dirty=1}}})();
 /* сравнение отделки на странице */
 {const c=$("#cm"),i=$("input",c);const up=()=>c.style.setProperty("--x",i.value+"%");i.addEventListener("input",up);up();$("#inside").addEventListener("click",e=>{const b=e.target.closest("[data-tour]");if(b){const [t,p]=b.dataset.tour.split("-");Tour.open({t,p})}})}
-{const q=new URLSearchParams(location.search),f=by(+q.get("flat"));if(f&&f.st<2){if(q.has("r"))fin(q.get("r")==="0"?0:1);flat(f.id);const p=q.get("room");if(p&&TV[f.t][p])Tour.open({t:f.t,f,p})}}
+{const q=new URLSearchParams(location.search),f=by(+q.get("flat"));if(f&&f.st<2){if(q.has("r"))fin(q.get("r")==="0"?0:1);flat(f.id);if(!PART&&wide.matches)$("#flats").scrollIntoView({block:"start",behavior:"instant"});const p=q.get("room");if(p&&TV[f.t][p])Tour.open({t:f.t,f,p})}}
 </script></body></html>
