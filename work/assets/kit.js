@@ -27,13 +27,14 @@ window.Kit = (() => {
     el.addEventListener("input", e => {
       const at = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
       const raw = el.value.trim(), t = e.inputType || "";
-      if (!prev || !raw.startsWith(prev.slice(0, 2)) || /Paste|Replacement/.test(t)) cc = /^(\+|8)/.test(raw);
+      const fresh = !prev || !raw.startsWith(prev.slice(0, 2)) || /Paste|Replacement/.test(t); // номер начат заново, а не правится
+      if (fresh) cc = /^(\+|8)/.test(raw);
       if (raw === "+") { prev = raw; return; }
       let d = raw.replace(/\D/g, ""); const had = d.length;
       if (had > 11 && t === "insertText" && prev.replace(/\D/g, "").length === 11) { el.value = prev; return caret(at - 1); } // номер уже полный
       if (d.length < 2 && (e.inputType || "").startsWith("delete")) return show("");
       if (d[0] === "8") d = "7" + d.slice(1);
-      if (d && (d[0] !== "7" || (d.length > 1 && d[1] !== "7"))) d = "7" + d;
+      if (d && (d[0] !== "7" || raw.startsWith("+ ") || (d.length > 1 && d[1] !== "7" && (fresh || (!cc && d.length === 2))))) d = "7" + d;
       show(d); caret(at + d.length - had, t === "deleteContentForward");
     });
     el.addEventListener("change", () => { const d = el.value.replace(/\D/g, ""); if (d.length === 10 && !cc && code.test(d)) show("7" + d); });
