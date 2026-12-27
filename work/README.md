@@ -11,4 +11,4 @@
 
 Компании, цены и составы в концептах вымышлены.
 
-Источники: фотографии Unsplash (Unsplash License), цвет изменён. Дом и упаковка: собственные рендеры в Blender, растения и свет Poly Haven (CC0). Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+Источники: фотографии Unsplash (Unsplash License) и Pexels (Pexels License, OKTO), цвет изменён. 3D-машина OKTO: Car Concept, Khronos Group, CC BY 4.0. Дом и упаковка: собственные рендеры в Blender, растения и свет Poly Haven (CC0). Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
