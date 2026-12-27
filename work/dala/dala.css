@@ -140,4 +140,4 @@ fieldset{border:0;border-top:1px solid var(--ink);margin:clamp(36px,4vw,56px) 0 
 @media(max-width:340px){.hd .lg svg{width:78px}.hd .w{gap:0}.hd nav a{padding:0 6px;font-size:16px}.bag{font-size:16px;padding:0 6px;margin-right:-6px}}
 @media(min-width:761px){main[data-id=tuz] .one .ph img{object-position:60% 58%}}
 @media(max-width:1180px){.gr.even .p.wide{grid-column:span 1}.gr.even .p.wide .im{height:var(--h)}}
-@media(min-width:761px){body:has(.go) .tst{top:92px;bottom:auto}}
+@media(min-width:761px){body:has(.go) .tst{top:124px;bottom:auto}}
