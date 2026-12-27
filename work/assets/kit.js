@@ -22,15 +22,19 @@ window.Kit = (() => {
     let prev = "", cc = false; // cc: человек сам начал с 8 или +7, значит код страны уже есть
     const code = /^7(0[0-8]|47|7[15678]|[12]\d)/;
     const show = d => { d = d.slice(0, 11); prev = el.value = d ? ("+7 " + [d.slice(1, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)].filter(Boolean).join(" ")).trim() : ""; };
+    /* курсор остаётся после той же цифры, иначе правка в середине уводит ввод в конец */
+    const caret = n => { if (document.activeElement !== el) return; let i = 0; while (n > 0 && i < el.value.length) if (/\d/.test(el.value[i++])) n--; el.setSelectionRange(i, i); };
     el.addEventListener("input", e => {
+      const at = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
       const raw = el.value.trim(), t = e.inputType || "";
       if (!prev || !raw.startsWith(prev.slice(0, 2)) || /Paste|Replacement/.test(t)) cc = /^(\+|8)/.test(raw);
       if (raw === "+") { prev = raw; return; }
-      let d = raw.replace(/\D/g, "");
+      let d = raw.replace(/\D/g, ""); const had = d.length;
+      if (had > 11 && t === "insertText" && prev.replace(/\D/g, "").length === 11) { el.value = prev; return caret(at - 1); } // номер уже полный
       if (d.length < 2 && (e.inputType || "").startsWith("delete")) return show("");
       if (d[0] === "8") d = "7" + d.slice(1);
       if (d && (d[0] !== "7" || (d.length > 1 && d[1] !== "7"))) d = "7" + d;
-      show(d);
+      show(d); caret(at + d.length - had);
     });
     el.addEventListener("change", () => { const d = el.value.replace(/\D/g, ""); if (d.length === 10 && !cc && code.test(d)) show("7" + d); });
   }
