@@ -4,7 +4,7 @@ const P={"saumal":{"n":"Крем «Саумал»","w":"Саумал","v":[["50 
 const FREE=25000,SH={almaty:1500,kz:2500},MAX=20;
 const price=(id,v)=>P[id].v[v][1],thumb=id=>`${IMG}dala2-${id}-p-s.webp`;
 /* корзина живёт в браузере покупателя: {id, v: номер объёма, q: штук} */
-let C=[];const load=()=>{try{C=JSON.parse(localStorage.getItem("dala_cart")||"[]").filter(x=>P[x.id]&&P[x.id].v[x.v]&&x.q>0).map(x=>({id:x.id,v:x.v,q:Math.min(MAX,Math.floor(x.q))}))}catch(e){C=[]}};
+let C=[];const load=()=>{try{C=JSON.parse(localStorage.getItem("dala_cart")||"[]").filter(x=>P[x.id]&&P[x.id].v[x.v]&&x.q>=1).map(x=>({id:x.id,v:x.v,q:Math.min(MAX,Math.floor(x.q))}))}catch(e){C=[]}};
 const cnt=()=>C.reduce((s,x)=>s+x.q,0),sum=()=>C.reduce((s,x)=>s+price(x.id,x.v)*x.q,0),find=(id,v)=>C.find(x=>x.id===id&&x.v===v);
 function save(){try{localStorage.setItem("dala_cart",JSON.stringify(C))}catch(e){}head()}
 function head(){const n=cnt();$("#cnt").textContent=n;$("#cw1").textContent=pl(n,"средство","средства","средств")}
@@ -38,9 +38,11 @@ const l=e.target.closest("a.im,h3 a");if(l&&"startViewTransition" in document)$(
 addEventListener("pageshow",()=>$$(".im",gr).forEach(x=>x.style.viewTransitionName=""));
 function show(){const t=nz(q).split(/\s+/).filter(Boolean);let a=base.filter(c=>(!skin||c.dataset.skin.split(" ").includes(skin))&&(!cat||c.dataset.cat===cat)&&t.every(w=>(" "+words.get(c)).includes(" "+w)));
 const pr=c=>price(c.dataset.id,0);if(so==="up")a.sort((x,y)=>pr(x)-pr(y));if(so==="down")a.sort((x,y)=>pr(y)-pr(x));if(so==="main")a.sort((x,y)=>P[y.dataset.id].m-P[x.dataset.id].m);
-gr.style.gridAutoFlow=so?"row":"";base.forEach(c=>c.hidden=!a.includes(c));a.forEach(c=>gr.append(c));const n=a.length;$("#no").hidden=!!n;gr.hidden=!n;$("#nt").textContent=q.trim()?`По запросу «${q.trim()}» ничего нет. На полке шесть средств: масло, крем, тоник, бальзам, скраб и пенка`:"Такого сочетания нет: для этой кожи средств в разделе пока не сделали";$("#lv").textContent=n?`${n} ${pl(n,"средство","средства","средств")}`:"Ничего не нашлось";$("#qx").hidden=!q}
+gr.style.gridAutoFlow=so?"row":"";gr.classList.toggle("even",!!so);base.forEach(c=>c.hidden=!a.includes(c));a.forEach(c=>gr.append(c));const n=a.length;$("#no").hidden=!!n;gr.hidden=!n;$("#nt").textContent=q.trim()?`По запросу «${q.trim()}» ничего нет. На полке шесть средств: масло, крем, тоник, бальзам, скраб и пенка`:"Такого сочетания нет: для этой кожи средств в разделе пока не сделали";$("#lv").textContent=n?`${n} ${pl(n,"средство","средства","средств")}`:"Ничего не нашлось";$("#qx").hidden=!q}
 Kit.pick($("#sk"),v=>{skin=v;show()});Kit.pick($("#ct"),v=>{cat=v;show()});$("#so").onchange=e=>{so=e.target.value;show()};
 $("#q").addEventListener("input",e=>{q=e.target.value;show()});$("#fd").addEventListener("submit",e=>{e.preventDefault();$("#q").blur()});$("#qx").onclick=()=>{$("#q").value=q="";show();$("#q").focus()};
+/* после «назад» браузер возвращает поля, товары подстраиваем под них */
+addEventListener("pageshow",()=>{so=$("#so").value;q=$("#q").value;if(so||q)show()});
 $("#nr").onclick=()=>{q=skin=cat="";$("#q").value="";["#sk","#ct"].forEach(s=>$$("button",$(s)).forEach((b,i)=>b.setAttribute("aria-pressed",!i)));show();$("#q").focus()}}
 
 /* ---------- наборы и состав ---------- */
@@ -54,6 +56,7 @@ b.onclick=()=>{put(id,v,q);toast(id,`${P[id].n}, ${P[id].v[v][0]}${q>1?`, ${q} �
 
 /* ---------- корзина и оформление ---------- */
 const cw=$("#cw");if(cw){let F={to:"almaty",pay:"link",n:"",t:"",city:"",adr:""};try{F={...F,...JSON.parse(sessionStorage.getItem("dala_form")||"{}")}}catch(e){}
+if(!SH[F.to])F.to="almaty";
 const keep=()=>{try{sessionStorage.setItem("dala_form",JSON.stringify(F))}catch(e){}},ship=()=>sum()>=FREE?0:SH[F.to];
 const line=(x,i)=>`<li class="li"><img src="${thumb(x.id)}" alt="" width="600" height="909"><div><a href="../${x.id}/">${P[x.id].n}</a><small>${P[x.id].v[x.v][0]}, ${fmt(price(x.id,x.v))}</small></div><b>${fmt(price(x.id,x.v)*x.q)}</b><div class="q"><span class="qt" role="group" aria-label="${P[x.id].n}, количество"><button type="button" data-m="${i}" aria-label="Меньше">−</button><span>${x.q}</span><button type="button" data-p="${i}" aria-label="Больше"${x.q>=MAX?" disabled":""}>+</button></span><button type="button" class="rm" data-r="${i}" aria-label="Убрать ${P[x.id].n}">Убрать</button></div></li>`;
 const totals=()=>{const s=sum(),n=cnt(),d=ship();return `${WM}<ul><li><span>${n} ${pl(n,"средство","средства","средств")}</span><span>${fmt(s)}</span></li><li><span>Доставка ${F.to==="almaty"?"по Алматы":"по Казахстану"}</span><span>${d?fmt(d):"бесплатно"}</span></li></ul><div class="fr">${s>=FREE?`Заказ от ${fmt(FREE)}, доставка бесплатная`:`До бесплатной доставки ${fmt(FREE-s)}`}<i style="--v:${Math.min(100,s/FREE*100)}%"></i></div><p class="to">Итого<b>${fmt(s+d)}</b></p><button class="btn" form="of">Оформить заказ</button><p class="dnote">Это демо: заказ никуда не отправится, оплаты нет</p>`};
@@ -65,7 +68,7 @@ cw.innerHTML=`<h1>Корзина</h1><div class="cg2"><div class="cl1"><ul id="l
 <fieldset><legend>Кому</legend><div class="ff"><div class="f"><label for="n">Имя</label><input id="n" autocomplete="name"><em>Напишите имя</em></div><div class="f"><label for="t">Телефон с WhatsApp</label><input id="t" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 701 000 00 00"><em>Нужен номер из 11 цифр</em></div></div></fieldset>
 <fieldset><legend>Как оплатить</legend><div class="rd"><label><input type="radio" name="pay" value="link"><span>По ссылке<small>менеджер пришлёт в WhatsApp</small></span></label><label><input type="radio" name="pay" value="cash"><span>Курьеру<small>только в Алматы</small></span></label></div></fieldset></form></div>
 <div class="cl2"><div class="rcp" id="rc" aria-live="polite"></div></div></div>`;
-Kit.phone($("#t"));["n","t","city","adr"].forEach(k=>{const i=$("#"+k);i.value=F[k];i.addEventListener("input",()=>{F[k]=i.value;keep();if(i.closest(".f").classList.contains("bad"))check(k)})});
+Kit.phone($("#t"));["n","t","city","adr"].forEach(k=>{const i=$("#"+k);i.value=F[k];["input","change"].forEach(z=>i.addEventListener(z,()=>{F[k]=i.value;keep();if(i.closest(".f").classList.contains("bad"))check(k)}))});
 $$("input[type=radio]").forEach(r=>r.onchange=()=>{F[r.name]=r.value;opts();rc()});opts();ls();rc()}
 function opts(){const kz=F.to==="kz";if(kz&&F.pay==="cash")F.pay="link";$$("input[type=radio]").forEach(r=>{r.checked=F[r.name]===r.value;if(r.value==="cash")r.disabled=kz});$("#fc").hidden=!kz;keep()}
 const ls=()=>$("#ls").innerHTML=C.map(line).join(""),rc=()=>$("#rc").innerHTML=totals();
