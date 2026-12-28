@@ -32,7 +32,7 @@ const HELP = `node .claude/tools/site-check.cjs <команда> <страниц
   --no-webgl          браузер без 3D
   --no-js             без JavaScript, только для shot
 
-Шаги: click, hover, tap, fill (селектор, текст), press (клавиша), scroll (px), wait (мс),
+Шаги: click, dblclick, hover, tap, fill (селектор, текст), press (клавиша), scroll (px от верха страницы), wait (мс),
       goto (страница), back, text (селектор), eval (выражение в странице), shot (имя)`;
 
 const MIME = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', webp: 'image/webp', avif: 'image/avif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', ico: 'image/x-icon', glb: 'model/gltf-binary', woff2: 'font/woff2', woff: 'font/woff', mp4: 'video/mp4', webm: 'video/webm', txt: 'text/plain', xml: 'application/xml' };
@@ -154,11 +154,12 @@ async function walk(page) {
 }
 
 const RUN = Date.now().toString(36).slice(-5) + process.pid.toString(36);
+let shotNo = 0;
 function shotPath(name) {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, '.gitignore'), '*\n');
   const safe = String(name).replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'shot';
-  return path.join(OUT, `${safe}-${RUN}.png`);
+  return path.join(OUT, `${safe}-${RUN}-${++shotNo}.png`);
 }
 
 const round = (n, d = 0) => Number(n.toFixed(d));
@@ -232,7 +233,8 @@ async function shot(browser, base, o) {
   const w = +(o.w || 1440), h = +(o.h || (w <= 820 ? 844 : 900));
   const s = await open(browser, base, o, w, h);
   const res = await s.goto(o._[1]);
-  if (o.full) await walk(s.page);
+  // Без JavaScript таймеры страницы не работают, и прокрутка из неё зависла бы.
+  if (o.full && !o['no-js']) await walk(s.page);
   const file = shotPath(o.name || `${o._[1]}-${w}${o.full ? '-full' : ''}`);
   if (o.sel) { const el = s.page.locator(o.sel).first(); await el.scrollIntoViewIfNeeded(); await s.page.waitForTimeout(700); await el.screenshot({ path: file }); }
   else await s.page.screenshot({ path: file, fullPage: !!o.full });
@@ -248,7 +250,7 @@ async function run(browser, base, o) {
   const p = s.page, done = [];
   const act = {
     click: (sel) => p.locator(sel).first().click({ timeout: 5000 }), tap: (sel) => p.locator(sel).first().tap({ timeout: 5000 }),
-    hover: (sel) => p.locator(sel).first().hover({ timeout: 5000 }), fill: (sel, t) => p.locator(sel).first().fill(String(t), { timeout: 5000 }),
+    dblclick: (sel) => p.locator(sel).first().dblclick({ timeout: 5000 }), hover: (sel) => p.locator(sel).first().hover({ timeout: 5000 }), fill: (sel, t) => p.locator(sel).first().fill(String(t), { timeout: 5000 }),
     press: (k) => p.keyboard.press(k), scroll: (y) => p.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y),
     wait: (ms) => p.waitForTimeout(Math.min(+ms, 15000)), goto: (x) => s.goto(x).then(() => {}), back: () => p.goBack().then(() => {}),
     text: (sel) => p.locator(sel).first().innerText({ timeout: 5000 }), eval: (code) => p.evaluate(code),

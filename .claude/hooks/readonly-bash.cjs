@@ -12,8 +12,6 @@ const READONLY_AGENTS = new Set(['ui-ux-auditor', 'creative-director', 'qa-engin
 const ROOT = path.resolve(__dirname, '..', '..');
 const SITE_CHECK = path.join(ROOT, '.claude', 'tools', 'site-check.cjs');
 
-const CHECK = path.join(ROOT, '.claude', 'tools', 'check.js');
-
 const READERS = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'du', 'stat', 'cut', 'tr', 'jq', 'diff', 'pwd', 'echo']);
 const GIT_READ = new Set(['status', 'log', 'diff', 'show', 'ls-files', 'blame', 'rev-parse']);
 
@@ -73,9 +71,7 @@ function check({ words: [cmd, ...args], glob }, cwd) {
     let target;
     try { target = fs.realpathSync(path.resolve(cwd, args[0] ?? '')); } catch { /* файла нет */ }
     if (target === fs.realpathSync(SITE_CHECK)) return;
-    // check.js со --shots пишет в любую папку, поэтому проверяющим доступен только без него.
-    if (target === fs.realpathSync(CHECK) && !args.some((a) => a.startsWith('--'))) return;
-    deny('node разрешён только для .claude/tools/site-check.cjs и check.js без --shots');
+    deny('node разрешён только для .claude/tools/site-check.cjs');
   }
   if (cmd === 'npm' && allowTests) {
     if (args.length === 1 && args[0] === 'test') return;
@@ -101,6 +97,6 @@ try {
   checkAll(input.tool_input.command.trim(), input.cwd || ROOT);
 } catch (e) {
   const why = e instanceof Denied ? e.message : `страж не смог разобрать вызов (${e.message})`;
-  console.error(`Отклонено: ${why}. Этот агент работает только на чтение. Доступно: ${[...READERS].join(', ')}, git ${[...GIT_READ].join('|')}, node .claude/tools/site-check.cjs, node .claude/tools/check.js. Правки опиши в отчёте, их внесёт разработчик.`);
+  console.error(`Отклонено: ${why}. Этот агент работает только на чтение. Доступно: ${[...READERS].join(', ')}, git ${[...GIT_READ].join('|')}, node .claude/tools/site-check.cjs. Правки опиши в отчёте, их внесёт разработчик.`);
   process.exit(2);
 }
