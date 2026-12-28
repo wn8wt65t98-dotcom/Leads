@@ -17,7 +17,7 @@ const denied = [
   'echo x > a', 'echo x >> a', 'echo x 2>a', 'ls 2>/dev/null>a', 'ls 2>&1>a', 'cat <(rm a)', 'ls $(rm a)', 'ls `rm a`', 'echo "$(rm a)"',
   "echo #'\ntouch a\n#'", "echo #' x", 'git diff {--output=a,HEAD}', 'git diff --{output=a,stat}', 'git diff --outpu?=a',
   'git push', 'git checkout .', 'git -c a=b status', 'git -C . push', 'git -C', 'git diff --output=a', 'git diff --outp a', "git diff '--output=a'", 'git log --ext-diff',
-  'node -e 1', 'node x.js', 'cd /tmp && node .claude/tools/site-check.cjs', 'ls && cd /tmp', 'cd /tmp | ls', 'cd /tmp && rm a', 'node ~/../.claude/tools/site-check.cjs',
+  'node .claude/tools/check.js', 'node .claude/tools/check.js okto --shots /tmp/a', 'node -e 1', 'node x.js', 'cd /tmp && node .claude/tools/site-check.cjs', 'ls && cd /tmp', 'cd /tmp | ls', 'cd /tmp && rm a', 'node ~/../.claude/tools/site-check.cjs',
   'sed -i s/a/b/ a', 'find . -delete', 'sort -o a a', 'python3 -c 1', 'curl -X POST http://x', 'npm install x', 'npm test',
 ];
 const bad = [

@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { execFile, execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(ROOT, '.claude', 'site-check-out');
@@ -25,9 +26,15 @@ const HELP = `node .claude/tools/site-check.cjs <команда> <страниц
   --sel "#price"      снимок одного элемента
   --reduced           prefers-reduced-motion: reduce
   --post ok|fail|hang чем отвечать на перехваченные отправки (по умолчанию ok, hang молчит)
-  --name имя          имя файла снимка
+  --name имя          начало имени снимка; к нему добавляется номер запуска, чтобы
+                      одновременные проверки не затирали снимки друг друга
+  --ref коммит        страница из коммита, а не из рабочей папки: правки во время
+                      проверки не мешают
+  --block "glb,gsap"  не отдавать файлы, в адресе которых есть эти слова (сбой загрузки)
+  --no-webgl          браузер без 3D
+  --no-js             без JavaScript, только для shot
 
-Шаги: click, hover, tap, fill (селектор, текст), press (клавиша), scroll (px), wait (мс),
+Шаги: click, dblclick, hover, tap, fill (селектор, текст), press (клавиша), scroll (px от верха страницы), wait (мс),
       goto (страница), back, text (селектор), eval (выражение в странице), shot (имя)`;
 
 const MIME = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', webp: 'image/webp', avif: 'image/avif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', ico: 'image/x-icon', glb: 'model/gltf-binary', woff2: 'font/woff2', woff: 'font/woff', mp4: 'video/mp4', webm: 'video/webm', txt: 'text/plain', xml: 'application/xml' };
@@ -36,8 +43,8 @@ function fail(msg) { console.error(msg); process.exit(1); }
 
 function options(argv) {
   const o = { _: [] };
-  const flags = ['full', 'reduced', 'help'];
-  const values = ['w', 'h', 'sel', 'steps', 'post', 'name'];
+  const flags = ['full', 'reduced', 'help', 'no-webgl', 'no-js'];
+  const values = ['w', 'h', 'sel', 'steps', 'post', 'name', 'ref', 'block'];
   for (let i = 0; i < argv.length; i++) {
     if (!argv[i].startsWith('--')) { o._.push(argv[i]); continue; }
     const key = argv[i].slice(2);
@@ -48,9 +55,27 @@ function options(argv) {
   return o;
 }
 
+// --ref: список файлов коммита, содержимое читается через git, рабочая папка не участвует.
+let REF = null, REF_FILES = null;
+function useRef(ref) {
+  const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+  try { REF = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).toString().trim(); } catch { fail(`Нет такого коммита: ${ref}`); }
+  REF_FILES = new Set(git('ls-tree', '-r', '-z', '--name-only', REF).toString().split('\0').filter(Boolean));
+}
+const hasFile = (rel) => (REF ? REF_FILES.has(rel) : fs.existsSync(path.join(ROOT, rel)));
+function send(file, res) {
+  if (!REF) return fs.createReadStream(file).pipe(res);
+  execFile('git', ['-C', ROOT, 'cat-file', 'blob', `${REF}:${path.relative(ROOT, file)}`], { encoding: 'buffer', maxBuffer: 1 << 28 }, (e, out) => (e ? res.destroy() : res.end(out)));
+}
+
 function localFile(pathname) {
   const rel = decodeURIComponent(pathname);
   if (rel.split('/').some((p) => p.startsWith('.'))) return null;
+  if (REF) {
+    const name = path.posix.normalize(rel).replace(/^\/+|\/+$/g, '').replace(/^\.$/, '');
+    const hit = REF_FILES.has(name) ? name : [name, 'index.html'].filter(Boolean).join('/');
+    return REF_FILES.has(hit) ? path.join(ROOT, hit) : null;
+  }
   let file = path.join(ROOT, rel);
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   return fs.existsSync(file) ? file : null;
@@ -64,7 +89,7 @@ function serve() {
     if (file && !at.endsWith('/') && !path.extname(at) && file.endsWith('index.html')) { res.writeHead(301, { location: `${at}/${req.url.slice(at.length)}` }).end(); return; }
     if (!file || req.method !== 'GET') { res.writeHead(file ? 405 : 404).end(); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream' });
-    fs.createReadStream(file).pipe(res);
+    send(file, res);
   });
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
 }
@@ -77,10 +102,11 @@ function toUrl(page, base) {
 
 async function open(browser, base, o, width, height) {
   const touch = width <= 820;
-  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: o.reduced ? 'reduce' : 'no-preference', locale: 'ru-RU', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ javaScriptEnabled: !o['no-js'], viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: o.reduced ? 'reduce' : 'no-preference', locale: 'ru-RU', serviceWorkers: 'block' });
   const log = { errors: [], failed: [], intercepted: [], bytes: {}, requests: 0 };
   await ctx.route('**/*', (route) => {
     const r = route.request();
+    if (o.block && r.url() !== toUrl(o._[1], base) && o.block.split(',').some((x) => x && r.url().includes(x))) return route.abort();
     // Обработчики на workers.dev меняют данные и на GET, поэтому тоже не вызываются.
     const writes = !['GET', 'HEAD', 'OPTIONS'].includes(r.method()) || /\.workers\.dev\.?$/.test(new URL(r.url()).hostname);
     if (!writes) return route.continue();
@@ -130,11 +156,13 @@ async function walk(page) {
   });
 }
 
+const RUN = Date.now().toString(36).slice(-5) + process.pid.toString(36);
+let shotNo = 0;
 function shotPath(name) {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, '.gitignore'), '*\n');
   const safe = String(name).replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'shot';
-  return path.join(OUT, `${safe}.png`);
+  return path.join(OUT, `${safe}-${RUN}-${++shotNo}.png`);
 }
 
 const round = (n, d = 0) => Number(n.toFixed(d));
@@ -179,7 +207,7 @@ function brokenLinks(info, page, base) {
 }
 
 async function audit(browser, base, o) {
-  const report = { page: o._[1], note: 'Локальный замер без замедления сети и процессора; LCP и вес годятся для сравнения версий, а не как полевые данные. blockingMs на страницах с WebGL завышен: без видеокарты сцену рисует процессор.', widths: {} };
+  const report = { page: o._[1], commit: REF ? REF.slice(0, 7) : 'рабочая папка', note: 'Локальный замер без замедления сети и процессора; LCP и вес годятся для сравнения версий, а не как полевые данные. blockingMs на страницах с WebGL завышен: без видеокарты сцену рисует процессор.', widths: {} };
   const sizes = [[390, 844], [768, 1024], [1440, 900], [2000, 775]];
   for (const [w, h] of o.w ? [[+o.w, +(o.h || (o.w <= 820 ? 844 : 900))]] : sizes) {
     const s = await open(browser, base, o, w, h);
@@ -200,7 +228,7 @@ async function audit(browser, base, o) {
     if (!report.seo) Object.assign(report, { brokenLinks: brokenLinks(info, s.page, base), imagesWithoutAlt: info.noAlt, imagesWithoutSize: info.noSize, controlsWithoutName: info.noName, seo: info.seo });
     await s.ctx.close();
   }
-  if (!/^http/.test(o._[1])) report.site = { robotsTxt: fs.existsSync(path.join(ROOT, 'robots.txt')), sitemapXml: fs.existsSync(path.join(ROOT, 'sitemap.xml')) };
+  if (!/^http/.test(o._[1])) report.site = { robotsTxt: hasFile('robots.txt'), sitemapXml: hasFile('sitemap.xml') };
   return report;
 }
 
@@ -246,7 +274,7 @@ async function legibility(page, helper) {
 }
 
 async function first(browser, base, o) {
-  const report = { page: o._[1], problems: [], shots: [] };
+  const report = { page: o._[1], commit: REF ? REF.slice(0, 7) : 'рабочая папка', problems: [], shots: [] };
   const sizes = o.w ? [[+o.w, +(o.h || 900)]] : [[390, 844], [1440, 900], [1536, 730], [2000, 775], [2560, 1100]];
   const helper = await browser.newPage();
   for (const [w, h] of sizes) {
@@ -271,7 +299,8 @@ async function shot(browser, base, o) {
   const w = +(o.w || 1440), h = +(o.h || (w <= 820 ? 844 : 900));
   const s = await open(browser, base, o, w, h);
   const res = await s.goto(o._[1]);
-  if (o.full) await walk(s.page);
+  // Без JavaScript таймеры страницы не работают, и прокрутка из неё зависла бы.
+  if (o.full && !o['no-js']) await walk(s.page);
   const file = shotPath(o.name || `${o._[1]}-${w}${o.full ? '-full' : ''}`);
   if (o.sel) { const el = s.page.locator(o.sel).first(); await el.scrollIntoViewIfNeeded(); await s.page.waitForTimeout(700); await el.screenshot({ path: file }); }
   else await s.page.screenshot({ path: file, fullPage: !!o.full });
@@ -287,7 +316,7 @@ async function run(browser, base, o) {
   const p = s.page, done = [];
   const act = {
     click: (sel) => p.locator(sel).first().click({ timeout: 5000 }), tap: (sel) => p.locator(sel).first().tap({ timeout: 5000 }),
-    hover: (sel) => p.locator(sel).first().hover({ timeout: 5000 }), fill: (sel, t) => p.locator(sel).first().fill(String(t), { timeout: 5000 }),
+    dblclick: (sel) => p.locator(sel).first().dblclick({ timeout: 5000 }), hover: (sel) => p.locator(sel).first().hover({ timeout: 5000 }), fill: (sel, t) => p.locator(sel).first().fill(String(t), { timeout: 5000 }),
     press: (k) => p.keyboard.press(k), scroll: (y) => p.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y),
     wait: (ms) => p.waitForTimeout(Math.min(+ms, 15000)), goto: (x) => s.goto(x).then(() => {}), back: () => p.goBack().then(() => {}),
     text: (sel) => p.locator(sel).first().innerText({ timeout: 5000 }), eval: (code) => p.evaluate(code),
@@ -315,11 +344,13 @@ async function run(browser, base, o) {
     console.log(JSON.stringify({ status: r.status, headers: Object.fromEntries(r.headers) }, null, 1));
     return;
   }
+  if (o['no-js'] && cmd !== 'shot') fail('--no-js работает только с shot');
+  if (o.ref) useRef(o.ref);
   let chromium;
   try { ({ chromium } = require('playwright')); } catch { fail('Не найден Playwright. Проверка в браузере не выполнена. Установка (нужно согласие владельца): npm i -g playwright && npx playwright install chromium'); }
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: o['no-webgl'] ? ['--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const result = await { audit, first, shot, run }[cmd](browser, base, o);
     console.log(JSON.stringify(result, null, 1));
