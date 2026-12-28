@@ -5,7 +5,7 @@
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "../..");
 const PAGES = { app: "index.html", demo: "demo.html", work: "work/", okto: "work/okto/", qonyr: "work/qonyr/", sabyr: "work/sabyr/", terrace: "work/terrace/", dala: "work/dala/" };
-const SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1440, height: 900 } } };
+const SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1440, height: 900 } }, wide: { viewport: { width: 2000, height: 775 } } };
 const MIME = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", webp: "image/webp", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml", glb: "model/gltf-binary" };
 const args = process.argv.slice(2), si = args.indexOf("--shots"), shots = si >= 0 ? args.splice(si, 2)[1] : null;
 const bad = args.filter(a => !PAGES[a]);
