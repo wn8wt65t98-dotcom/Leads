@@ -356,6 +356,13 @@ function queue(leads,S,now){
     l=>reasons(l)[0]||"Ещё не писали");
   return out;
 }
+/* несделанные задачи по срокам. Даты сравниваем по дням: дело на сегодня не просрочено до конца дня */
+function todos(list,now){
+  now=now||Date.now(); const sod=new Date(now).setHours(0,0,0,0), today=eod(now), out={late:[],today:[],later:[],free:[]};
+  for(const t of (Array.isArray(list)?list:Object.values(list||{}))){ if(!isObj(t)||t.done||typeof t.text!=="string"||!t.text.trim()) continue; const at=+t.at||0; out[!at?"free":at<sod?"late":at<=today?"today":"later"].push(t) }
+  for(const k in out) out[k].sort((a,b)=>(+a.at||0)-(+b.at||0)||(+a.made||0)-(+b.made||0));
+  return out;
+}
 function stats(leads){
   const list=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(Boolean);
   const replied=l=>stageOf(l)>=2||l.status==="отказ"&&!!(l.stAt&&l.stAt["ответили"])||l.consent===true, isDeal=l=>stageOf(l)>=4;
@@ -456,6 +463,6 @@ function aboutBlocks(me,S){
   ].filter(b=>b.p);
 }
 
-const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
+const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);

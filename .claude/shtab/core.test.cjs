@@ -113,4 +113,8 @@ t("расчёт без ответа больше двух дней попада�
   const find=t=>C.queue([l],{},t).find(g=>g.items[0].reason==="Узнать решение"); eq(find(N).id,"call"); eq(find(N-2.9*D),undefined) });
 t("отмена оплаты убирает «Оплачено полностью», даты не выдумываются",()=>{ let l=C.setStatus(mk({deal:{sum:100,pay:[]}}),"в работе",{},NOW-DAY).lead; l=C.setStatus(l,"оплачено",{},NOW).lead; const has=l=>C.history(l).some(e=>/Оплачено полностью/.test(e.x)); eq(has(l),true); eq(has(C.undoPay(l)),false); eq(has(C.setStatus(l,"в работе",{},NOW).lead),false); eq(C.history(C.analyze({id:"z",name:"Я"})).length,0);
   const m=C.messages(mk({consent:true}),{},null); if(/Здравствуйте|Я Юрий/.test(m.show)||!m.show.includes("demo.html?d=")) throw Error(m.show) });
+t("задачи по срокам: просрочено, сегодня, позже, без даты",()=>{ const n=new Date(2027,0,15,12).getTime(), at=(d,h)=>new Date(2027,0,15+d,h).getTime(), ids=l=>l.map(x=>x.id).join();
+  const r=C.todos([{id:"b",text:"б",at:at(-1,23)},{id:"a",text:"а",at:at(-3,10)},{id:"c",text:"в",at:at(0,0)},{id:"d",text:"г",at:at(0,23)},{id:"e",text:"д",at:at(1,0)},{id:"f",text:"е",at:0},{id:"g",text:"ё"},{id:"h",text:"ж",at:at(-1,9),done:n},{id:"i",text:"  "},null,{id:"j"}],n);
+  eq(ids(r.late),"a,b"); eq(ids(r.today),"c,d"); eq(ids(r.later),"e"); eq(ids(r.free),"f,g") });
+t("задачи: пустая база и объект вместо списка",()=>{ for(const x of [undefined,null,[],{}]) eq(JSON.stringify(C.todos(x)),'{"late":[],"today":[],"later":[],"free":[]}'); eq(C.todos({q:{text:"x",at:1}},NOW).late.length,1) });
 console.log(`\nПройдено ${ok}, сбоев ${bad}`); process.exitCode=bad?1:0;
