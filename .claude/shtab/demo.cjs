@@ -36,9 +36,9 @@ const fire=()=>{subs.forEach(f=>f());if(KEEP)sessionStorage.setItem('S',JSON.str
 const db={collection:c=>mk(c),doc:p=>{const[c,i]=p.split('/');return mk(c).doc(i)}};
 const cm={anchorFor:async()=>({path:'f',x:0,y:0}),canSendToClaude:async()=>MODE==='down'?'no_session':'available',sendToClaude:async t=>{if(window.SLOW)await new Promise(r=>setTimeout(r,SLOW));if(MODE==='down')throw{code:'claude_unavailable'};sent.push(t);return{threadId:'T1',commentId:'c'}}};
 const files={};window.FILES=files;const assets={upload:async(b,o)=>{if(!(b instanceof Blob)||Object.keys(o||{}).some(k=>k!=='type')||(o&&o.type||b.type)!=='image/jpeg')throw{code:'invalid_request'};const id='f'+Object.keys(files).length;files[id]=b;return{id,url:'/_blob/'+id,sizeBytes:b.size,contentType:'image/jpeg'}}};
-window.claude={use:async n=>window.OFF===n||/off=1/.test(location.search)&&n==='db'?null:n==='db'?db:n==='comments'?cm:n==='assets'?assets:null}}`;
+window.claude={use:async n=>window.OFF===n||/off=1/.test(location.search)&&n==='db'?null:n==='db'?db:n==='comments'?cm:n==='assets'?assets:n==='downloads'&&!/nodl=1/.test(location.search)?{save:async x=>{if(window.DLM)throw Object.assign(Error('нет'),{code:DLM});window.SAVED=x}}:null}}`;
 const R=path.join(__dirname,'../..'),put=(f,t)=>fs.writeFileSync(path.join(OUT,f),t);
 put('mock.js',mock);put('index.html',fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('<script src="profiles.js">',()=>'<script src="mock.js"></script>\n<script src="profiles.js">'));
 fs.copyFileSync(path.join(__dirname,'core.js'),path.join(OUT,'core.js'));/* файлы экранов: копируем те, что есть */
-for(const f of['metrics.js','table.js','chart.js','analytics.js','desk.js','console.js'])if(fs.existsSync(path.join(__dirname,f)))fs.copyFileSync(path.join(__dirname,f),path.join(OUT,f));for(const f of['profiles.js','demo.html'])fs.copyFileSync(path.join(R,f),path.join(OUT,f));
+for(const f of['metrics.js','table.js','chart.js','analytics.js','desk.js','console.js','board.js'])if(fs.existsSync(path.join(__dirname,f)))fs.copyFileSync(path.join(__dirname,f),path.join(OUT,f));for(const f of['profiles.js','demo.html'])fs.copyFileSync(path.join(R,f),path.join(OUT,f));
 console.log(path.join(OUT,'index.html'));

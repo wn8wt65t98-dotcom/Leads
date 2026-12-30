@@ -26,7 +26,7 @@ const look=min=>{
   const srv=http.createServer((q,r)=>{const f=path.join(APP,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));if(!f.startsWith(APP)||!fs.existsSync(f))return r.writeHead(404).end();r.writeHead(200,{"content-type":TYPE[path.extname(f)]||"text/plain"});r.end(fs.readFileSync(f))}).listen(0);
   const base=url||`http://localhost:${srv.address().port}/`,b=await chromium.launch(),out=[];let n=0;if(shots)fs.mkdirSync(shots,{recursive:true});
   const one=async(w,lt)=>{const c=await b.newContext({viewport:{width:w,height:w<700?844:w<1200?1024:800},isMobile:w<700,hasTouch:w<1200}),p=await c.newPage();
-    p.on("pageerror",e=>out.push(`${w} ошибка: ${e.message}`));await p.goto(base);await p.waitForTimeout(1200);if(lt)await p.evaluate(()=>{setUI({theme:"light",cview:"table",nav:"side"});render()});
+    p.on("pageerror",e=>out.push(`${w} ошибка: ${e.message}`));await p.goto(base);await p.waitForTimeout(1200);if(lt)await p.evaluate(w=>{setUI({theme:"light",cview:w===768?"board":"table",nav:"side"});render()},w);
     const pr=await p.evaluate(()=>{location.hash="projects";return new Promise(r=>setTimeout(()=>r([...document.querySelectorAll('a[href^="#projects-"]')].map(x=>x.getAttribute("href").slice(1)).filter(h=>/auto|sait|site|avto/i.test(h))[0]||(document.querySelector('a[href^="#projects-"]')?.getAttribute("href")||"").slice(1)),500))});
     for(const h0 of PAGES){const h=h0==="projects-*"?pr:h0;if(!h){out.push(w+" нет ссылки на проект");continue}if((h==="more"||h==="feed")&&w>=1200)continue;
       await p.evaluate(h=>{location.hash=h},h);await p.waitForTimeout(350);n++;

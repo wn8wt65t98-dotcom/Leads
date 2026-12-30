@@ -106,5 +106,5 @@ document.head.append(Object.assign(document.createElement("style"),{textContent:
 .cseg{width:fit-content}.cif textarea{width:100%}.fl{margin:0;padding:0;list-style:none}.orr{padding:10px 0;border-top:1px solid var(--ln);display:grid;gap:6px}.orr:first-child{border-top:0;padding-top:0}.osg{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:240px}.osg i{height:3px;background:var(--ln)}.osg i.on{background:var(--t2)}.osg i.ok{background:var(--ok)}
 .fr{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--ln)}.fr time{font-variant-numeric:tabular-nums}.fd{padding:12px 0 6px}.fr .ok,.orr .ok{color:var(--ok)}
 @media(min-width:1200px){#agents.cols{grid-template-columns:minmax(0,1fr) 400px}#agents .ls{border-right:1px solid var(--ln)}}@media(min-width:1800px){#agents.cols{grid-template-columns:minmax(0,1fr) 460px}}`}));
-VIEW.agents=agentsView;window.agentPanel=agentPanel;window.paintAgent=paintPanel;window.feedView=feedView;window.orderRow=orderRow;
+window.pickStep=(id,p,n)=>{PK[id]=p+"/"+n;CF[id]=""};VIEW.agents=agentsView;window.agentPanel=agentPanel;window.paintAgent=paintPanel;window.feedView=feedView;window.orderRow=orderRow;
 }
