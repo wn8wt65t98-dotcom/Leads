@@ -28,3 +28,12 @@
 - `stats(leads)`: написано, ответили, доля, сделки, оплачено, по нишам; `opened`: null, если открытия не измеряются.
 - `importBackup(text)`: `{leads,settings}` или ошибка понятными словами; `exportBackup(leads,S)`: текст, который читают «Лиды».
 - `QUESTIONS`: анкета: `[{id,group,q,why,ex,need,long}]`; `ex` это образец, а не факт. `PHOTOS`: `[{id,t,how,need}]`; `aboutBlocks(me,S)`: `[{h,p}]` для страницы «Кто я», пустые ответы пропускаются.
+
+## Продажи: история, следующий шаг, причины
+- `history(l)`: хронология, новое сверху: `[{at,t,x}]` (`t` вид, `x` текст). Собирается из отметок (`added, askedAt, consent, wroteAt, followedAt, openedAt, repliedAt, calls, quote.sent, deal.pay, stAt`) и записей `l.ev:[{at,t,x}]`. Без отметки времени события нет: даты не выдумываем.
+- `note(l,t,x,now)`: лид с новой записью в `ev` (последние 200). Виды: `talk` договорённость, `promise` обещание, `price` цена, `doc` документ, `other`.
+- `next(l,now)`: `{what,at,late,own}` или null. Ручной шаг `l.next:{what,at}` важнее; иначе выводится из этапа. Null только у «оплачено», «отказ» и `stop`.
+- `REFUSE`: причины отказа: `[{id,t}]`; `refuse(l,id,text,S,now)`: `{lead,S}`, пишет `l.why:{id,text}`.
+- `quote.sent:[{at,total,items,edits,days,pp}]`: отправленные версии; `quote.edits`: круги правок, по умолчанию 2; `sendQuote(l,S,now)`: лид с новой версией и закреплёнными ценами.
+- `stats` дополнительно: `avg` средняя сделка, `due` ждём оплат, `offers` сумма последних отправленных расчётов без сделки, `why:[{t,n}]`, `sources:[{t,wrote,replied,deals}]`, `closeDays` медиана дней от первого сообщения до сделки или null, если сделок меньше трёх.
+- `twin(l,leads)`: уже имеющийся клиент с тем же телефоном, сайтом или названием и адресом, иначе null.
