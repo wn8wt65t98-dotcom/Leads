@@ -7,6 +7,7 @@ const mk=(g,t,n,o={},k=1)=>{const p=h.plan({goal:g,title:t,approve:false,...o});
 const a=mk(G,'Сайт автомобильного бренда',['req','research','concept','text','build','motion','auto']);h.start(a,['look','qa']);a.files=[{path:'work/auto/index.html',what:'главная'}];
 const b=h.plan({goal:'Исправь бледное название на Террасе, телефон боком',title:'Бледное название на Террасе',approve:true});
 const c=mk('Исправь слишком крупные заголовки в Қоңыр','Крупные заголовки в Қоңыр',['build','auto'],{},.43);h.start(c,['qa']);h.finish(c,'qa',{out:'Кнопка не нажимается на 360',verdict:'fix',tokens:28947,tools:11,ms:236400});c.limits.rework=1;h.start(c,['fix1']);h.finish(c,'fix1',{out:'Исправлено',tokens:17683,tools:9,ms:158700});h.start(c,['auto-1']);h.finish(c,'auto-1',{out:'Автопроверка чистая',verdict:'ok',ms:20000});h.start(c,['qa-2']);h.finish(c,'qa-2',{out:'Не принято',verdict:'fix',tokens:21318,tools:7,ms:171300});
+c.ask='Исправили один раз, но проверка снова нашла ошибки: кнопки, формы и сбои. Исправить ещё раз?';
 const n=Date.now(),D=864e5,LS=Core.DEF;a.lead='dem-auto';
 /* время шагов идёт подряд, проверки начались недавно */
 {let t=n-56*6e4;for(const x of a.nodes)if(x.status==='done'){x.t0=t;t+=x.ms;x.t1=t}for(const[id,m]of[['look',4],['qa',11]]){const x=a.nodes.find(x=>x.id===id);x.t0=n-m*6e4;for(const j of x.log)j.t=x.t0}}
