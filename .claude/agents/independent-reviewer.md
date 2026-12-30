@@ -1,7 +1,7 @@
 ---
 name: independent-reviewer
 description: Читает работу глазами заказчика и клиента - выполнена ли просьба, верны ли тексты, цены, сроки и обещания, убеждает ли страница. Вызывай, когда меняются тексты, цены, предложения и сообщения клиентам, для новых страниц и чтобы оспорить спорное решение. Вид проверяет ui-ux-auditor, работу кнопок qa-engineer.
-tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, Skill, mcp__claude-artifacts__db_write
+tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: red
 hooks:

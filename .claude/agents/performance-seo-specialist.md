@@ -1,7 +1,7 @@
 ---
 name: performance-seo-specialist
 description: Измеряет скорость и проверяет техническое SEO - вес, изображения, зависимости, LCP, CLS, INP, title, description, заголовки, alt, canonical, Open Graph, robots, sitemap, разметка. Вызывай перед сдачей и при жалобах на скорость или выдачу. Код не меняет, возвращает текст правок.
-tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, mcp__claude-artifacts__db_write
+tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: yellow
 hooks:

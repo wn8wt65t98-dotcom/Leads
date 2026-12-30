@@ -1,7 +1,7 @@
 ---
 name: animation-specialist
 description: Делает анимации и интерактивность - появление секций, переходы, наведение, сцены по прокрутке, микроанимации; чинит рывки и тяжёлое движение. Вызывай после того, как frontend-developer закончил вёрстку затронутых файлов. Не для простой смены цвета при наведении.
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, mcp__claude-artifacts__db_write
+tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: orange
 ---

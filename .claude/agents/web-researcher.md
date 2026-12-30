@@ -1,7 +1,7 @@
 ---
 name: web-researcher
 description: Исследует рынок, конкурентов, аудиторию и веб-референсы, возвращает отчёт со ссылками. Вызывай в начале нового сайта или редизайна и когда решению не хватает фактов о рынке. Качество кода и дизайна не оценивает.
-tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__claude-artifacts__db_write
+tools: Read, Grep, Glob, WebSearch, WebFetch, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: cyan
 ---
