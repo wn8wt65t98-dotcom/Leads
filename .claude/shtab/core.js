@@ -158,8 +158,10 @@ function demoUrl(l,S,base){ S=conf(S);
 const webUrl=v=>{ const u=str(v,300); return /^https?:\/\//i.test(u)?u:"" };
 const worksUrl=S=>webUrl(conf(S).port)||PORT;
 function portUrl(l,S){ return webUrl(conf(S).about)||worksUrl(S) }
-/* стартовая цена обещана первым трём: после трёх сделок её больше не предлагаем */
-function withStart(S,leads){ const n=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(l=>l&&["в работе","оплачено"].includes(l.status)).length;
+/* стартовая цена обещана первым трём: после трёх сделок её больше не предлагаем, у самих трёх она остаётся */
+function withStart(S,leads,l){
+  const at=x=>Math.min(...["в работе","оплачено"].map(k=>+((x.stAt||{})[k])||Infinity)), mine=l&&["в работе","оплачено"].includes(l.status)?at(l):Infinity;
+  const n=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(x=>x&&["в работе","оплачено"].includes(x.status)&&!(l&&x.id===l.id)&&(mine===Infinity||at(x)<mine)).length;
   return n>=3?Object.assign({},conf(S),{start:""}):conf(S) }
 /* номер для WhatsApp: из поля WhatsApp любой, из телефона только не городской */
 function waNumber(l){
@@ -172,7 +174,7 @@ function waUrl(l,text){ const n=waNumber(l); return n?`https://wa.me/${n}`+(text
 
 /* ---------- расчёт, сделка, документы, анкета клиента ---------- */
 function services(l,S){ S=conf(S); const pr=(l.quote&&l.quote.pr)||{};
-  return DEMO.SVC(tplOf(l).m).map(([k,t,d,days])=>({k,t,d,price:pr[k]!=null?priceNum(pr[k]):priceNum(S[k]),days})) }
+  return DEMO.SVC(tplOf(l).m).map(([k,t,d,days])=>({k,t,d,price:priceNum(pr[k]!=null?pr[k]:k==="site_card"&&S.start?S.start:S[k]),days})) }
 function keyOf(k){ k=String(k||"").toLowerCase(); return k.includes("визитка")||k.includes("мини-сайт")?"site_card":k.includes("лендинг")?"landing":k.includes("сайт")?"site_full":k.includes("бот")||k.includes("автоответчик")?"bot":k.includes("калькулятор")?"calculator":k.includes("автоматизац")?"automation":"" }
 function selOf(l){
   if(l.quote&&Array.isArray(l.quote.sel)) return l.quote.sel;
@@ -185,7 +187,8 @@ function quote(l,S){ S=conf(S);
   const sel=selOf(l), items=services(l,S).map(({k,t,price,days})=>({k,t,price,days,on:sel.includes(k)})), on=items.filter(x=>x.on);
   const total=on.reduce((s,x)=>s+x.price,0), days=on.reduce((s,x)=>s+x.days,0), pp=ppOf(l);
   const url=link(l,S,{...common(l,S),g:gapCode(l),e:DEMO.today()+DEMO.TTL,q:on.map(x=>[x.k,x.price]),pp:pp===50?0:pp});
-  const text=on.length?`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
+  const card=on.find(x=>x.k==="site_card"), full=priceNum(S.site_card), cut=card&&S.start&&card.price===priceNum(S.start)&&full>card.price?`\nЦена сайта-визитки для первых трёх компаний: ${fmtT(card.price)} вместо ${fmtT(full)}.`:"";
+  const text=on.length?`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.${cut}\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
   return {items,total,days,text,url};
 }
 function deal(l){ const sum=Math.max(0,+(l.deal&&l.deal.sum)||0), paid=paidOf(l); return {sum,paid,left:Math.max(0,sum-paid),pre:preOf(l,sum)} }
