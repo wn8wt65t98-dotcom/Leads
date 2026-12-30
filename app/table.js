@@ -26,10 +26,12 @@ function pop(a,title,fn,right){
   if(phone()){w.sheet(title,()=>0,()=>{const b=w.el("div","stk2 popb");const re=()=>b.replaceChildren(...[fn(re,()=>w.unlay())].flat().filter(Boolean));re();return b});return}
   const same=P&&P.a.dataset.k&&P.a.dataset.k===a.dataset.k;shut(false);if(same)return;
   const d=w.el("div","pop");w.at(d,{role:"dialog","aria-label":title});const re=()=>{const f=document.activeElement,k=d.contains(f)?f.dataset.k||f.id:"";d.replaceChildren(...[fn(re,shut)].flat().filter(Boolean));if(k){const e=[...d.querySelectorAll("button,input,select")].find(x=>(x.dataset.k||x.id)===k);if(e)e.focus()}place()};
-  document.body.append(d);P={d,a,r:a.getBoundingClientRect(),right};re();const f=d.querySelector("input:not([type=checkbox]),select,button");if(f)f.focus();
+  document.body.append(d);P={d,a,r:a.getBoundingClientRect(),right};re();const f=d.querySelector("input:not([type=checkbox]):not(:disabled),select:not(:disabled),button:not(:disabled)");if(f)f.focus();
 }
 addEventListener("pointerdown",e=>{if(P&&!P.d.contains(e.target)&&!(e.target.closest&&e.target.closest("button")===P.a))shut(false)},true);
 addEventListener("keydown",e=>{if(!P)return;if(e.key==="Escape"){e.preventDefault();e.stopPropagation();shut()}else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&P.d.contains(e.target)&&e.target.tagName==="BUTTON"){const b=[...P.d.querySelectorAll("button:not(:disabled)")],i=b.indexOf(e.target)+(e.key==="ArrowDown"?1:-1);if(b[i]){e.preventDefault();b[i].focus()}}},true);
+/* клавиша Tab увела фокус из окна: оно закрывается */
+addEventListener("focusin",e=>{if(P&&!P.d.contains(e.target)&&e.target!==P.a)shut(false)});
 addEventListener("resize",()=>shut(false));addEventListener("hashchange",()=>shut(false));
 
 /* ---------- строки ---------- */
