@@ -18,7 +18,7 @@ h=one(h,'<script src="profiles.js">','<script src="data.js"></script>\n<script s
 h=one(h,'new URL("demo.html"','new URL("../demo.html"');
 h=one(h,'</style>\n</head>',`/* полоса демо */
 html{padding-top:30px;background:var(--on)}#demo{position:fixed;z-index:20;inset:0 0 auto;height:30px;padding:0 12px;font-size:13px;line-height:30px;text-align:center;background:var(--on);color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:900px){.chat{top:calc(var(--top) + 30px)}}
+@media(max-width:1199px){.chat{top:calc(var(--top) + 30px)}body{height:calc(100dvh - 30px)}.fs .fnd{top:30px}}
 </style>
 <meta name="robots" content="noindex">
 </head>`);
