@@ -67,8 +67,12 @@ function classify(goal) {
     : has(t, W("(?:чат-?|телеграм-?|telegram-?)?бот(?:а|у|ом|е|ы|ов|ам|ами|ах)?|bot")) || has(t, B("автоответ|уведомлен")) || has(t, /заявк.{0,40}(приход|присыл|telegram|телеграм)|(приход|присыл|telegram|телеграм).{0,40}заявк/) ? "bot"
     : has(t, B("коммерческ|предложени")) ? "client"
     : has(t, B("перевед|перевест|перевод|казахск|перепи|текст|заголов")) ? "text" : has(t, B("узнай|исслед|сравни|сколько стоит|конкурент|найди")) ? "research" : "page";
-  const mode = type === "website" ? (t.length > 90 || has(t, /премиальн|уникальн|полноценн|сложн|анимац/) ? "deep" : "standard") : type === "page" ? "standard" : t.length > 260 ? "standard" : "quick";
-  return { type, mode };
+  return { type, mode: depth(type, t) };
+}
+/* глубина по виду задачи: вид мог выбрать владелец, а не classify */
+function depth(type, goal) {
+  const t = String(goal).toLowerCase().trim();
+  return type === "website" ? (t.length > 90 || has(t, /премиальн|уникальн|полноценн|сложн|анимац/) ? "deep" : "standard") : type === "page" ? "standard" : t.length > 260 ? "standard" : "quick";
 }
 const now = () => Date.now();
 const route = (agent, mode, set) => agent === "lead" ? "" : MODELS.includes(set?.models?.[agent]) ? set.models[agent] : ROUTE[agent].split(" ")[MI[mode]];
@@ -76,7 +80,7 @@ function plan(p, set = {}) {
   if (!String(p.goal || "").trim()) throw Error("Нет цели проекта (goal)");
   const c = classify(p.goal);
   p.type = PLANS[p.type] ? p.type : c.type;
-  p.asked = p.mode || set.mode || "auto"; p.mode = MI[p.asked] === undefined ? c.mode : p.asked;
+  p.asked = p.mode || set.mode || "auto"; p.mode = MI[p.asked] === undefined ? depth(p.type, p.goal) : p.asked;
   const keep = PLANS[p.type].filter(s => MI[s.from] <= MI[p.mode]), ids = new Set(keep.map(s => s.id)), all = Object.fromEntries(PLANS[p.type].map(s => [s.id, s]));
   /* шаг выпал из режима: его зависимости переходят к следующему */
   const up = d => ids.has(d) ? [d] : all[d].deps.flatMap(up);
@@ -173,7 +177,7 @@ function brief(p, id, memory = [], o = {}) {
   norm(p);
   const list = v => [].concat(v || []).flatMap(x => String(x).split(",")).map(x => x.trim()).filter(Boolean), write = list(o.write), commit = String([].concat(o.commit || "").pop()).trim();
   const n = by(p, id), was = n.prev && p.nodes.find(x => x.id === n.prev), w = words(p.goal + " " + n.title + " " + n.desc);
-  const mem = memory.map(m => m.data || m).map(m => [m, [...words(m.text)].filter(x => w.has(x)).length + (m.kind === "rule" ? 9 : 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const mem = memory.map(m => m.data || m).map(m => [m, [...words(m.text)].filter(x => w.has(x)).length + (m.kind === "rule" ? 9 : 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).filter((x, i, l) => x[0].kind === "rule" || i < 6 + l.filter(y => y[0].kind === "rule").length);
   return [`Проект: ${p.title || p.goal.slice(0, 80)}`, `Просьба владельца дословно: ${p.goal}`, `Твой шаг: ${n.title}`, n.desc && `Уточнение: ${n.desc}`, `Вернуть: ${n.want}`,
     commit && `Коммит: ${commit}${n.kind === "check" ? ". Проверяй его, а не рабочую папку" : ""}`, write.length && `Менять можно только эти файлы: ${write.join(", ")}`,
     was && `Твои прошлые замечания, проверь каждое: ${was.out}`, was && p.nodes.filter(x => isFix(x) && x.deps.includes(was.id) && x.out).map(x => `Что исправлено: ${x.out}`).join("\n"),
