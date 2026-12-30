@@ -1,0 +1,17 @@
+/* демо с данными, которые строит настоящий движок */
+const h=require('../tools/hq.cjs'),fs=require('fs');
+const G='Создай премиальный сайт для автомобильного бренда с уникальным дизайном, анимациями и формой записи на тест-драйв';
+const mk=(g,t,n,o={})=>{const p=h.plan({goal:g,title:t,approve:false,...o});for(const id of n){h.start(p,[id]);h.finish(p,id,{out:'Итог шага «'+id+'»: сделано и проверено.',tokens:id==='req'||id==='auto'?0:41263,tools:9,ms:72000})}return p};
+const a=mk(G,'Сайт автомобильного бренда',['req','research','concept','text','build','motion','auto']);h.start(a,['look','qa']);a.files=[{path:'work/auto/index.html',what:'главная'}];
+const b=h.plan({goal:'Исправь бледное название на Террасе, телефон боком',title:'Бледное название на Террасе',approve:true});
+const c=mk('Исправь слишком крупные заголовки в Қоңыр','Крупные заголовки в Қоңыр',['build','auto']);h.start(c,['qa']);h.finish(c,'qa',{out:'Кнопка не нажимается на 360',verdict:'fix',tokens:30100,tools:6,ms:50000});c.limits.rework=1;h.start(c,['fix1']);h.finish(c,'fix1',{out:'Исправлено',tokens:22000,tools:8,ms:40000});h.start(c,['qa-2']);h.finish(c,'qa-2',{out:'Не принято',verdict:'fix',tokens:20000,tools:5,ms:30000});
+const n=Date.now(),S={projects:{a,b,c},memory:{m1:{text:'Владелец смотрит сайт на широком низком окне, около 2000×775',kind:'rule',at:n}},settings:{},
+agents:{'qa-engineer':{status:'working',task:'Проверяю форму записи',steps:['Открыл страницу','Проверяю пустую форму'],at:n-3e5},'ui-ux-auditor':{status:'ask',task:'Оставить тёмный фон в подвале?',options:['Оставить','Убрать'],at:n-6e5},'frontend-developer':{status:'done',task:'Собрал страницу',result:'Готово',at:n-1e6}},
+log:{a:{at:n-4e6,agent:'frontend-developer',text:'Собрал страницу <img src=x onerror=window.X=1>'},b:{at:n-9e7,agent:'lead',text:'План готов'}},chat:{a:{from:'claude',text:'Привет. <b>План</b> готов. Запускать?',options:['Да','Позже'],at:n-5e6}}};
+process.chdir(__dirname);fs.writeFileSync('mock.js',`{const S=${JSON.stringify(S).replace(/</g,'\\u003c')};
+const subs=[];const mk=(c,q={})=>({orderBy:(f,d)=>mk(c,{...q,f,d}),limit:n=>mk(c,q),add:async v=>{S[c]['n'+Math.random().toString(36).slice(2)]=v;fire()},doc:i=>{i=i||'n'+Math.random().toString(36).slice(2);return{id:i,set:async v=>{S[c][i]=v;fire()},update:async v=>{if(!S[c][i])throw{code:'not_found'};S[c][i]={...S[c][i],...v};fire()},delete:async()=>{delete S[c][i];fire()},onSnapshot:cb=>{const f=()=>cb({exists:!!S[c][i],data:()=>S[c][i],metadata:{fromCache:false}});subs.push(f);setTimeout(f,20)}}},onSnapshot:cb=>{const f=()=>{let d=Object.entries(S[c]).map(([id,v])=>({id,data:()=>Object.freeze({...v})}));if(q.f)d.sort((a,b)=>(a.data()[q.f]-b.data()[q.f])*(q.d==='desc'?-1:1));cb({docs:d,metadata:{fromCache:false}})};subs.push(f);setTimeout(f,20)}});
+const fire=()=>subs.forEach(f=>f());window.S=S;window.sent=[];window.fire=fire;window.MODE='up';
+const db={collection:c=>mk(c),doc:p=>{const[c,i]=p.split('/');return mk(c).doc(i)}};
+const cm={anchorFor:async()=>({path:'f',x:0,y:0}),canSendToClaude:async()=>MODE==='down'?'no_session':'available',sendToClaude:async t=>{if(MODE==='down')throw{code:'claude_unavailable'};sent.push(t);return{threadId:'T1',commentId:'c'}}};
+window.claude={use:async n=>n==='db'?db:n==='comments'?cm:null}}`);
+const s=fs.readFileSync('index.html','utf8');fs.writeFileSync('demo.html',s.replace('<script>\n{',()=>'<script>'+fs.readFileSync('mock.js','utf8')+'</script>\n<script>\n{'));
