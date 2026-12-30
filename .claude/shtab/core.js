@@ -18,8 +18,7 @@ const STATUSES=["не связывались","написал","ответили
 const STAGES=["Найден","Написал","Ответили","Демо","В работе","Оплачено"];
 const HIGH=["dental","realty","hotel","legal","furniture"], MID=["auto","beauty","food","fitness","education"];
 const BASE="https://wn8wt65t98-dotcom.github.io/Leads/demo.html", PORT="https://wn8wt65t98-dotcom.github.io/Leads/work/";
-const PORT_AT={auto:"okto",repair:"okto",food:"qonyr",bakery:"qonyr",dental:"sabyr",beauty:"sabyr",fitness:"sabyr",pets:"sabyr",education:"sabyr",flowers:"dala",furniture:"dala",realty:"terrace",hotel:"terrace"};
-const DEF={city:"Алматы",name:"Юрий",role:"Разработка сайтов и Telegram-ботов",phone:"",tg:"",email:"",key:"",port:PORT,start:"",
+const DEF={city:"Алматы",name:"Юрий",role:"Разработка сайтов и Telegram-ботов",phone:"",tg:"",email:"",key:"",port:PORT,about:"",start:"10 000 ₸",
   site_card:"от 50 000 ₸",landing:"от 80 000 ₸",site_full:"от 150 000 ₸",bot:"от 60 000 ₸",calculator:"от 40 000 ₸",automation:"от 30 000 ₸",
   legal:"",iin:"",kaspi:"",bank:"",niches:["beauty","auto"],goal:"15"};
 const DAY=864e5;
@@ -112,10 +111,22 @@ function newDeal(l,S){ /* меняет только копии из setStatus */
   if(!Array.isArray(l.deal.pay)) l.deal.pay=[];
   if(!l.deal.no){ S.docNo=(+S.docNo||0)+1; l.deal.no=S.docNo }
 }
+/* платёж, который добавил сам этап «оплачено», уходит вместе с этапом */
+function dropAuto(l){ if(l.deal&&Array.isArray(l.deal.pay)){ l.deal.pay=l.deal.pay.filter(p=>!(p&&p.auto===true)); if(!l.deal.pay.length&&l.stAt) delete l.stAt["оплата"] } }
+/* отменить последнюю оплату; появился остаток на этапе «оплачено», клиент возвращается «в работу» */
+function undoPay(lead){
+  const l=clone(lead); if(!l.deal||!Array.isArray(l.deal.pay)||!l.deal.pay.length) return l;
+  l.deal.pay.pop(); if(!l.deal.pay.length&&l.stAt) delete l.stAt["оплата"];
+  return l.status==="оплачено"&&deal(l).left>0?setStatus(l,"в работе",{}).lead:l;
+}
+/* напоминание одно: черновик ушёл три дня назад или раньше, клиент молчит */
+const remindable=(l,now)=>!!l&&!l.stop&&["написал","демо"].includes(l.status)&&sentDemo(l)&&!l.followedAt&&(now||Date.now())-l.wroteAt>=3*DAY;
 function setStatus(lead,st,S0,now){
   now=now||Date.now(); const l=clone(lead), S=clone(S0)||{}, was=l.status||STATUSES[0];
   if(!STATUSES.includes(st)) return {lead:l,S};
-  l.status=st; l.stAt=l.stAt||{}; if(!l.stAt[st]) l.stAt[st]=now;
+  l.status=st; l.stAt=l.stAt||{};
+  if(!l.stAt[st]||st==="ответили") l.stAt[st]=now; /* каждый новый ответ клиента снова ждёт реакции */
+  if(was==="оплачено"&&st!=="оплачено") dropAuto(l);
   if(st==="написал"){
     if(!l.wroteAt&&(!l.askedAt||l.consent===true)) l.wroteAt=now;
     if(was===STATUSES[0]){ const d=Object.assign({},S.daily), k=dayKey(now); d[k]=(d[k]||0)+1;
@@ -123,7 +134,7 @@ function setStatus(lead,st,S0,now){
       S.daily=Object.fromEntries(Object.keys(d).sort((a,b)=>at(b)-at(a)).slice(0,60).map(x=>[x,d[x]])) }
   }
   if(st==="в работе"||st==="оплачено") newDeal(l,S);
-  if(st==="оплачено"){ const left=(+l.deal.sum||0)-paidOf(l); if(left>0) l.deal.pay.push({at:now,a:left}); if(!l.stAt["оплата"]) l.stAt["оплата"]=now }
+  if(st==="оплачено"){ const left=(+l.deal.sum||0)-paidOf(l); if(left>0) l.deal.pay.push({at:now,a:left,auto:true}); if(!l.stAt["оплата"]) l.stAt["оплата"]=now }
   if(["отказ","в работе","оплачено"].includes(st)) delete l.callBackAt;
   return {lead:l,S};
 }
@@ -143,7 +154,13 @@ const gapCode=l=>DEMO.gapsToCode(gapsOf(l).filter(g=>g!=="no_site"||l.checked===
 const contactsOf=l=>({p:str(l.phone,60),a:str(l.address,160),ig:str(l.instagram,120),h:str(l.opening_hours,80)});
 function demoUrl(l,S,base){ S=conf(S);
   return link(l,S,{...common(l,S),...contactsOf(l),ll:+l.lat&&+l.lon?(+l.lat).toFixed(5)+","+(+l.lon).toFixed(5):"",g:gapCode(l),e:DEMO.today()+DEMO.TTL},base) }
-function portUrl(l,S){ const u=str(conf(S).port,300), ok=/^https?:\/\//i.test(u)?u:PORT, a=PORT_AT[nicheOf(l||{})]; return a&&ok===PORT?ok+"#"+a:ok }
+/* ссылка «обо мне»: страница «Кто я», если она есть, иначе портфолио, там сверху представление */
+const webUrl=v=>{ const u=str(v,300); return /^https?:\/\//i.test(u)?u:"" };
+const worksUrl=S=>webUrl(conf(S).port)||PORT;
+function portUrl(l,S){ return webUrl(conf(S).about)||worksUrl(S) }
+/* стартовая цена обещана первым трём: после трёх сделок её больше не предлагаем */
+function withStart(S,leads){ const n=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(l=>l&&["в работе","оплачено"].includes(l.status)).length;
+  return n>=3?Object.assign({},conf(S),{start:""}):conf(S) }
 /* номер для WhatsApp: из поля WhatsApp любой, из телефона только не городской */
 function waNumber(l){
   const norm=p=>{ let d=p.replace(/\D/g,""); if(d.length===11&&d[0]==="8") d="7"+d.slice(1); if(d.length===10) d="7"+d; return d.length>=11&&d.length<=15?d:"" };
@@ -189,20 +206,20 @@ function brief(l,S){ S=conf(S); const url=link(l,S,{...common(l,S),...contactsOf
 function messages(l,S0,me){
   const S=conf(S0), n=quo(l.name), hi=`Здравствуйте! Я ${myName(S,me)}, делаю сайты${inCity(S.city)}.`, demo=demoUrl(l,S), port=portUrl(l,S);
   const start=money(S.start), full=money(S.site_card||DEF.site_card), site=l.checked===true&&!l.website;
-  const who=`Кто я и примеры сайтов: ${port}`;
+  const who=`Обо мне и примеры сайтов: ${port}`;
   /* без ключа уведомлений демо никуда не отправляет заявку, обещать обратное нельзя */
-  const trial=signed(S)?"Можно оставить пробную заявку: пока она придёт мне, а не вам.":"Форму заявки можно попробовать: сейчас она ничего не отправляет.";
-  const ask=`${hi} Подготовил черновик сайта для ${n}. Сначала показываю его бесплатно, потом говорим о цене. Можно прислать ссылку? Если не нужно, напишите «нет», больше не побеспокою.\n${who}`;
-  const first=`${hi} ${site?`Не нашёл сайта у ${n} и сделал черновик:`:`Сделал черновик сайта для ${n}:`}\n${demo}\n\nСначала показываю черновик, потом говорим о цене. Услуги и цены в нём для примера. ${trial}\n\n${who}\n\nПригодился бы вам такой сайт? Если нет, напишите «нет», больше не побеспокою.`;
-  const follow=`Добрый день! Это ${myName(S,me)}, присылал черновик сайта для ${n}: ${demo}\nЧто бы вы в нём поменяли? Если сайт не нужен, можно не отвечать, больше не напишу.`;
-  const interest=start?`Первым трём компаниям делаю сайт-визитку за ${start}, полная цена ${full}. Взамен прошу разрешение показать сайт в портфолио. Домен (адрес сайта) и хостинг (место, где он работает) оплачиваются отдельно. Пришлёте список услуг с ценами?`
-    :`Сайт-визитка стоит ${full}. Домен (адрес сайта) и хостинг (место, где он работает) оплачиваются отдельно. Пришлёте список услуг с ценами? По нему назову точную цену и срок.`;
+  const trial=signed(S)?"Заявки с него пока приходят мне.":"Заявки он пока не отправляет.";
+  const ask=`${hi} Собрал черновик сайта для ${n}, посмотреть можно бесплатно. Прислать ссылку? Если не нужно, больше не напишу.\n${who}`;
+  const first=`${hi} ${site?`Не нашёл сайта у ${n} и сделал черновик:`:`Сделал черновик сайта для ${n}:`}\n${demo}\n\nУслуги и цены в нём для примера, заменю на ваши. ${trial} Что бы вы поменяли?\n\n${who}\n\nЕсли не нужно, напишите «нет», больше не побеспокою.`;
+  const follow=`Добрый день! Это ${myName(S,me)}, присылал черновик сайта для ${n}: ${demo}\nЧто бы вы в нём поменяли? Если сайт не нужен, можно не отвечать, больше не напишу.\n${who}`;
+  const interest=start?`Первым трём компаниям делаю сайт-визитку за ${start}, полная цена ${full}. Взамен прошу разрешение показать сайт в портфолио. Домен (адрес сайта) и хостинг (место, где он работает) оплачиваются отдельно. Пришлёте список услуг с ценами?\n${who}`
+    :`Сайт-визитка стоит ${full}. Домен (адрес сайта) и хостинг (место, где он работает) оплачиваются отдельно. Пришлёте список услуг с ценами? По нему назову точную цену и срок.\n${who}`;
   const objections=[
     {t:"Дорого",x:`Понимаю. Можно начать с одной страницы: услуги, цены, контакты и кнопка WhatsApp${full?`, ${start?`сейчас ${start}`:full}`:""}. Остальное добавим потом, если понадобится. Какая сумма была бы для вас удобной?`},
     {t:"Это ИИ сделал?",x:"Да, черновик собирал с помощью ИИ. Проверяю его и отвечаю за результат я сам. Тексты, цены и фото в готовом сайте будут ваши."},
     {t:"Почему так дёшево?",x:start?`Мне нужны первые работы в портфолио, поэтому первым трём компаниям делаю сайт-визитку за ${start}. Взамен прошу разрешение показать готовый сайт как пример. Полная цена ${full}. Домен и хостинг отдельно.`
       :"Работаю один, а часть работы ускоряет ИИ. Проверяю всё и отвечаю за результат сам. Домен и хостинг отдельно."},
-    {t:"Пришлите портфолио",x:`Вот примеры: ${port}\nСкажу сразу: компании в них придуманы, это не заказы клиентов. По ним видно, как я делаю сайты. Черновик для ${n} я собрал отдельно: ${demo}`},
+    {t:"Пришлите портфолио",x:`Вот примеры: ${worksUrl(S)}\nСкажу сразу: компании в них придуманы, это не заказы клиентов. По ним видно, как я делаю сайты. Черновик для ${n} я собрал отдельно: ${demo}`},
     {t:"Сайт нам не нужен, есть Instagram",x:"Instagram оставляйте, сайт его не заменяет. Ссылку на сайт ставят в профиль: там сразу видны услуги, цены и адрес, не нужно листать публикации. Если клиентам и так всё понятно, сайт может и не понадобиться. О чём вас чаще всего спрашивают в директе?"},
     {t:"Я подумаю",x:`Конечно, спешить некуда. Черновик будет открываться ещё две недели: ${demo}\nЕсли появятся вопросы, напишите сюда. Сам напоминать не буду.`}
   ];
@@ -213,9 +230,9 @@ function callScript(l,S,me,x){
   return [
     {who:"Я",text:`Здравствуйте! Меня зовут ${myName(S,me)}, делаю сайты${inCity(S.city)}. ${l.name?`Это ${n}? `:""}Подскажите, с кем можно минуту поговорить о сайте?`},
     {who:"Я",text:`${l.checked===true&&!l.website?`Искал ваш сайт и не нашёл. `:""}Подготовил для вас черновик. Сначала показываю его бесплатно, потом говорим о цене. Как у вас сейчас принимают ${area}?`},
-    {who:"Подсказка",text:"Дайте ответить и запишите главное словами клиента. Не спорьте и не перебивайте."},
+    {who:"Подсказка",text:"Дай ответить и запиши главное словами клиента. Не спорь и не перебивай."},
     {who:"Я",text:"Можно прислать ссылку на черновик в WhatsApp на этот номер? Посмотрите, когда будет время."},
-    {who:"Подсказка",text:"Согласились: отметьте разрешение и сразу отправьте первое сообщение. Отказались: поблагодарите и отметьте «Не писать»."},
+    {who:"Подсказка",text:"Согласились: нажми «Согласен посмотреть» и сразу отправь демо. Отказались: поблагодари и нажми «Не подходит»."},
     {who:"Клиент: «Сколько стоит?»",text:x.start?`Первым трём компаниям делаю сайт-визитку за ${x.start}, полная цена ${x.full}. Взамен прошу разрешение показать сайт в портфолио. Домен и хостинг отдельно.`:`Сайт-визитка ${x.full}, домен и хостинг отдельно. Точную цену назову по списку услуг.`},
     {who:"Клиент: «Откуда у вас номер?»",text:src==="CSV"||src==="вручную"||!src?"Из открытых данных компании. Если неудобно, больше не позвоню.":`Из карточки компании, источник: ${src}. Если неудобно, больше не позвоню.`},
     {who:"Клиент: «Не нужно»",text:"Понял, спасибо за ответ. Больше не побеспокою."}
@@ -230,14 +247,17 @@ function queue(leads,S,now){
   const seen=l=>Math.max(l.openedAt||0,l.quoteOpenedAt||0,l.formAt||0);
   const dueT=l=>new Date(l.deal.due+"T23:59").getTime();
   const allowed=l=>l.consent===true&&early(l)&&!sentDemo(l);
+  /* ответ клиента ждёт, пока repliedAt не новее его */
+  const wants=l=>!!l.acceptAt&&l.acceptAt>=(l.repliedAt||0)&&(early(l)||st(l)==="ответили");
+  const waits=l=>wants(l)||(st(l)==="ответили"&&!((l.repliedAt||0)>((l.stAt&&l.stAt["ответили"])||0)))||allowed(l);
   const add=(id,title,items,reason)=>{ items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
   add("call","Перезвонить",list.filter(l=>l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l))).sort((a,b)=>a.callBackAt-b.callBackAt),
     l=>`Договаривались на ${fmtDate(l.callBackAt)}`);
-  add("answered","Ответили",list.filter(l=>st(l)==="ответили"||(l.acceptAt&&early(l))||allowed(l)).sort((a,b)=>(b.acceptAt||0)-(a.acceptAt||0)||(b.score||0)-(a.score||0)),
-    l=>l.acceptAt?"Хотят обсудить расчёт":allowed(l)?"Разрешили прислать черновик":"Ждут твоего ответа");
+  add("answered","Ответили",list.filter(waits).sort((a,b)=>(b.acceptAt||0)-(a.acceptAt||0)||(b.score||0)-(a.score||0)),
+    l=>wants(l)?"Хотят обсудить расчёт":allowed(l)?"Разрешили прислать черновик":"Ждут твоего ответа");
   add("opened","Открыли демо",list.filter(l=>early(l)&&seen(l)>(l.followedAt||0)).sort((a,b)=>seen(b)-seen(a)),
     l=>(l.formAt?"Попробовали форму ":(l.quoteOpenedAt||0)>(l.openedAt||0)?"Смотрели расчёт ":"Смотрели черновик ")+ago(seen(l),now));
-  add("remind","Напомнить",list.filter(l=>st(l)==="написал"&&sentDemo(l)&&!l.followedAt&&now-l.wroteAt>=3*DAY).sort((a,b)=>a.wroteAt-b.wroteAt),
+  add("remind","Напомнить",list.filter(l=>remindable(l,now)).sort((a,b)=>a.wroteAt-b.wroteAt),
     l=>`Черновик отправлен ${ago(l.wroteAt,now)}, ответа нет`);
   add("due","Сдать скоро",list.filter(l=>st(l)==="в работе"&&l.deal&&l.deal.due&&dueT(l)-now<3*DAY).sort((a,b)=>dueT(a)-dueT(b)),
     l=>(dueT(l)<now?"Просрочено, срок был ":"Сдать до ")+fmtDate(dueT(l)));
@@ -253,7 +273,7 @@ function stats(leads){
     return {wrote:w.length,replied:r,rate:w.length?Math.round(r/w.length*100):0,deals:d.length,paid:a.reduce((s,l)=>s+paidOf(l),0)} };
   const byNiche=Object.keys(NICHES).map(k=>({niche:k,name:NICHES[k].name.split(",")[0],...count(list.filter(l=>nicheOf(l)===k))}))
     .filter(x=>x.wrote).sort((a,b)=>(b.wrote>=5)-(a.wrote>=5)||b.rate-a.rate||b.wrote-a.wrote);
-  return {total:list.length,...count(list),opened:list.filter(l=>l.openedAt).length,
+  return {total:list.length,...count(list),opened:list.some(l=>l.openedAt)?list.filter(l=>l.openedAt).length:null,
     left:list.filter(l=>l.status!=="отказ").reduce((s,l)=>s+deal(l).left,0),byNiche};
 }
 
@@ -261,9 +281,9 @@ function stats(leads){
 const LETTERS=["body","short","subject"];
 function importBackup(text){
   text=String(text||"").replace(/^\uFEFF/,"").trim();
-  if(!text) throw new Error("Копия пустая. Вставьте текст или выберите файл из «Лидов».");
-  if(text.length>2e7) throw new Error("Файл слишком большой для копии «Лидов».");
-  let d; try{ d=JSON.parse(text) }catch{ throw new Error("Это не копия «Лидов»: текст обрезан или файл другой.") }
+  if(!text) throw new Error("Здесь пусто. Вставь весь текст копии целиком.");
+  if(text.length>2e7) throw new Error("Текст слишком большой для копии «Лидов».");
+  let d; try{ d=JSON.parse(text) }catch{ throw new Error("Это не копия «Лидов», или текст обрезан. Вставь весь текст копии целиком.") }
   if(!isObj(d)||!Array.isArray(d.leads)) throw new Error("В копии нет списка компаний.");
   const map=new Map(), busy=new Map();
   for(const x of d.leads){
@@ -297,21 +317,22 @@ function exportCsv(leads){
 
 /* ---------- анкета владельца ---------- */
 const Q=(id,group,q,why,ex,need,long)=>({id,group,q,why,ex,need,long});
+/* ex: образец ответа, а не факт о Юрии; интерфейс так и подписывает */
 const QUESTIONS=[
-  Q("name","Кто я","Как тебя представить клиенту?","Клиент видит, что пишет человек, а не рассылка","Имя или имя и фамилия",true,false),
-  Q("line","Кто я","Чем ты занимаешься, одной фразой?","За пару секунд понятно, к кому обратились","Делаю [что] для [кого] в [каком городе]",true,false),
-  Q("why","Кто я","Почему присылаешь черновик до разговора о цене?","Объясняет, почему ты пишешь первым и что это ни к чему не обязывает","Сначала показываю черновик, потому что [причина]",true,true),
-  Q("before","Кто я","Какая работа была до сайтов?","Настоящий опыт из другого дела вызывает доверие. Не было, пропусти","[Работа или учёба], оттуда умею [что]",false,true),
-  Q("self","Как работаю","Что делаешь лично ты, а что делает ИИ?","Клиент всё равно спросит, честный ответ снимает вопрос","Сам делаю [что], ИИ помогает с [чем], проверяю [что]",true,true),
-  Q("fav","Как работаю","Какой пример из портфолио тебе нравится больше всего и почему?","Показывает твой вкус и на что ты обращаешь внимание","[Название], потому что [одна деталь]",false,true),
-  Q("niches","Как работаю","Какие сферы знаешь изнутри?","Владельцу проще с тем, кто понимает его дело","[Сфера]: работал, был клиентом или помогал [кому]",false,true),
-  Q("no","Как работаю","За что не возьмёшься?","Честный отказ вызывает больше доверия, чем «делаю всё»","[Какая работа], потому что [причина]",true,true),
-  Q("hours","Условия","Где и в какие часы отвечаешь клиентам?","Клиент знает, когда ждать ответа","[WhatsApp или Telegram], [дни] с [часа] до [часа]",true,false),
-  Q("langs","Условия","На каких языках общаешься и делаешь сайты?","Клиенту важно, поймут ли его и его покупателей","Общаюсь на [языки], сайт делаю на [языки]",true,false),
-  Q("meet","Условия","Можешь встретиться лично?","Некоторым владельцам важно увидеть человека","[Да или нет], [где встречаюсь или как созваниваюсь]",false,false),
-  Q("fail","Условия","Что делаешь, если вышла ошибка или срок сорвался?","Главный страх клиента: заплатить и остаться без сайта","Не успел: [что делаю]. Ошибся: [что исправляю и за сколько дней]",true,true),
-  Q("start","Условия","Какая стартовая цена и до какой даты?","Понятное условие легче принять, чем скидку без срока","[Сумма] для первых [число] компаний до [дата]",true,false),
-  Q("legal","Условия","Как оформляешь договор и оплату?","Клиент понимает, кому платит и какие получит документы","Работаю как [ИП или другой статус], договор отправляю [как], оплату принимаю [как]",true,true)
+  Q("name","Кто я","Как тебя представить клиенту?","Клиент видит, что пишет человек, а не рассылка","Юрий",true,false),
+  Q("line","Кто я","Чем ты занимаешься, одной фразой?","За пару секунд понятно, к кому обратились","Делаю сайты для небольших компаний в Алматы: салонов, кафе, автосервисов",true,false),
+  Q("why","Кто я","Почему присылаешь черновик до разговора о цене?","Объясняет, почему ты пишешь первым и что это ни к чему не обязывает","По описанию решить трудно. Проще увидеть свой будущий сайт и сказать, что в нём не так",true,true),
+  Q("before","Кто я","Какая работа была до сайтов?","Настоящий опыт из другого дела вызывает доверие. Не было, пропусти","Три года принимал заказы в автосервисе и знаю, о чём спрашивают клиенты",false,true),
+  Q("self","Как работаю","Что делаешь лично ты, а что делает ИИ?","Клиент всё равно спросит, честный ответ снимает вопрос","Сам общаюсь с вами, выбираю вид сайта и проверяю каждую кнопку. ИИ помогает с кодом и первым вариантом текста",true,true),
+  Q("diff","Как работаю","Что у тебя делается автоматически и что от этого клиенту?","Показывает, чем ты отличаешься от других","Черновик собираю до разговора, поэтому вы видите сайт раньше, чем платите",true,true),
+  Q("fav","Как работаю","Какой пример из портфолио тебе нравится больше всего и почему?","Показывает твой вкус и на что ты обращаешь внимание","OKTO: клиент сам примеряет плёнку на машину и сразу видит расчёт",false,true),
+  Q("niches","Как работаю","Какие сферы знаешь изнутри?","Владельцу проще с тем, кто понимает его дело","Автосервисы: работал в одном из них и видел, где теряются заявки",false,true),
+  Q("no","Как работаю","За что не возьмёшься?","Честный отказ вызывает больше доверия, чем «делаю всё»","Интернет-магазины на тысячи товаров: один не сделаю их хорошо",true,true),
+  Q("hours","Условия","Где и в какие часы отвечаешь клиентам?","Клиент знает, когда ждать ответа","WhatsApp, каждый день с 10:00 до 20:00",true,false),
+  Q("langs","Условия","На каких языках общаешься и делаешь сайты?","Клиенту важно, поймут ли его и его покупателей","Говорю по-русски, сайты делаю на русском и казахском",true,false),
+  Q("meet","Условия","Можешь встретиться лично?","Некоторым владельцам важно увидеть человека","Да, встречаюсь в центре Алматы. С другими городами созваниваюсь по видео",false,false),
+  Q("fail","Условия","Что делаешь, если вышла ошибка или срок сорвался?","Главный страх клиента: заплатить и остаться без сайта","Не успел к сроку: возвращаю предоплату. Нашлась ошибка: исправляю бесплатно за два дня",true,true),
+  Q("legal","Условия","Как оформляешь договор и оплату?","Клиент понимает, кому платит и какие получит документы","Работаю как ИП, договор присылаю ссылкой, предоплату 50% принимаю на Kaspi",true,true)
 ];
 const PHOTOS=[
   {id:"portrait",t:"Портрет",how:"По пояс, лицо к окну, простой фон. Смотри в камеру. Без фильтров и тёмных очков.",need:true},
@@ -319,17 +340,17 @@ const PHOTOS=[
   {id:"city",t:"В городе",how:"Ты на узнаваемой улице своего города, утром или перед закатом. Горизонтальный кадр, без чужих лиц крупно.",need:false}
 ];
 function aboutBlocks(me,S){
-  S=isObj(S)?S:{}; const raw=(me&&me.answers)||{}, a=k=>String(raw[k]??"").trim(), join=x=>x.filter(Boolean).join("\n");
+  S=conf(S); const start=money(S.start), full=money(S.site_card||DEF.site_card); const raw=(me&&me.answers)||{}, a=k=>String(raw[k]??"").trim(), join=x=>x.filter(Boolean).join("\n");
   const lab=(t,v)=>v?t+": "+v:"";
   return [
     {h:a("name")||str(S.name,60)||DEF.name,p:join([a("line"),lab("До сайтов",a("before"))])},
     {h:"Почему я прислал черновик",p:a("why")},
-    {h:"Как я работаю и что делает ИИ",p:join([a("self"),lab("Знаю изнутри",a("niches")),lab("Любимый пример из портфолио",a("fav")),lab("За что не возьмусь",a("no"))])},
-    {h:"Условия",p:join([lab("Стартовая цена",a("start")),lab("Договор и оплата",a("legal")),lab("Если что-то пошло не так",a("fail"))])},
+    {h:"Как я работаю и что делает ИИ",p:join([a("self"),lab("Что делается автоматически",a("diff")),lab("Знаю изнутри",a("niches")),lab("Любимый пример из портфолио",a("fav")),lab("За что не возьмусь",a("no"))])},
+    {h:"Условия",p:join([start?`Первым трём компаниям сайт-визитка за ${start}, дальше ${full}. Взамен прошу разрешение показать сайт в портфолио`:`Сайт-визитка ${full}`,lab("Договор и оплата",a("legal")),lab("Если что-то пошло не так",a("fail"))])},
     {h:"Контакты",p:join([lab("Телефон",str(S.phone,60)),lab("Telegram",str(S.tg,60)),lab("Почта",str(S.email,80)),lab("Отвечаю",a("hours")),lab("Языки",a("langs")),lab("Встречи",a("meet"))])}
   ].filter(b=>b.p);
 }
 
-const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo};
+const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);
