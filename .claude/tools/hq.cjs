@@ -449,7 +449,7 @@ function apply(p, o, step, set) {
 }
 /* считаем на копии: отказ или ошибка проект не меняют */
 function order(p, o, set = {}, id = p.id) {
-  const seal = r => { if (!r.ok) return { ok: false, do: "none", patch: { refused: r.why }, why: r.why, offer: r.offer };
+  const seal = r => { if (!r.ok) return { ok: false, do: "none", patch: { refused: r.why, offer: r.offer }, why: r.why, offer: r.offer };
     const { result, ...x } = r, t = now(); return { ...x, patch: x.do === "send" ? { startAt: t } : { startAt: t, doneAt: t, result }, why: "", offer: [] }; };
   if (!o || typeof o !== "object" || !KINDS.includes(o.kind)) return seal(no("Неизвестное указание: " + String(o?.kind ?? "(пусто)").slice(0, 40)));
   if (!["number", "string"].includes(typeof o.at) || !String(o.at).trim() || o.at === 0) return seal(no("У указания нет времени (at), повтор не отличить"));

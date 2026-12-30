@@ -30,6 +30,18 @@ async function give(id,kind,x,o={}){
   return r;
 }
 /* ---------- указания ---------- */
+/* ответ на «Нельзя» и «Ошибка» даётся один раз: пока отправляется, кнопки закрыты, после отправки у исходной записи стоит offerAt */
+const OB=new Set(),OF={};
+const again=async(o,k,x={})=>{
+  if(OB.has(o.id)||o.offerAt)return false;OB.add(o.id);render();
+  const r=await order({kind:k,to:o.to,project:o.project||"",step:o.step||"",text:o.text||"",value:x.value??""});
+  if(r){o.offerAt=Date.now();await save("orders/"+o.id,{offerAt:o.offerAt})}
+  OB.delete(o.id);say(!r?"Указание не сохранилось. Нажми ещё раз":r==="sent"?"Отправлено: "+KIND[k].toLowerCase():"Сохранено, но не отправлено: Claude Code не отвечает");render();return r;
+};
+const offer=(o,k)=>{
+  const p=P.find(p=>p.id===o.project),n=p&&nodes(p).find(n=>n.id===o.step);
+  if(n&&WARN[k]){PK[o.to]=p.id+"/"+n.id;CF[o.to]=k;OF[o.to]={o,k};location.hash="agents-"+o.to;render()}else again(o,k);
+};
 function orderRow(o,full){
   const s=MT.orderState(o),[c,t]=OS[s],idx={sent:1,seen:2,work:3,done:4}[s]||0,at0={sent:o.sent>1?o.sent:o.at,seen:o.seenAt,work:o.startAt,done:o.doneAt}[s]||o.at,late=s==="sent"&&Date.now()-(o.sent>1?o.sent:o.at)>12e4;
   const seg=el("div","osg",[1,2,3,4].map(i=>el("i",i<=idx?(s==="done"?"ok":"on"):"")));seg.setAttribute("aria-hidden","true");
@@ -37,7 +49,9 @@ function orderRow(o,full){
   return el("li","orr",el("p",full?"pre":"cut2",head),["unsent","refused","error"].includes(s)?null:seg,el("p","hd",el("span",c||"t2",t+(s==="unsent"?"":" "+when(at0))),full&&NAME[o.to]?el("span","t3",NAME[o.to]):null),
     late?el("p","t3","Пока не прочитано. Возможно, сессия Claude Code закрыта: открой её, и указание дойдёт"):null,o.result?el("p","t2 pre",String(o.result)):null,o.refused?el("p","t2 pre",String(o.refused)):null,o.error?el("p","t2 pre",String(o.error)):null,
     s==="unsent"?el("div","bar",bt("Отправить ещё раз",async e=>{const b=e&&e.currentTarget;if(b)b.disabled=true;const r=await reorder(o);say(r==="sent"?"Отправлено":"Не отправлено: Claude Code не отвечает");if(b)b.disabled=false},"b","or"+o.id)):null,
-    s==="refused"&&arr(o.offer).length?el("div","bar",arr(o.offer).filter(k=>KIND[k]).map(k=>bt(k==="after"?"Поставить задачей после шага":KIND[k],()=>{if(o.offerAt)return;const p=P.find(p=>p.id===o.project),n=p&&nodes(p).find(n=>n.id===o.step);give(o.to,k,n?{p,n}:null,{text:o.text})},"b"))):null);
+    s==="refused"&&!o.offerAt&&arr(o.offer).length?el("div","bar",arr(o.offer).filter(k=>KIND[k]).map(k=>at(bt(k==="after"?"Поставить задачей после шага":KIND[k],()=>offer(o,k),"b","oo"+k+o.id),{disabled:OB.has(o.id)?"":null}))):null,
+    s==="error"&&!o.offerAt?el("div","bar",at(bt("Повторить",()=>again(o,o.kind,{value:o.value}),"b","oe"+o.id),{disabled:OB.has(o.id)?"":null})):null,
+    o.offerAt&&["refused","error"].includes(s)?el("p","t3","Отправлено новым указанием "+when(o.offerAt)):null);
 }
 /* ---------- лента ---------- */
 const evRow=(e,own)=>{const x=el("li","fr",el("time","t3",hm(e.at)),el("div","",el("p","",own?null:el("b","",(NAME[e.agent]||"Руководитель")+". "),el("span",{error:"er",fix:"my1",ok:"ok",done:"ok"}[e.type]||"t2",MT.TYPES[e.type]),e.st?": "+e.st:""),e.text&&!["start","again"].includes(e.type)?el("p","t2 cut2",e.text):null,e.project&&e.pt?lnk(e.pt,"#projects-"+slug(e.project),"t3"):null));const l=x.querySelector("a");if(l&&e.step)l.onclick=()=>{goSel=e.step};return x};
@@ -64,29 +78,29 @@ function paintPanel(r,id){
   if(r.dataset.id!==id){r.dataset.id=id;r.replaceChildren();CF[id]=""}
   draw(slot(r,"h","stk2"),[id,a.task,s,a.at,l.map(y=>[y.p.id,y.n.id,y.n.status,y.n.hold]),PK[id],CF[id],wait&&[wait.id,MT.orderState(wait)],said[id]===a.at,ago(a.at)],()=>{
     const step=x?el("div","cst",l.length>1?pickOf(l.slice(0,30).map(y=>[y.p.id+"/"+y.n.id,`${y.n.title}, ${nst(y.n)}`]),x.p.id+"/"+x.n.id,v=>{PK[id]=v;CF[id]="";render()},{"aria-label":"Шаг"}):el("p","",el("b","",x.n.title)),el("p","t2",lnk(pname(x.p),"#projects-"+slug(x.p.id)),` · ${nst(x.n)}`+(x.n.status==="running"&&x.n.t0?", идёт "+ago(x.n.t0):"")+(x.n.model?` · ${x.n.model}`:"")+(x.n.runs>1?` · попытка ${x.n.runs}`:"")),steps(a).length&&x.n.status==="running"?el("p","",steps(a).at(-1)):null,x.n.err&&x.n.status!=="done"?el("p","er",x.n.err):null):el("p","t2",s==="idle"?"Сейчас без шага в проектах":String(a.task||""));
-    const list=can(x,id),main=list.filter(y=>!y[2]).slice(0,3),rest=list.filter(y=>!main.includes(y)),go=k=>{if(WARN[k]||k==="prio"){CF[id]=CF[id]===k?"":k;render()}else give(id,k,x)};
+    const list=can(x,id),main=list.filter(y=>!y[2]).slice(0,3),rest=list.filter(y=>!main.includes(y)),go=k=>{delete OF[id];if(WARN[k]||k==="prio"){CF[id]=CF[id]===k?"":k;render()}else give(id,k,x)};
     const btn=y=>at(bt(y[1],()=>go(y[0]),"b","cc"+y[0]+id),{disabled:y[2]||wait?"":null,"aria-expanded":WARN[y[0]]||y[0]==="prio"?String(CF[id]===y[0]):null});
     return[["ask","blocked"].includes(s)?el("div","cq1",el("p","my1",String(a.task||"")),ansBox(id,a)):null,step,
       el("div","bar",main.map(btn)),wait?el("p","t2",`«${KIND[wait.kind]}»: ${OS[MT.orderState(wait)][1].toLowerCase()}. Состояние шага изменится, когда Claude это сделает`):null,
       CF[id]&&x?confirm1(id,CF[id],x):null,rest.length?fold("cr"+id,"Другие действия",()=>el("ul","crs",rest.map(y=>el("li","",btn(y),y[2]?el("span","t3",y[2]):null)))):null]},"h"+id);
   form(id,slot(r,"f"));
-  draw(slot(r,"o"),[os.slice(0,ord+1),ord,Math.floor(Date.now()/6e4)],()=>os.length?blk("Указания",el("ul","fl",os.slice(0,ord).map(o=>orderRow(o))),os.length>ord?bt("Показать ещё",()=>{LIM[id]=ord+10;render()},"b q"):null):null);
+  draw(slot(r,"o"),[os.slice(0,ord+1),ord,os.map(o=>OB.has(o.id)),Math.floor(Date.now()/6e4)],()=>os.length?blk("Указания",el("ul","fl",os.slice(0,ord).map(o=>orderRow(o))),os.length>ord?bt("Показать ещё",()=>{LIM[id]=ord+10;render()},"b q"):null):null);
   const fe=MT.feed(F).filter(e=>e.agent===id&&e.type!=="order").slice(0,LIM["f"+id]||8);
   draw(slot(r,"l"),[fe.map(e=>[e.at,e.type])],()=>blk("Лента",fe.length?feedList(fe,1):el("p","t2","Записей пока нет"),fe.length>=(LIM["f"+id]||8)?bt("Показать раньше",()=>{LIM["f"+id]=(LIM["f"+id]||8)+20;render()},"b q"):null));
   const fs=F.steps.filter(n=>n.agent===id),out=arr(fs).filter(n=>n.out).sort((p,q)=>(q.t1||0)-(p.t1||0)).slice(0,5);
-  draw(slot(r,"s"),[ag,out.map(n=>[n.project,n.id,n.t1]),id],()=>[blk("За 30 дней",kvs([["Закончено запусков",ag.runs||"Не было"],["Успешных",ag.ok===null?(ag.runs?"Мало данных":""):MT.fmt(ag.ok,"pct")],["Ошибок",ag.errors||""],["Среднее время",ag.ms===null?"":MT.fmt(ag.ms,"dur")],["Токены",ag.tokens===null?"":MT.fmt(ag.tokens,"tok")],["В очереди шагов",ag.queue||""]])),
+  draw(slot(r,"s"),[ag,out.map(n=>[n.project,n.id,n.t1]),id],()=>[blk("За 30 дней",kvs([["Закончено запусков",ag.runs||"Не было"],["Успешных",ag.okTxt],["Ошибок",ag.errors||""],["Среднее время",ag.ms===null?"":MT.fmt(ag.ms,"dur")],["Токены",ag.tokens===null?"":MT.fmt(ag.tokens,"tok")],["В очереди шагов",ag.queue||""]])),
     out.length?blk("Последние итоги",el("ul","fl",out.map(n=>{const k=lnk(n.title||n.id,"#projects-"+slug(n.project));k.onclick=()=>{goSel=n.id};return el("li","orr",el("p","hd",k,el("span","t3",when(n.t1))),el("p","t2 cut2",String(n.out)))}))):null,blk("Чем занимается",el("p","t2",ROLE[id]||""))]);
 }
 function confirm1(id,k,x){
-  const stop=()=>{CF[id]="";render()},ok=(v)=>{CF[id]="";give(id,k,x,{value:v});render()};
+  const stop=()=>{CF[id]="";delete OF[id];render()},ok=v=>{const f=OF[id];CF[id]="";delete OF[id];if(f&&f.k===k&&same(f.o,x))again(f.o,k,{value:v});else give(id,k,x,{value:v});render()};
   if(k==="prio"){const s=pickOf([["1","Высокий"],["5","Обычный"],["9","Низкий"]],String(near(x.n)),()=>{},{"aria-label":"Приоритет",id:"cpv"});return el("div","cfm",s,el("div","bar",bt("Изменить",()=>ok(+s.value),"b go"),bt("Не менять",stop,"b q")))}
   if(k==="assign"){const s=pickOf([["","Кому передать"],...ORD.slice(1).filter(i=>i!==id).map(i=>[i,NAME[i]])],"",()=>{b.disabled=!s.value},{"aria-label":"Кому передать"}),b=bt("Передать",()=>s.value&&ok(s.value),"b go");b.disabled=true;return el("div","cfm",el("p","",WARN.assign()),s,el("div","bar",b,bt("Не передавать",stop,"b q")))}
   return el("div","cfm",el("p","",WARN[k](x.n)),el("div","bar",bt(KIND[k],()=>ok(""),k==="stop"?"b bad":"b go","cy"+k),bt(k==="stop"?"Не останавливать":"Не повторять",stop,"b q")));
 }
 /* ---------- раздел ---------- */
 function agentsView(){
-  const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),run=ORD.filter(i=>["working","rework"].includes(state(i))),lost=ORD.filter(i=>state(i)==="lost"),ask=k("approve"),c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err=k("errors"),tok1=k("tokens");
-  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>el("dl","csm",[["Работают",run.length],["Ждут тебя",ask.v,ask.v?"my1":""],["Нет вестей",lost.length],["Шагов в очереди",q],["Ошибки за 7 дней",err.v,err.v?"er":""],["Токены за 7 дней",MT.fmt(tok1.v,"tok")]].map(([t,v,x])=>el("div","",el("dt","t2",t),el("dd",x||"",String(v))))));
+  const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),z=sit(),run=z.run,lost=[...z.lost,...z.lostP],ask={v:z.ask.length+z.wait.length+z.acc.length},c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err={v:z.err.length+z.errP.length},tok1=k("tokens");
+  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>el("dl","csm",[["Работают",run.length],["Ждут тебя",ask.v,ask.v?"my1":""],["Нет вестей",lost.length],["Шагов в очереди",q],["Ошибки",err.v,err.v?"er":""],["Токены за 7 дней",MT.fmt(tok1.v,"tok")]].map(([t,v,x])=>el("div","",el("dt","t2",t),el("dd",x||"",String(v))))));
   teamTable(slot(root,"a"),F,c);
   $("ad").classList.toggle("cad",true);let w=slot($("ad"),"p","cpn");draw(slot(w,"tt"),[c,state(c)],()=>el("div","hd",el("h2","",NAME[c]),mst1(state(c))));const p=slot(w,"pp");paintPanel(p,c);
 }
@@ -97,14 +111,16 @@ function teamTable(r,F,c){
   Table(r,{id:"agents",key:x=>x.id,rows,state:"ready",href:x=>"#agents-"+x.id,current:c,cols:[
     {k:"name",t:"Агент",w:170,get:x=>x.name},{k:"st",t:"Состояние",w:120,get:x=>ro(x.id),cell:x=>mst1(x.st),filter:"set",opts:[...new Set(rows.map(x=>x.st))].map(s=>[ro(rows.find(x=>x.st===s).id),ST[s]]),csv:x=>ST[x.st]},
     {k:"task",t:"Задача",w:240,get:x=>x.task},{k:"proj",t:"Проект",w:170,hide:true,get:x=>x.proj},{k:"model",t:"Модель",w:90,hide:true,get:x=>x.model},{k:"queue",t:"В очереди",w:90,num:true,get:x=>x.queue},
-    {k:"runs",t:"Запусков",w:90,num:true,hint:"Законченные за 30 дней, идущий сейчас не входит",get:x=>x.runs},{k:"ok",t:"Успешных",w:124,num:true,hint:"Доля запусков без ошибки за 30 дней, от трёх запусков",get:x=>x.ok,cell:x=>x.ok===null?(x.runs?"Мало данных":""):MT.fmt(x.ok,"pct")},{k:"errors",t:"Ошибок",w:80,num:true,get:x=>x.errors},
+    {k:"runs",t:"Запусков",w:90,num:true,hint:"Законченные за 30 дней, идущий сейчас не входит",get:x=>x.runs},{k:"ok",t:"Успешных",w:124,num:true,hint:"Доля запусков без ошибки за 30 дней, от трёх запусков",get:x=>x.ok,cell:x=>x.okTxt},{k:"errors",t:"Ошибок",w:80,num:true,get:x=>x.errors},
     {k:"ms",t:"Среднее время",w:120,num:true,get:x=>x.ms,cell:x=>ms(x.ms)},{k:"tokens",t:"Токены",w:100,num:true,hint:"За 30 дней. Подписка не сообщает цену в деньгах",get:x=>x.tokens,cell:x=>x.tokens===null?"":MT.fmt(x.tokens,"tok")},{k:"last",t:"Последний запуск",w:140,get:x=>x.last,cell:x=>when(x.last)}],
     views:[{id:"all",t:"Все"},{id:"busy",t:"Заняты",f:x=>["working","rework","ask","blocked","lost"].includes(x.st)},{id:"need",t:"Требуют внимания",f:x=>["ask","blocked","lost"].includes(x.st)||x.errors>0}],empty:"Агентов нет"});
 }
 document.head.append(Object.assign(document.createElement("style"),{textContent:`.csm{display:flex;flex-wrap:wrap;margin:0;padding:0 var(--pad);border-bottom:1px solid var(--ln)}.csm>div{padding:10px 20px 10px 0;margin-right:20px;border-right:1px solid var(--ln)}.csm>div:last-child{border:0}.csm dt{font-size:var(--f5)}.csm dd{margin:0;font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
-#al [data-s=a]{padding:12px var(--pad)}.cpn{display:grid;gap:20px;align-content:start}.cst{display:grid;gap:4px}.my1{color:var(--my)}.crs{display:grid;gap:8px;margin-top:8px}.crs li{display:grid;gap:4px;justify-items:start}.cfm{border:1px solid var(--bd);border-radius:6px;padding:12px;display:grid;gap:10px}.b.bad{color:var(--er);border-color:var(--er)}
+#al [data-s=a]{padding:12px var(--pad)}.cpn{display:grid;gap:20px;align-content:start}.cst{display:grid;gap:4px}.my1{color:var(--my)}.cq1{display:grid;gap:8px;margin-bottom:8px}.crs{display:grid;gap:8px;margin-top:8px}.crs li{display:grid;gap:4px;justify-items:start}.cfm{border:1px solid var(--bd);border-radius:6px;padding:12px;display:grid;gap:10px}.b.bad{color:var(--er);border-color:var(--er)}
 .cseg{width:fit-content}.cif textarea{width:100%}.fl{margin:0;padding:0;list-style:none}.orr{padding:10px 0;border-top:1px solid var(--ln);display:grid;gap:6px}.orr:first-child{border-top:0;padding-top:0}.osg{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:240px}.osg i{height:3px;background:var(--ln)}.osg i.on{background:var(--t2)}.osg i.ok{background:var(--ok)}
 .fr{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--ln)}.fr time{font-variant-numeric:tabular-nums}.fd{padding:12px 0 6px}.fr .ok,.orr .ok{color:var(--ok)}
 @media(min-width:1200px){#agents.cols{grid-template-columns:minmax(0,1fr) 400px}#agents .ls{border-right:1px solid var(--ln)}}@media(min-width:1800px){#agents.cols{grid-template-columns:minmax(0,1fr) 460px}}`}));
+/* на экране одно и то же число у телефона, компьютера и показателей */
+MT.M.agentsOn.f=()=>{const a=sit().run;return{v:a.length,rows:a.map(id=>({id})),kind:"agent"}};MT.M.approve.f=()=>{const z=sit(),r=[...z.wait,...z.acc,...z.ask.map(id=>({id,agent:1}))];return{v:r.length,rows:r,kind:"project"}};
 window.pickStep=(id,p,n)=>{PK[id]=p+"/"+n;CF[id]=""};VIEW.agents=agentsView;window.agentPanel=agentPanel;window.paintAgent=paintPanel;window.feedView=feedView;window.orderRow=orderRow;
 }

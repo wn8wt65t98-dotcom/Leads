@@ -2,10 +2,10 @@
 {
 const MT=window.Metrics,KD=["revenue","due","replied","approve"],WD=[{id:"money",w:1},{id:"projects",w:1}];
 let ed=false,was=null,drag="",addK=false;
-const phone1=()=>innerWidth<700,ids=r=>r.map(x=>x.project&&x.id?x.project+"/"+x.id:x.lead&&x.sum?x.lead:x.id).filter(Boolean);
+const phone1=()=>innerWidth<700;
 const kpis=()=>(Array.isArray(UI.kpis)?UI.kpis:KD).filter(k=>MT.M[k]).slice(0,8);
 const wid=()=>(Array.isArray(UI.widgets)?UI.widgets:WD).filter(w=>w&&W[w.id]);
-const openK=k=>openRows(k.kind||"lead",ids(k.rows),k.t);
+const openK=(k,t)=>openRows(k.kind||"lead",k.rows,t||k.t);
 const none1=t=>el("p","t2",t);
 const mini=(a,f,none)=>a.length?el("ul","fl",a.slice(0,6).map(f)):none1(none);
 const row1=(a,b,c)=>el("li","dkr",a,b?el("span","t2",b):null,c||null);
@@ -25,17 +25,17 @@ const W={
 const pgb=(a,b)=>{const m=el("div","mt",el("i"));m.firstChild.style.width=(b?a/b*100:0)+"%";return m};
 function chart(id,unit,t,F,R){const r=R.id==="day"?MT.range("7"):R,s=MT.series([id],F,r),u=s.filter(b=>b.v[id]>0).length,sum=s.reduce((a,b)=>a+b.v[id],0);
   if(u<3)return none1(sum?`За период: ${MT.fmt(sum,unit)}. График появится, когда наберётся три даты с данными`:"За период записей нет");
-  const x=s.map(b=>dm(b.from));return Chart.auto({title:t+": "+MT.fmt(sum,unit),unit,h:180,x,series:[{t,v:s.map(b=>b.v[id])}],onPick:i=>{const k=MT.kpi(id,F,{...s[i],id:"b",prev:null});if(k.rows.length)openK(k)}})}
-const hb=(t,g,unit,extra)=>{const a=g.filter(x=>x.v>0).slice(0,6);return a.length?Chart.hbars({title:t,unit,x:a.map(x=>x.t),series:[{t,v:a.map(x=>x.v)}],extra:a.map(extra),onPick:i=>openRows("lead",ids(a[i].rows),a[i].t)}):none1("За период записей нет")};
+  const x=s.map(b=>dm(b.from));return Chart.auto({title:t+": "+MT.fmt(sum,unit),unit,h:180,x,series:[{t,v:s.map(b=>b.v[id])}],onPick:i=>{const k=MT.kpi(id,F,{...s[i],id:"b",prev:null});if(k.rows.length)openK(k,k.t+", "+x[i]+(s[i].to-s[i].from>9e7?" – "+dm(s[i].to-1):""))}})}
+const hb=(t,g,unit,extra)=>{const a=g.filter(x=>x.v>0).slice(0,6);return a.length?Chart.hbars({title:t,unit,x:a.map(x=>x.t),series:[{t,v:a.map(x=>x.v)}],extra:a.map(extra),onPick:i=>openRows("lead",a[i].rows,a[i].t)}):none1("За период записей нет")};
 
 function kpiStrip(root){
-  const F=facts(),R=rng(),l=kpis();root.hidden=!l.length&&!ed;
+  if(!root)return;  const F=facts(),R=rng(),l=kpis();root.hidden=!l.length&&!ed;
   draw(root,[l,R,F.rev||0,phone1(),new Date().getHours()],()=>l.length?el("div","kst",el("div","kin",l.map(id=>{const k=MT.kpi(id,F,R),has=k.rows.length>0,d=MT.dtext(k),b=el(has?"button":"div","kp");if(has){b.type="button";b.onclick=()=>openK(k)}b.title=k.hint;
-    b.append(el("span","t2 cut",k.t),el("span","kv1",el("b",k.v===null?"asn t3":"",k.v===null?"Нет данных":MT.fmt(k.v,k.unit)),d?el("span","t3 cut",d):null));b.setAttribute("aria-label",`${k.t}: ${MT.fmt(k.v,k.unit)}. ${k.v===null?k.why+". ":d?d+" к прошлому периоду. ":""}${k.hint}`);return b})),
+    b.append(el("span","t2 cut",k.t),el("span","kv1",el("b",k.v===null?"asn t3":"",k.v===null?"Нет данных":k.txt),d||k.v===null?el("span","t3 cut",k.v===null?k.why:d):null));b.setAttribute("aria-label",`${k.t}: ${k.txt}. ${k.v===null?k.why+". ":d?d+" к прошлому периоду. ":""}${k.hint}`);return b})),
     pickOf(MT.PERIODS.filter(x=>x[0]!=="own"||R.id==="own"),R.id,v=>{setPeriod(v);render()},{"aria-label":"Период показателей",class:"kper"})):null,"kpi");
 }
 /* ---------- настройка ---------- */
-const start=()=>{was={k:kpis(),w:wid()};ed=true;addK=false;render()},put=x=>setUI({widgets:x}),mv=(i,d)=>{const a=wid().map(x=>({...x})),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];put(a);render()};
+const start=()=>{was={k:kpis(),w:wid()};ed=true;addK=false;render();const w=document.querySelector("main>section.now .dse")?.parentElement?.parentElement;if(w){w.scrollIntoView({block:"start"})}},put=x=>setUI({widgets:x}),mv=(i,d)=>{const a=wid().map(x=>({...x})),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];put(a);render()};
 function setup(){
   const k=kpis(),free=Object.keys(W).filter(x=>!wid().some(w=>w.id===x)),e=el("p","t3","До восьми показателей. Сейчас выбрано "+k.length);
   const G={money:"Деньги",crm:"Клиенты",work:"Проекты и задачи",ai:"Агенты"};
@@ -44,7 +44,7 @@ function setup(){
     fold("dkk","Показатели вверху",()=>el("div","stk2",e,Object.entries(G).map(([g,t])=>el("fieldset","dkf",el("legend","t2",t),Object.values(MT.M).filter(x=>x.g===g).map(x=>{const c=chk(x.t,k.includes(x.id),on=>{const z=kpis().filter(y=>y!==x.id);if(on){if(z.length>=8){say("Больше восьми не поместится. Убери один из выбранных");render();return}z.push(x.id)}setUI({kpis:z});render()});c.title=x.hint;return c}))))));
 }
 function deskWidgets(root){
-  const F=facts(),R=rng(),l=wid();
+  const F=facts(),R=rng(),l=wid();/* под настройкой мало блоков: без запаса высоты её не подвинуть к шапке */root.style.minHeight=ed?"calc(100dvh - 60px)":"";
   draw(slot(root,"hd"),[ed,l.map(w=>w.id),kpis()],()=>ed?setup():el("div","dkh",el("span","t2",l.length?"Ниже: "+l.map(w=>W[w.id][0].toLowerCase()).join(", "):"Блоки скрыты"),bt("Настроить",start,"b q","dkset")),"dkhd");
   const g=slot(root,"g","dkg"),keep=new Set(l.map(w=>w.id));for(const x of[...g.children])if(!keep.has(x.dataset.s))x.remove();
   l.forEach((w,i)=>{const b=slot(g,w.id,"dkw");if(g.children[i]!==b)g.insertBefore(b,g.children[i]);b.classList.toggle("w2",w.w===2);

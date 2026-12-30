@@ -20,7 +20,7 @@
 
 ## Новые данные
 - `orders/<id>`: указание агенту.
-  `{kind, text, to, project, step, value, by:"user", at, sent, seenAt, startAt, doneAt, result, error, refused}`.
+  `{kind, text, to, project, step, value, by:"user", at, sent, seenAt, startAt, doneAt, result, error, refused, offer}`.
   `kind`: `say` указание, `status` спросить состояние, `pause`, `resume`, `stop`, `retry`, `assign` (`value`: агент), `prio` (`value`: 1..9), `after` (задача после текущего шага).
   Приложение пишет документ и будит сессию. `seenAt`, `startAt`, `doneAt`, `result`, `error`, `refused` пишет **только** Claude после настоящего действия.
 - `costs/<id>`: расход `{text, sum, at, project, kind}`. Прибыль: оплаты минус расходы.
@@ -32,7 +32,7 @@
 1. `sent`: Claude Code получил сигнал. Не получил: «Не отправлено», «Повторить».
 2. `seenAt`: главный агент прочитал.
 3. `startAt`: работающему агенту передано сообщением, либо движок поставил шаг в очередь.
-4. `doneAt` и `result`: сделано. `refused`: почему нельзя и что вместо этого.
+4. `doneAt` и `result`: сделано. `refused`: почему нельзя, `offer`: какие действия предложить кнопками вместо этого.
 
 Работающий агент получает сообщение между своими действиями, а не посреди команды. Уже закончивший продолжает с прежним контекстом.
 

@@ -11,32 +11,31 @@ let tab=(()=>{try{return localStorage.getItem("hq.an")||"money"}catch{return"mon
 const MON=["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"],MF=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 const dm=x=>{const d=new Date(x);return d.getDate()+" "+MON[d.getMonth()]},xs=b=>b.map(q=>q.by==="month"?MF[new Date(q.from).getMonth()].slice(0,3).toLowerCase():dm(q.from)),xf=b=>b.map(q=>q.by==="month"?MF[new Date(q.from).getMonth()]+" "+new Date(q.from).getFullYear():q.by==="week"?dm(q.from)+" – "+dm(q.to-1):dm(q.from));
 const iso=x=>{const d=new Date(x);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const ids=rows=>rows.map(r=>r.project&&r.id?r.project+"/"+r.id:r.lead&&r.sum?r.lead:r.id).filter(Boolean);
-const open=(k,t)=>openRows(k.kind||"lead",ids(k.rows),t||k.t);
+const open=(k,t)=>openRows(k.kind||"lead",k.rows,t||k.t);
 const cmp=()=>UI.compare!==false;
 
 /* одно число: название, значение, изменение, пояснение */
 function stat(id,F,R){
   const k=MT.kpi(id,F,R),d=cmp()?MT.dtext(k):"",has=k.rows&&k.rows.length,b=el(has?"button":"div","ast");if(has){b.type="button";b.onclick=()=>open(k)}
-  b.title=k.hint;b.append(el("span","t2",k.t+(k.now&&R.id!=="day"?", сейчас":"")),el("b",k.v===null?"t3 asn":"",k.v===null?"Нет данных":MT.fmt(k.v,k.unit)),el("span","t3",k.v===null?k.why:d?(d+(R.prev&&k.prev?`, было ${MT.fmt(k.prev,k.unit)}`:"")):""));
-  b.setAttribute("aria-label",`${k.t}: ${MT.fmt(k.v,k.unit)}. ${k.v===null?k.why:d}. ${k.hint}`);return b;
+  b.title=k.hint;b.append(el("span","t2",k.t+(k.now&&R.id!=="day"?", сейчас":"")),el("b",k.v===null?"t3 asn":"",k.v===null?"Нет данных":k.txt),el("span","t3",k.v===null?k.why:d?(d+(k.unit!=="pct"&&k.dir&&k.prev?`, было ${k.prevTxt}`:"")):""));
+  b.setAttribute("aria-label",`${k.t}: ${k.txt}. ${k.v===null?k.why:d}. ${k.hint}`);return b;
 }
 const line=t=>el("p","t2 aln",t);
 const box=(t,...k)=>el("section","abx",t?el("h2","",t):null,...k);
 /* график по времени или честная строка, если точек мало */
 function trend(title,list,unit,F,R){
-  const s=MT.series(list.map(x=>x[0]),F,R),used=s.filter(b=>list.some(x=>b.v[x[0]]>0)).length,tot=list.map(([id,t])=>[t,s.reduce((a,b)=>a+b.v[id],0)]);
+  const by=unit==="n"?"week":"",s=MT.series(list.map(x=>x[0]),F,R,0,by),used=s.filter(b=>list.some(x=>b.v[x[0]]>0)).length,tot=list.map(([id,t])=>[t,s.reduce((a,b)=>a+b.v[id],0)]);
   if(used<3){const z=tot.filter(x=>x[1]>0);return box(title,line(z.length?z.map(([t,v])=>t+": "+MT.fmt(v,unit)).join(". ")+". График появится, когда наберётся хотя бы три даты с данными":"За период записей нет"))}
   const ser=list.map(([id,t])=>({t,v:s.map(b=>b.v[id])}));
-  if(cmp()&&R.prev&&list.length===1){const p=MT.series([list[0][0]],F,{...R.prev,id:"prev"});if(p.length===s.length&&p.some(b=>b.v[list[0][0]]>0))ser.push({t:"Прошлый период",v:p.map(b=>b.v[list[0][0]]),dash:s.length>62,color:"var(--t3)"})}
-  return el("section","abx",Chart.auto({title,unit,x:xs(s),full:xf(s),series:ser,onPick:i=>{const k=MT.kpi(list[0][0],F,{...s[i],id:"b",prev:null});if(k.rows.length)open(k,k.t+", "+xf(s)[i])}}));
+  if(cmp()&&R.prev&&list.length===1){const p=MT.series([list[0][0]],F,{...R.prev,id:"prev"},0,by);if(p.length===s.length&&p.some(b=>b.v[list[0][0]]>0))ser.push({t:"Прошлый период",v:p.map(b=>b.v[list[0][0]]),dash:s.length>62,color:"var(--t3)"})}
+  return el("section","abx",Chart.auto({title,unit,x:xs(s),full:xf(s),series:ser,onPick:i=>{const a=list.map(x=>MT.kpi(x[0],F,{...s[i],id:"b",prev:null})),r=a.flatMap(k=>k.rows);if(r.length)openRows(a.length>1?"cash":a[0].kind||"lead",r,(a.length>1?title:a[0].t)+", "+xf(s)[i])}}));
 }
-const bars=(title,g,unit,o={})=>{const a=g.filter(x=>x.v>0||o.zero).slice(0,8);return a.some(x=>x.v>0)?el("section","abx",Chart.hbars({title,unit,x:a.map(x=>o.name?o.name(x.t):x.t),series:[{t:title,v:a.map(x=>x.v)}],extra:o.extra?a.map(o.extra):null,note:o.note,onPick:i=>openRows(o.kind||"lead",ids(a[i].rows),title+": "+(o.name?o.name(a[i].t):a[i].t))})):box(title,line(o.none||"За период записей нет"))};
+const bars=(title,g,unit,o={})=>{const a=g.filter(x=>x.v>0||o.zero).slice(0,8);return a.some(x=>x.v>0)?el("section","abx",Chart.hbars({title,unit,x:a.map(x=>o.name?o.name(x.t):x.t),series:[{t:title,v:a.map(x=>x.v)}],extra:o.extra?a.map(o.extra):null,note:o.note,onPick:i=>openRows(o.kind||"lead",a[i].rows,title+": "+(o.name?o.name(a[i].t):a[i].t))})):box(title,line(o.none||"За период записей нет"))};
 
 const PST={new:"План готовится",planning:"План готовится",planned:"Запланирован",review:"План на проверку",running:"В работе",paused:"Пауза",needs:"Ждёт решения",done:"Готов",cancelled:"Остановлен",failed:"Не получился"};
 const BODY={
   money:(F,R)=>[trend("Получено и расходы",F.K.length?[["revenue","Получено"],["spent","Расходы"]]:[["revenue","Получено"]],"money",F,R),
-    bars("Кто заплатил",MT.B.clients(F,R),"money",{kind:"lead",none:"Оплат за период нет"}),bars("На что ушли расходы",MT.B.costs(F,R),"money",{kind:"cost",none:"Расходы не внесены. Добавить можно в «Финансах»"}),
+    bars("Кто заплатил",MT.B.clients(F,R),"money",{kind:"pay",none:"Оплат за период нет"}),bars("На что ушли расходы",MT.B.costs(F,R),"money",{kind:"cost",none:"Расходы не внесены. Добавить можно в «Финансах»"}),
     bars("Почему отказались",MT.B.why(F,R),"n",{none:"Отказов за период нет"})],
   crm:(F,R)=>{const f=MT.B.funnel(F,R),z=f[0].v,src=MT.B.source(F,R);return[bars("Путь от первого сообщения до оплаты",f,"n",{zero:1,none:"За период новых сообщений нет",extra:x=>x===f[0]||z<10?"":Math.round(x.v/z*100)+"% от написанных",note:z&&z<10?`Написано ${z}: проценты появятся с десяти`:""}),
     trend("Новые клиенты",[["newLeads","Новые клиенты"]],"n",F,R),bars("Откуда клиенты",src,"n",{extra:x=>`написал ${x.wrote}, ответили ${x.replied}, сделок ${x.deals}`}),
@@ -64,10 +63,10 @@ function paint(root){
     return[el("div","anw",seg,controls(R),el("div","asg",...all.slice(0,n).map(id=>stat(id,F,R))),
       bt(more?"Свернуть":"Ещё показатели, "+(all.length-4),()=>{more=!more;render()},"b q","anm"),el("div","agr",...BODY[tab](F,R).map((x,i)=>{if(!i)x.classList.add("wide");return x})),part(F.P.length,100,"Посчитано по последним 100 проектам: более старые не загружаются"))]});
 }
-document.head.append(Object.assign(document.createElement("style"),{textContent:`.anw{padding:var(--pad);display:grid;gap:16px;max-width:1500px}.atb{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto}.atb button{border:0;background:none;padding:10px 12px;color:var(--t2);white-space:nowrap;border-bottom:2px solid transparent}.atb button[aria-pressed=true]{color:var(--tx);border-color:var(--ac,var(--tx))}
+document.head.append(Object.assign(document.createElement("style"),{textContent:`.anw{padding:0 var(--pad) var(--pad);display:grid;gap:16px}.atb{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto;margin:0 calc(-1*var(--pad));padding:0 var(--pad)}.atb button{border:0;background:none;height:40px;padding:0 12px;color:var(--t2);white-space:nowrap;border-bottom:2px solid transparent}.atb button[aria-pressed=true]{color:var(--tx);border-color:var(--ac,var(--tx))}
 .act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.act .seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;border:1px solid var(--ln);border-radius:6px;background:none;padding:0}.act .seg button{border:0;background:none;padding:0 12px;min-height:var(--ctl);white-space:nowrap;color:var(--t2);width:auto;flex:none;border-radius:0}.act .seg button[aria-pressed=true]{background:var(--on);color:var(--tx)}.adt{display:flex;gap:8px;align-items:center}.adt input{width:auto}.acm{display:flex;gap:8px;align-items:center}.acm input{width:16px;height:16px;accent-color:var(--ac,var(--tx))}
-#anm{justify-self:start}.asg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ln)}.ast{display:grid;gap:2px;align-content:start;text-align:left;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;font:inherit;padding:12px 16px 12px 0;min-height:88px}.ast+.ast:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--ln)}button.ast:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}.ast b{font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.ast b.asn{font-size:var(--f3);font-weight:500}.ast span{font-size:var(--f5)}
+[data-k=anm]{justify-self:start;margin-left:-10px}.asg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ln)}.ast{display:grid;gap:2px;align-content:start;text-align:left;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;font:inherit;padding:12px 16px 12px 0;min-height:88px}.ast+.ast:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--ln)}button.ast:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}.ast b{font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.ast b.asn{font-size:var(--f3);font-weight:500}.ast span{font-size:var(--f5)}
 .agr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}.agr .wide{grid-column:1/-1}.abx{border-top:1px solid var(--ln);padding-top:14px}.abx h2{font-size:var(--f4);line-height:20px;margin-bottom:8px}.aln{max-width:62ch}
-@media(min-width:1500px){.agr{grid-template-columns:2fr 1fr}.agr .wide{grid-column:auto}}@media(max-width:1199px){.atb button,.act .seg button{min-height:48px}.acm{min-height:44px}.acm input{width:22px;height:22px}}@media(max-width:699px){.anw{padding:0 0 16px}.asg{grid-template-columns:1fr 1fr}.ast,.ast+.ast:not(:nth-child(4n+1)){border-left:0;padding:12px 10px 12px 0}.ast:nth-child(even),.ast+.ast:nth-child(even){padding-left:12px;border-left:1px solid var(--ln)}.agr{grid-template-columns:minmax(0,1fr)}.adt{width:100%}.adt input{flex:1}}`}));
+@media(min-width:1500px){.agr{grid-template-columns:2fr 1fr}.agr .wide{grid-column:auto}}@media(max-width:1199px){.atb button,.act .seg button{min-height:48px}.acm{min-height:44px}.acm input{width:22px;height:22px}}@media(max-width:699px){.anw{padding:0 0 16px}.atb{margin:0;padding:0}.asg{grid-template-columns:1fr 1fr}.ast,.ast+.ast:not(:nth-child(4n+1)){border-left:0;padding:12px 10px 12px 0}.ast:nth-child(even),.ast+.ast:nth-child(even){padding-left:12px;border-left:1px solid var(--ln)}.agr{grid-template-columns:minmax(0,1fr)}.adt{width:100%}.adt input{flex:1}}`}));
 VIEW.analytics=()=>paint($("anx"));MV.analytics=()=>paint(slot($("mv"),"an"));
 }

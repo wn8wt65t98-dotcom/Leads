@@ -5,8 +5,11 @@ T('границы периода',()=>{const r=R('7');A.equal(r.days,7);A.equal(
 T('свои даты, перепутанные местами',()=>{const r=M.range('own',N,'2026-12-20','2026-12-10');A.equal(r.days,11)});
 T('пустая база: доли и деньги не выдуманы',()=>{for(const id in M.M){const k=K(id,{});A.ok(k.v===null||k.v===0||k.v===undefined?true:false,id+' '+k.v);if(k.v===null)A.ok(k.why,id)}});
 T('каждый показатель с пояснением и разделом',()=>{for(const id in M.M){const k=M.M[id];A.ok(k.hint.length>8&&k.href&&k.t,id)}});
-T('новые клиенты и сравнение',()=>{const k=K('newLeads',{leads:[B({}),B({id:'b',added:N-10*D}),B({id:'c',added:N-9*D})]},'7');A.deepEqual([k.v,k.prev,k.dir,k.good],[1,2,-1,-1]);A.equal(M.dtext(k),'−50%')});
-T('раньше был ноль: процент не придуман',()=>{const k=K('newLeads',{leads:[B({})]},'7');A.equal(M.dtext(k),'раньше было 0')});
+T('новые клиенты и сравнение',()=>{const k=K('newLeads',{leads:[B({}),B({id:'b',added:N-10*D}),B({id:'c',added:N-9*D})]},'7');A.deepEqual([k.v,k.prev,k.dir,k.good],[1,2,-1,-1]);A.equal(M.dtext(k),'−1')});
+T('раньше был ноль: процент не придуман',()=>{const k=K('newLeads',{leads:[B({}),B({id:'z',added:N-40*D})]},'7');A.equal(M.dtext(k),'раньше было 0')});
+T('до периода записей нет: сравнения нет',()=>A.equal(M.dtext(K('newLeads',{leads:[B({})]},'7')),''));
+T('доля из малого числа дробью',()=>{const k=K('answerRate',{leads:[...Array(9)].map((_,i)=>B({id:'i'+i,wroteAt:N-2*D,status:i<4?'ответили':'написал'}))});A.equal(k.txt,'4 из 9');A.equal(M.dtext(k),'')});
+T('запись без даты: только за всё время',()=>{const d={leads:[B({status:'написал'}),B({id:'q',wroteAt:0})]};A.equal(K('wrote',d,'30').v,0);A.equal(K('wrote',d,'all').v,1);A.equal(K('replied',d,'all').v,0)});
 T('доля ответов: мало данных',()=>{const k=K('answerRate',{leads:[B({wroteAt:N-D,status:'написал'})]});A.equal(k.v,null);A.match(k.why,/написано 1/)});
 T('доля ответов считается от написанных в периоде',()=>{const L=[...Array(10)].map((_,i)=>B({id:'i'+i,wroteAt:N-2*D,status:i<3?'ответили':'написал'}));L.push(B({id:'old',wroteAt:N-90*D,status:'ответили'}));const k=K('answerRate',{leads:L});A.equal(Math.round(k.v),30);A.equal(k.rows.length,3)});
 const deal=(x)=>B({status:'в работе',wroteAt:N-9*D,stAt:{'в работе':N-5*D},deal:{sum:80000,pay:[{at:N-5*D,a:40000}],due:''},...x});
