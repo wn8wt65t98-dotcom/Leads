@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Приложение Юрия: демо</title>
+<meta name="claude:search" content="Рабочее приложение Юрия, который делает сайты малому бизнесу в Алматы: очередь клиентов на сегодня, готовые сообщения в WhatsApp и живое демо сайта, путь клиента от находки до оплаты, расчёт, договор и счёт, поиск компаний, проекты команды ИИ-агентов с графом шагов, чат, память, расход токенов и анкета «Обо мне» для портфолио.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Дизайн по принципам unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 */
+:root{color-scheme:dark;--bg:#151617;--sf:#1C1E20;--on:#26292C;--ln:#2E3135;--bd:#6B7076;--tx:#ECEDEE;--t2:#A9ADB2;--t3:#8A8F95;--my:#E8B94A;--ok:#86BFA0;--er:#F08A7E;
+--f1:28px;--f2:20px;--f3:15px;--f4:14px;--f5:13px;--ctl:36px;--fld:var(--f4);--pad:20px;--top:52px}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:var(--f4)/1.45 "IBM Plex Sans",system-ui,sans-serif;display:grid;grid-template:var(--top) auto minmax(0,1fr)/minmax(0,1fr) auto;grid-template-areas:"top top" "sub chat" "main chat";overflow:hidden}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+h1{font-size:var(--f1);line-height:34px;font-weight:600;overflow-wrap:anywhere}h2{font-size:var(--f2);line-height:26px;font-weight:600}h3{font-size:var(--f4);font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}
+a{color:var(--tx);text-underline-offset:3px;text-decoration-color:var(--bd)}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.t2,.dim{color:var(--t2)}.t3{color:var(--t3);font-size:var(--f5)}.er{color:var(--er)}.n{font-variant-numeric:tabular-nums}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--my);flex:none}
+/* управление */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ctl);padding:0 14px;border:1px solid var(--bd);border-radius:6px;background:none;color:var(--tx);text-decoration:none;white-space:nowrap}
+.b:hover{background:var(--on)}.b:active{background:var(--ln)}.b:disabled,.b[aria-disabled=true]{color:var(--t3);border-color:var(--ln);background:none;cursor:default}
+.b.go{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:500}.b.go:hover{background:#fff}.b.go:active{background:var(--t2)}.b.go:disabled,.b.go[aria-disabled=true]{background:var(--ln);border-color:var(--ln);color:var(--t3)}
+.b.q{border-color:transparent;color:var(--t2);padding:0 10px}.b.q:hover{color:var(--tx)}.b.bad{color:var(--er)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:var(--ctl);padding:7px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);font-size:var(--fld)}
+textarea{resize:vertical;line-height:1.45;display:block}::placeholder{color:var(--t3);opacity:1}
+input[type=checkbox],input[type=radio]{accent-color:var(--tx);width:16px;height:16px;margin:0;flex:none}
+.ck{display:flex;gap:9px;align-items:center;min-height:32px;cursor:pointer}
+.fl{display:grid;gap:5px;color:var(--t2);align-content:start}.fl>*{color:var(--tx)}.fl small{color:var(--t3);font-size:var(--f5)}
+textarea[id^=mt-]{resize:none;overflow:hidden}.fm{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 16px}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:6px;padding:2px;flex-wrap:wrap}.seg button{min-height:30px;padding:0 12px;border:0;border-radius:4px;background:none;color:var(--t2)}.seg button:hover{color:var(--tx)}.seg button[aria-pressed=true]{background:var(--on);color:var(--tx)}
+/* верх */
+.top{grid-area:top;display:flex;align-items:center;gap:4px;padding:0 16px 0 var(--pad);border-bottom:1px solid var(--ln)}
+.brand{font-size:var(--f3);font-weight:600;margin-right:20px}.top nav{display:flex;align-self:stretch;margin-right:auto}
+.top nav a,.sub a{display:flex;align-items:center;gap:7px;padding:0 12px;color:var(--t2);text-decoration:none;white-space:nowrap;box-shadow:none;border-bottom:2px solid transparent;border-top:2px solid transparent}
+.top nav a:hover,.sub a:hover{color:var(--tx)}.top nav a[aria-current],.sub a[aria-current]{color:var(--tx);border-bottom-color:var(--tx)}
+.top .b{margin-left:6px}.top .n{color:var(--my)}#mk{border-color:var(--tx)}#bk,#ttl{display:none}
+.fnd{position:relative;width:240px}.fnd ul{position:absolute;z-index:9;top:calc(100% + 6px);right:0;width:380px;max-width:92vw;background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:6px;max-height:60vh;overflow:auto}
+.fnd li a{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:6px;text-decoration:none}.fnd li a:hover,.fnd li a:focus{background:var(--on)}.fnd li p{padding:9px 10px}
+.sub{grid-area:sub;display:flex;height:40px;padding:0 8px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
+main{grid-area:main;overflow:auto;overscroll-behavior:contain;outline:0}main>section{display:none;padding:var(--pad)}main>section.now{display:block}
+.tabs{display:none}#tq>.pd .b{margin-top:14px}
+/* колонки */
+main>section.cols{padding:0;height:100%}main>section.cols.now{display:grid}.cols>*{overflow:auto;border-left:1px solid var(--ln)}.cols>*:first-child{border-left:0}
+#today{grid-template-columns:440px minmax(0,1fr) 500px}#clients{grid-template-columns:440px minmax(0,1fr)}#agents{grid-template-columns:minmax(0,1fr) 440px}#me{grid-template-columns:720px minmax(0,1fr)}
+.pd{padding:16px var(--pad)}.hd{display:flex;align-items:center;gap:10px;min-height:36px}.hd>:first-child{margin-right:auto}
+.gt{display:flex;align-items:center;gap:8px;padding:14px var(--pad) 6px;color:var(--t3);font-size:var(--f5);font-weight:400}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-content:center;width:100%;height:52px;padding:0 var(--pad);border:0;border-bottom:1px solid var(--ln);background:none;text-align:left;text-decoration:none;font-size:var(--f4);line-height:18px}
+.rw b{font-weight:500;font-size:var(--f4)}.rw small{font-size:var(--f5);color:var(--t2)}.rw>:nth-child(even){text-align:right}.rw:hover{background:var(--sf)}.rw[aria-current]{background:var(--on)}.rw:focus-visible{outline-offset:-2px}
+.gt+.pd{padding-top:0}.mt{height:3px;background:var(--ln);border-radius:2px;margin-top:10px}.mt i{display:block;height:100%;border-radius:2px;background:var(--ok)}
+/* клиент */
+.wk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden!important}.wk>.bd{overflow:auto;container-type:inline-size;padding:18px 24px 24px}.wk>.ft{border-top:1px solid var(--ln);padding:12px 24px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ft .b:not(.q){min-height:40px;padding:0 18px}.ct{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px;margin-top:4px;color:var(--t2)}
+.g2{display:grid;gap:22px 32px;margin-top:18px}.g2>*{display:grid;gap:22px;align-content:start}@container(min-width:900px){.g2{grid-template-columns:minmax(0,1fr) 504px}}
+.bl{display:grid;gap:8px;justify-items:stretch}.bl>.b,.bl>.seg{justify-self:start}.bl>.hd{min-height:22px}.bl>.hd .b{min-height:28px;margin:-3px -10px -3px 0}.g2>*>:empty,.g2>:empty{display:none}.bl .lb{min-width:64px}.bl li{padding:2px 0 2px 16px;position:relative}.bl li:before{content:"";position:absolute;left:0;top:12px;width:7px;height:1px;background:var(--bd)}
+.way{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:16px}.way>*{border:0;border-top:3px solid var(--ln);background:none;padding:7px 4px 6px 0;text-align:left;color:var(--t3);font-size:var(--f5);line-height:18px}
+.way>button:hover{color:var(--tx);border-top-color:var(--bd)}.way>.d{border-top-color:var(--ok);color:var(--t2)}.way>.c{border-top-color:var(--tx);color:var(--tx);font-weight:500}.way>.c.my{border-top-color:var(--my)}.way.no>*{border-top-color:var(--ln);color:var(--t3)}
+.ps{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:var(--f5);color:var(--t2)}.ps a{display:inline-flex;gap:8px;align-items:center;min-height:24px}
+.dm{display:block;position:relative;width:100%;aspect-ratio:504/315;overflow:hidden;border:1px solid var(--ln);border-radius:6px;background:var(--sf);container-type:inline-size}.dm iframe{position:absolute;left:0;top:0;width:1280px;height:800px;border:0;transform-origin:0 0;pointer-events:none}.dm:hover{border-color:var(--bd)}
+details{border-top:1px solid var(--ln)}details:last-of-type{border-bottom:1px solid var(--ln)}summary{padding:10px 0;font-weight:500;min-height:40px;list-style:none;display:flex;align-items:center;gap:10px}summary::-webkit-details-marker{display:none}summary:before{content:"";width:7px;height:7px;margin:0 2px;border:solid var(--t3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex:none}details[open]>summary:before{transform:rotate(45deg)}details>*:not(summary){margin-bottom:12px}
+.say{display:grid;gap:8px}.say p{padding-left:12px;border-left:2px solid var(--ln)}.say p.me{border-left-color:var(--bd)}
+.qr{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center;padding:4px 0}.tot{display:flex;justify-content:space-between;padding-top:10px;margin-top:6px;border-top:1px solid var(--ln);font-weight:600}
+/* списки и таблицы */
+.ln{display:block;padding:12px var(--pad);border-bottom:1px solid var(--ln)}.ln .bar{margin-top:8px}.ln{overflow-wrap:anywhere}.ln>.hd{min-height:0}
+.st{color:var(--t2);font-size:var(--f5);white-space:nowrap;display:inline-flex;align-items:center;gap:7px}.st.done{color:var(--ok)}.st.failed,.st.blocked{color:var(--er)}
+.tb{display:grid;align-items:center;gap:0 20px;min-height:44px;width:100%;padding:0 var(--pad);border:0;border-bottom:1px solid var(--ln);background:none;text-align:left;text-decoration:none}.tb.h{color:var(--t3);font-size:var(--f5);min-height:36px}button.tb:hover,a.tb:hover{background:var(--sf)}.tb[aria-current]{background:var(--on)}.tb:focus-visible{outline-offset:-2px}
+.ag{grid-template-columns:170px minmax(0,1fr) 120px 90px 90px}.ts{grid-template-columns:minmax(0,1.6fr) 160px minmax(0,1fr) 150px 90px 110px}.pj{grid-template-columns:minmax(0,1.2fr) 130px minmax(0,1fr) 110px 110px}.tb .r{text-align:right}
+.ev{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 10px;padding:7px 0}.ev time{color:var(--t3);font-size:var(--f5);line-height:20px}.ev p{overflow-wrap:anywhere}.ev b{font-weight:500}
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:5px 12px}.kv dt{color:var(--t3)}.kv dd{overflow-wrap:anywhere}
+.br{display:grid;grid-template-columns:minmax(110px,220px) minmax(60px,520px) minmax(90px,auto);gap:14px;align-items:center;padding:6px 0;justify-content:start}.br .g{height:10px;background:var(--sf);border-radius:2px}.br i{display:block;height:100%;background:var(--t2);border-radius:2px;min-width:1px}
+.big{display:flex;flex-wrap:wrap;gap:14px 44px;margin:14px 0}.big b{display:block;font-size:var(--f1);line-height:34px;font-weight:600}.big span{color:var(--t2)}
+.flt{display:flex;gap:8px;flex-wrap:wrap}.flt input{flex:2 1 180px;width:auto!important}#clients .flt input{flex:1 1 100%}.flt select{flex:1 1 130px;width:auto!important}
+.nar{max-width:720px}.nar .gt{padding-inline:0}.stk{display:grid;gap:18px;align-content:start}.stk2{display:grid;gap:10px}
+.two{display:grid;gap:26px 32px;align-items:start}@media(min-width:1200px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(min-width:560px){.fl.w2{grid-column:span 2}}.fnl{padding-inline:0}.bl>.b.q{margin-left:-11px}.two .br{grid-template-columns:minmax(90px,170px) minmax(60px,1fr) 190px}
+.sh{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.sh img{width:100%;height:120px;object-fit:cover;object-position:top;border:1px solid var(--ln);border-radius:6px;display:block;margin-bottom:4px}
+/* проект */
+.pg{display:grid;grid-template-columns:minmax(0,1fr) 440px;border:1px solid var(--ln);border-radius:6px;margin:14px 0}.pg>.gw{overflow:auto;padding:20px;max-height:max(340px,calc(100vh - 372px))}.pg>.in{border-left:1px solid var(--ln);padding:16px;overflow:auto;max-height:max(340px,calc(100vh - 372px))}.gr{position:relative}.gr svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.gr path{fill:none;stroke:var(--bd);stroke-width:1}.gr path.on{stroke:var(--ok)}
+.nd{position:absolute;width:216px;height:76px;display:flex;flex-direction:column;justify-content:space-between;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);text-align:left;line-height:19px}.nd b{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.nd small{display:flex;gap:7px;align-items:center;color:var(--t2);font-size:var(--f5)}.nd:hover{background:var(--on)}.nd[aria-pressed=true]{background:var(--on);border-color:var(--tx)}.nd.done{border-color:var(--ln)}.nd.done small{color:var(--ok)}.nd.failed small{color:var(--er)}.nd.planned{border-style:dashed}.nd.cancelled b{color:var(--t3)}.nd.running{border-color:var(--tx)}
+/* чат */
+.chat{grid-area:chat;width:420px;display:none;grid-template-rows:auto minmax(0,1fr) auto;border-left:1px solid var(--ln);background:var(--bg);overflow:hidden}body.ct1 .chat{display:grid}.chat>.hd{padding:8px 12px 8px 16px;border-bottom:1px solid var(--ln)}
+#ms{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}.m{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}.m.u{align-self:flex-end;background:var(--on);border-radius:6px;padding:8px 12px}.m strong{display:block;font-weight:500;color:var(--t2);font-size:var(--f5)}.m small{display:block;color:var(--t3);font-size:var(--f5);margin-top:3px}.m .b{margin-top:6px;margin-right:6px;white-space:normal}
+#f{border-top:1px solid var(--ln);padding:12px 16px;display:grid;gap:8px}#ch{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#ch .b{min-height:30px;padding:0 10px;font-size:var(--f5);border-color:var(--ln);flex:none}.fr{display:flex;gap:8px;align-items:flex-end}.fr textarea{resize:none}#hint{color:var(--t3);font-size:var(--f5)}
+dialog{border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);width:640px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:20px;overflow:auto}dialog .seg{justify-self:start}dialog::backdrop{background:rgb(10 11 12/.7)}
+#note{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:84px;display:flex;gap:14px;align-items:center;background:var(--on);border:1px solid var(--bd);border-radius:10px;padding:8px 10px 8px 16px;max-width:calc(100vw - 24px)}#note .b{min-height:30px}
+.art{max-width:620px}.art img{width:160px;height:200px;object-fit:cover;border-radius:6px;display:block;margin-bottom:18px}.art section{margin-top:18px}.art p,.msgp{font-size:var(--f3);line-height:1.55}
+.ph{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px}.ph img,.ph .no{width:96px;height:120px;object-fit:cover;border:1px solid var(--ln);border-radius:6px;background:var(--sf)}
+.nich{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 16px}#twk .nich{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+#mep>div+div{margin-top:26px;padding-top:22px;border-top:1px solid var(--ln)}#mq1>div+div{margin-top:26px}
+@media(min-width:1800px){#mep{display:grid;grid-template-columns:1fr 1fr;padding:0!important}#mep>div{padding:16px 24px!important;margin:0!important;border:0!important}#mep>div+div{border-left:1px solid var(--ln)!important}body.ct1 #mep{display:block}body.ct1 #today{grid-template-columns:400px minmax(0,1fr) 340px}body.ct1 .pg{grid-template-columns:minmax(0,1fr) 380px}body.ct1 #me{grid-template-columns:640px minmax(0,1fr)}}
+@media(max-width:1799px){#today{grid-template-columns:360px minmax(0,1fr) 340px}#clients{grid-template-columns:360px minmax(0,1fr)}#agents{grid-template-columns:minmax(0,1fr) 380px}#me{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pg{grid-template-columns:minmax(0,1fr) 360px}body{grid-template-columns:minmax(0,1fr)}.chat{position:fixed;z-index:8;top:var(--top);right:0;bottom:0}body{grid-template-areas:"top" "sub" "main"}}
+@media(max-width:1240px){.fnd{width:150px}.brand{margin-right:6px}.top nav a{padding:0 8px}#today{grid-template-columns:300px minmax(0,1fr)}#today>:nth-child(3){display:none}.ts{grid-template-columns:minmax(0,1.6fr) 140px minmax(0,1fr) 130px 0 80px}}
+@media(max-width:900px){
+:root{--ctl:44px;--fld:16px;--pad:16px;--top:48px}
+body{grid-template:var(--top) auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "sub" "main" "tabs"}
+.brand,.top nav,.top .fnd,.top kbd{display:none}#ttl{display:block;font-size:var(--f3);font-weight:600;margin-right:auto;order:-1}.top{padding:0 8px 0 16px}.top .b{padding:0 12px;min-height:44px;border-color:transparent}#mk span{display:none}#mk:before{content:"+";font-size:var(--f2);line-height:1}
+.sub{height:44px;padding:0 4px}
+.tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}.tabs a{display:flex;align-items:center;justify-content:center;min-height:50px;color:var(--t3);text-decoration:none;font-size:var(--f5);border-top:2px solid transparent}.tabs a[aria-current]{color:var(--tx);border-top-color:var(--tx)}
+main>section.cols.now{display:block;height:auto}.cols>*{overflow:visible;border-left:0}#twk,#mep{display:none}#today{display:none}#today.now{display:flex!important;flex-direction:column}#today>:nth-child(3){display:block;border-top:1px solid var(--ln)}
+#clients>.wk,#agents>.sd{display:none}body.full #clients.now{height:100%}body.full #clients>.ls{display:none}body.full #clients>.wk{display:grid;height:100%}body.full .tabs,body.full .sub{display:none!important}.pg+*,.hd{flex-wrap:wrap}body.full #bk{display:inline-flex;margin:0 0 0 -12px;order:-2}
+body.full #agents>.ls{display:none}body.full #agents>.sd{display:block}
+.wk>.bd{padding:14px 16px 20px}.wk>.ft{padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr}.ft .b:not(.q){min-height:44px;padding:0 8px}.ft>.wd{grid-column:1/-1}
+.bl>.seg{justify-self:stretch}#mq1 .fl+h2{margin-top:12px}.rw{height:56px}.ck{min-height:44px}.seg{display:flex}.seg button{min-height:44px;flex:1 1 auto;padding:0 8px}summary{min-height:44px;padding:11px 0}
+.way>*{min-height:44px;padding-right:0;white-space:nowrap}.way>*:not(.c){color:transparent}
+.pg{display:block;border:0;margin:14px 0 0}.pg>.gw,.pg>.in{max-height:none;padding:0;border:0;overflow:visible}.pg>.in{margin-top:18px;scroll-margin-top:10px}.gr{display:grid;gap:6px}.gr svg{display:none}.nd{position:static;width:100%}.lv{color:var(--t3);font-size:var(--f5);margin-top:8px}
+.ag,.ts,.pj{grid-template-columns:minmax(0,1fr) auto;padding-block:8px;gap:2px 12px}.ag>:nth-child(n+4),.ag>:nth-child(2){display:none}.tb.h{display:none}.pj>:nth-child(n+4),.pj>:nth-child(3){display:none}.ts>:nth-child(3){order:5}.ts>:nth-child(2),.ts>:nth-child(5),.ts>:nth-child(6){display:none}
+.br,.two .br{grid-template-columns:minmax(0,1fr) auto}.br .g{grid-column:1/-1;order:3}
+.chat{position:fixed;z-index:8;inset:var(--top) 0 0;width:auto;border:0}body.ct1 .tabs{display:none}#ch .b,.m .b,#note .b{min-height:44px}#note{bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100vw - 24px);justify-content:space-between}
+body.ct1 #note{bottom:auto;top:calc(var(--top) + 60px)}.nich,#twk .nich{grid-template-columns:1fr}.qr{grid-template-columns:minmax(0,1fr) 116px}.ps a,.ct a{min-height:44px;display:inline-flex;align-items:center}.ct{gap:0 16px}
+}
+@media(min-width:901px){#more{display:none!important}.ph1{display:none}}
+@media(prefers-reduced-motion:no-preference){.b,.rw,.tb,.seg button,.top nav a{transition:background-color .12s,color .12s,border-color .12s}}
+/* полоса демо */
+html{padding-top:30px;background:var(--on)}#demo{position:fixed;z-index:20;inset:0 0 auto;height:30px;padding:0 12px;font-size:13px;line-height:30px;text-align:center;background:var(--on);color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.chat{top:calc(var(--top) + 30px)}}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<div id="demo" role="status">Демо: компании и цифры вымышлены</div>
+<noscript><h1>Приложение Юрия: клиенты и ИИ-агенты, демо</h1><p>Рабочее место веб-разработчика из Алматы. Очередь клиентов на сегодня, готовое сообщение и живой черновик сайта для каждой компании, путь клиента от находки до оплаты, расчёт, договор и счёт, проекты команды ИИ-агентов с графом шагов, анкета для портфолио. Данные вымышлены. Снимки экранов:</p><img src="shots/1-segodnya.jpg" alt="Сегодня"><img src="shots/2-klient.jpg" alt="Клиент"><img src="shots/3-proekt.jpg" alt="Проект"><img src="shots/4-agenty.jpg" alt="Агенты"><img src="shots/5-obo-mne.jpg" alt="Обо мне"><img src="shots/6-telefon.jpg" alt="Телефон"></noscript>
+<header class="top"><button class="b q" id="bk" type="button">Назад</button><span class="brand">Юрий</span><p id="ttl"></p><nav aria-label="Разделы" id="nv"></nav>
+<div class="fnd" role="search"><input id="gs" type="search" placeholder="Найти, клавиша /" aria-label="Найти клиента или проект" autocomplete="off"><ul id="gr" hidden></ul></div>
+<button class="b" id="cb" type="button" aria-expanded="false">Чат <span class="n" id="un" hidden></span></button><button class="b" id="mk" type="button" aria-label="Сделай за меня" title="Клавиша N"><span>Сделай за меня</span></button></header>
+<nav class="sub" id="sb" aria-label="Подразделы"></nav>
+<main id="main" tabindex="-1">
+<section id="down" class="pd"></section>
+<section id="today" class="cols"><div id="tq"></div><div id="twk" class="wk"></div><div id="tag"></div></section>
+<section id="clients" class="cols"><div class="ls"><div class="pd flt"><input id="cq" type="search" placeholder="Имя, телефон, адрес" aria-label="Найти клиента"><select id="cs" aria-label="Этап"></select><select id="cn" aria-label="Ниша"></select></div><div id="cl"></div></div><div id="cw" class="wk"></div></section>
+<section id="find"><div class="two" id="fx"></div></section>
+<section id="stats"><div id="sx"></div></section>
+<section id="projects"><div id="pl"><div class="flt nar"><input id="jq" type="search" placeholder="Найти проект" aria-label="Найти проект"><select id="js" aria-label="Статус"><option value="">Все статусы</option><option value="act">Активные</option><option value="wait">Ждут тебя</option><option value="done">Готовые</option><option value="off">Остановленные</option></select><select id="jo" aria-label="Порядок"><option value="at">Сначала новые</option><option value="tok">По расходу</option><option value="name">По названию</option></select></div><div id="jx" style="margin:14px calc(-1*var(--pad)) 0"></div></div><div id="jd"></div></section>
+<section id="tasks"><div class="flt" style="max-width:900px"><input id="kq" type="search" placeholder="Найти шаг" aria-label="Найти шаг"><select id="ks" aria-label="Статус шага"><option value="">Все статусы</option></select><select id="ka" aria-label="Агент"><option value="">Все агенты</option></select><select id="ko" aria-label="Порядок"><option value="at">Сначала новые</option><option value="prio">По приоритету</option><option value="tok">По расходу</option></select></div><div id="tl" style="margin:14px calc(-1*var(--pad)) 0"></div></section>
+<section id="files"><div id="fl" class="stk"></div></section>
+<section id="agents" class="cols"><div class="ls" id="al"></div><div class="sd pd" id="ad"></div></section>
+<section id="log"><div class="flt nar"><input id="lq" type="search" placeholder="Найти в журнале" aria-label="Найти в журнале"><select id="la" aria-label="Агент"><option value="">Все агенты</option></select></div><div id="lg" class="nar"></div></section>
+<section id="memo"><div class="nar"><form id="mf" class="flt"><input id="mt" maxlength="600" placeholder="Что запомнить" aria-label="Что запомнить"><select id="mkd" aria-label="Вид"></select><button class="b go">Запомнить</button></form><p class="t3" style="margin:8px 0 18px">Правила идут всем агентам, остальное подбирается по словам, до 6 записей на шаг</p><div class="flt"><input id="mq" type="search" placeholder="Найти в памяти" aria-label="Найти в памяти"><select id="ms2" aria-label="Показать вид"></select></div><div id="mx" style="margin:12px calc(-1*var(--pad)) 0"></div></div></section>
+<section id="cost"><div id="cx"></div></section>
+<section id="me" class="cols"><div class="pd" id="mq1"></div><div class="pd" id="mep"></div></section>
+<section id="page"><div id="px"></div></section>
+<section id="msg"><div id="gx"></div></section>
+<section id="prefs"><div class="two" id="sf"></div></section>
+<section id="more"><div id="mo" style="margin:calc(-1*var(--pad))"></div></section>
+</main>
+<nav class="tabs" id="tb" aria-label="Главное"></nav>
+<aside class="chat" aria-label="Чат"><div class="hd"><h2>Чат</h2><button type="button" class="b q" id="sn" aria-pressed="false">Звук выключен</button><button type="button" class="b q" id="cc">Закрыть</button></div><div id="ms" aria-live="polite" tabindex="0"></div>
+<form id="f"><select id="who" aria-label="Кому"></select><div id="ch"></div><div class="fr"><textarea id="tx" rows="1" maxlength="1800" placeholder="Сообщение" aria-label="Сообщение"></textarea><button class="b go" id="sd" disabled>Отправить</button></div><p id="hint" role="status">Агенту передаёт руководитель</p></form></aside>
+<dialog id="dq" aria-labelledby="dqh"><form id="do" class="stk"><div class="hd"><h2 id="dqh">Сделай за меня</h2><button type="button" class="b q" id="dx">Закрыть</button></div>
+<label class="fl">Что сделать<textarea id="dt" maxlength="4000" rows="5" placeholder="Например: сайт автосервиса с записью"></textarea></label>
+<div class="fl"><span class="t2" id="dgl">Глубина работы</span><div class="seg" id="dm" role="group" aria-labelledby="dgl"></div></div>
+<label class="fl">К какому клиенту<select id="dc"></select></label><label class="ck"><input type="checkbox" id="ap" checked>Сначала показать план</label>
+<div class="bar"><button class="b go" id="db" disabled>Сделать</button><p id="dh" class="t3" role="status" style="flex:1">Публикацию подтверждаешь ты, в чате Claude Code</p></div></form></dialog>
+<div id="note" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="../profiles.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),C0=window.Core;
+/* ---------- справочники ---------- */
+const TEAM=[["lead","Руководитель","Разбирает задачу, зовёт агентов, отвечает в чате"],["web-researcher","Исследователь","Ищет факты о рынке, конкурентах и аудитории"],["sales-manager","Продажи","Разбирает компанию, готовит сообщение и предложение. Сам ничего не отправляет"],["creative-director","Арт-директор","Придумывает концепцию и задание до начала работы"],["frontend-developer","Разработчик","Пишет код страниц и приложения"],["animation-specialist","Аниматор","Делает движение и сцены"],["copywriter","Редактор","Пишет тексты на русском и казахском"],["automation-engineer","Боты и заявки","Отвечает за путь заявки, Telegram и ответы ИИ"],["ui-ux-auditor","Дизайн-контроль","Смотрит, как страница выглядит на разных экранах"],["qa-engineer","Тестировщик","Проверяет кнопки, формы, расчёты и сбои"],["independent-reviewer","Рецензент","Читает работу глазами клиента: просьба, тексты, цены"],["performance-seo-specialist","Скорость и поиск","Измеряет вес, скорость и готовность к поиску"]];
+const ORD=TEAM.map(a=>a[0]),NAME=Object.fromEntries(TEAM.map(a=>[a[0],a[1]])),ROLE=Object.fromEntries(TEAM.map(a=>[a[0],a[2]]));
+const ASK={lead:["Что сейчас происходит?","Сводка за сегодня","Что ждёт моего решения?"],"web-researcher":["Кто мои конкуренты в Алматы?","Сколько стоят сайты в Алматы?"],"sales-manager":["Что ответить на «дорого»?","Разбери сайт компании: "],"creative-director":["Придумай сайт для: ","Что улучшить в портфолио?"],"frontend-developer":["Исправь на странице: ","Сделай новый блок: "],"animation-specialist":["Оживи блок: ","Где анимация лишняя?"],copywriter:["Перепиши проще: ","Сделай казахскую версию: "],"automation-engineer":["Проверь путь заявки","Придумай бота для записи"],"ui-ux-auditor":["Что выглядит сыро?","Посмотри страницу: "],"qa-engineer":["Проверь все формы","Найди битые кнопки на: "],"independent-reviewer":["Прочитай портфолио глазами клиента","Проверь цены и обещания"],"performance-seo-specialist":["Почему сайт медленный?","Найдут ли меня в Google?"]};
+const ST={idle:"свободен",working:"работает",done:"закончил",rework:"на доработке",blocked:"застрял",ask:"ждёт тебя",lost:"нет вестей"};
+const PS={new:"не запущен",review:"план ждёт тебя",running:"в работе",paused:"на паузе",needs:"ждёт тебя",done:"готово",failed:"ошибка",cancelled:"остановлен"};
+const NS={planned:"в плане",ready:"готов к запуску",running:"выполняется",waiting:"ждёт",done:"готово",failed:"ошибка",cancelled:"отменён",approval:"нужно разрешение"};
+const TY={website:"сайт",page:"блок страницы",fix:"исправление",text:"тексты",bot:"бот и заявки",client:"клиент",research:"исследование"},PR={1:"Высокий",5:"Обычный",9:"Низкий"},MD={auto:"Авто",quick:"Быстро",standard:"Обычно",deep:"Глубоко"},MK={goal:"Цель",rule:"Правило",decision:"Решение",fact:"Факт",error:"Ошибка и как исправили",tech:"Технологии"},MM=["haiku","sonnet","opus"];
+const SITE="https://github.com/wn8wt65t98-dotcom/Leads/blob/main/",DAY=864e5;
+/* разделы: подпись, подразделы [адрес, подпись] */
+const NAV=[["Сегодня",[["today","Сегодня"]]],["Клиенты",[["clients","Список"],["find","Поиск"],["stats","Итоги"]]],["Проекты",[["projects","Все"],["tasks","Задачи"],["files","Файлы"]]],["Агенты",[["agents","Состав"],["log","Журнал"],["memo","Память"],["cost","Расход"]]],["Обо мне",[["me","Анкета"],["page","Страница"],["msg","Сообщение"]]],["Настройки",[["prefs","Настройки"]]]];
+/* ---------- состояние ---------- */
+let A={},L=[],C=[],P=[],K=[],D=[],F=[],G={},RS={},ME={},S={...C0.DEF},db=null,cm=null,as=null;
+const got={};/* какие данные уже пришли */
+let v="today",cur="",sel="",cid="",aid="",tid="",to="",thread=null,sending=false,dead="";
+const phoneQ=matchMedia("(max-width:900px)"),phone=()=>phoneQ.matches,wide=matchMedia("(min-width:1800px)");
+/* ---------- помощники ---------- */
+const el=(t,c,...x)=>{const e=document.createElement(t);if(c)e.className=c;for(const y of x.flat())if(y!=null&&y!==false)e.append(y);return e};
+const at=(e,o)=>{for(const k in o)o[k]==null||o[k]===false?e.removeAttribute(k):e.setAttribute(k,o[k]);return e};
+const bt=(t,f,c="b",k)=>{const b=el("button",c,t);b.type="button";if(k)b.dataset.k=k;b.onclick=e=>{if(e.detail>1)return;f(e)};return b};/* второй щелчок двойного нажатия не считается */
+const lnk=(t,h,c)=>{const a=el("a",c,t);a.href=h;if(!/^(#|tel:)/.test(h)){a.target="_blank";a.rel="noopener"}return a};
+const op=(val,t)=>{const o=el("option","",t);o.value=val;return o};
+const pickOf=(o,val,f,x={})=>{const s=el("select");for(const[k,t]of o)s.append(op(k,t));s.value=val;s.onchange=()=>f(s.value);return at(s,x)};
+const fld=(t,c,h)=>el("label","fl",t,c,h?el("small","",h):null);
+/* поле, которое сохраняется само при уходе из него */
+const inp=(val,f,x={})=>{const i=el(x.rows?"textarea":"input");i.value=val??"";i.onchange=()=>f(i.value.trim(),i);return at(i,x)};
+const chk=(t,on,f)=>{const c=el("input");c.type="checkbox";c.checked=!!on;c.onchange=()=>f(c.checked,c);return el("label","ck",c,t)};
+const seg=(o,val,f,label)=>{const d=el("div","seg",Object.entries(o).map(([k,t])=>at(bt(t,()=>f(k),"","seg"+k),{"aria-pressed":String(k===val)})));return at(d,{role:"group","aria-label":label})};
+const blk=(t,...x)=>el("section","bl",t?el("h3","",t):null,...x);
+const day=t=>new Date(t).toDateString()===new Date().toDateString();
+const hm=t=>Number.isFinite(t)&&t?new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"";
+const dm=t=>new Date(t).toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
+const when=t=>!Number.isFinite(t)||!t?"":day(t)?hm(t):dm(t)+" "+hm(t);
+const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return!Number.isFinite(m)||m<0?"":m<1?"только что":m<60?m+" мин":m<1440?Math.floor(m/60)+" ч":dm(t)};
+const num=n=>(+n||0).toLocaleString("ru-RU"),tg=n=>num(Math.round(+n||0))+" ₸",toN=s=>+String(s).replace(/[^\d]/g,"")||0,dur=ms=>{const s=Math.round((+ms||0)/1e3);return s<60?s+" с":Math.floor(s/60)+" мин "+(s%60?s%60+" с":"")};
+const pl=(n,a,b,c)=>{const x=n%100,y=n%10;return x>10&&x<20?c:y===1?a:y>1&&y<5?b:c};
+const arr=x=>Array.isArray(x)?x:[],cp=x=>x===undefined?x:JSON.parse(JSON.stringify(x)),slug=s=>String(s).replace(/[^A-Za-z0-9-]/g,"-"),web1=u=>/^https?:\/\//.test(u||"")?u:"";
+const has=(q,...t)=>t.join(" ").toLowerCase().includes(q.trim().toLowerCase());
+const ls=(k,x)=>{try{if(x===undefined)return localStorage.getItem("shtab-"+k)||"";localStorage.setItem("shtab-"+k,x)}catch{return""}};
+const none=(k,t)=>el("p","t2 pd",got[k]?t:"Загружаю…");
+let sayT=0;
+const say=(t,label,f,label2,f2)=>{clearTimeout(sayT);$("note").hidden=!t;if(!t)return;$("note").replaceChildren(el("span","",t),label?bt(label,()=>{say("");f()},"b"):"",label2?bt(label2,()=>{say("");f2()},"b q"):label?"":bt("Скрыть",()=>say(""),"b q"));if(!(label==="Повторить"))sayT=setTimeout(()=>{say("");nag()},label?9e3:4e3)};
+const copy=async(t,box)=>{try{await navigator.clipboard.writeText(t);say("Скопировано")}catch{if(box){box.focus();box.select()}say(box?"Текст выделен, скопируй его сам":"Это окно не даёт копировать")}};
+/* ---------- запись ----------
+   Документ = то, что в базе (raw), плюс несохранённые поля (dirty). Пишем только изменённые поля поверх свежего raw,
+   поэтому повтор после сбоя не затирает новое, а набранное не пропадает. Ключ "answers/no" меняет одно поле внутри answers */
+const clean=x=>JSON.parse(JSON.stringify(x,(k,y)=>y===undefined?null:y)),BOX=new Map();
+const box=p=>{let d=BOX.get(p);if(!d)BOX.set(p,d={p,raw:{},ex:false,dirty:{},q:Promise.resolve()});return d};
+function over(raw,x){const o={};for(const[k,y]of Object.entries(x)){const[a,b]=k.split("/");if(b===undefined)o[a]=y;else{const m=o[a]={...(o[a]||raw[a]||{})};if(y==null)delete m[b];else m[b]=y}}return o}
+const whole=d=>({...d.raw,...over(d.raw,d.dirty)});
+const spread=(r,p)=>{const i=p.indexOf("/"),c=p.slice(0,i),id=p.slice(i+1);if(c==="leads")setD(id,normal({...r,id}));else if(c==="projects")P=P.map(y=>y.id===id?{...r,id}:y);else if(p==="settings/leads"){RS=r;S={...C0.DEF,...r}}else if(p==="settings/main")G=r;else if(p==="me/main")ME=r};
+const show=d=>spread(whole(d),d.p);
+const unsaved=()=>[...BOX.values()].filter(d=>d.bad&&Object.keys(d.dirty).length);
+const nag=()=>{if(unsaved().length)say("Не сохранилось","Повторить",async()=>{if((await Promise.all(unsaved().map(push))).every(Boolean))say("Сохранено")})};
+function push(d){return d.q=d.q.then(async()=>{const x={...d.dirty};if(!Object.keys(x).length)return true;try{const o=clean(over(d.raw,x));d.ex?await db.doc(d.p).update(o):await db.doc(d.p).set(o);d.raw={...d.raw,...o};d.ex=true;d.bad=false;for(const k in x)if(d.dirty[k]===x[k])delete d.dirty[k];return true}catch{d.bad=true;nag();return false}finally{show(d);render()}})}
+const save=(p,x)=>{const d=box(p);Object.assign(d.dirty,cp(x));show(d);render();return push(d)};
+const fromDb=(p,data,ex)=>{const d=box(p);d.raw=data;d.ex=ex;return d};
+const lead=id=>D.find(l=>l.id===id),setD=(id,l)=>{D=D.some(x=>x.id===id)?D.map(x=>x.id===id?l:x):[...D,l]};
+function normal(l){for(const k of["name","phone","address","city","website","instagram","whatsapp","notes"])if(l[k]!=null&&typeof l[k]!=="string")l[k]=String(l[k]);return l.gaps&&l.ideas?l:C0.analyze(cp(l))}
+const keep=(l,x)=>save("leads/"+l.id,x);
+const ready=k=>{if(!got[k])say("Данные ещё загружаются, попробуй через секунду");return got[k]};
+const keepS=x=>ready("S")&&save("settings/leads",x),keepMe=x=>ready("me")&&save("me/main",x),keepG=x=>ready("G")&&save("settings/main",x);
+/* только отличия; чего нет в новом, то удаляется */
+const diff=(o,n)=>{const d={};for(const k of new Set([...Object.keys(o),...Object.keys(n)]))if(!(o[k]==null&&n[k]==null)&&JSON.stringify(o[k])!==JSON.stringify(n[k]))d[k]=n[k]===undefined?null:n[k];return d};
+function stage(l,st,x={}){const r=C0.setStatus({...cp(l),...x},st,{...cp(S),start:SX(l).start});r.S.start=S.start;const s=diff(S,r.S);if(Object.keys(s).length)keepS(s);return keep(l,diff(l,r.lead))}
+/* настройки со стартовой ценой, пока она действует: только для текстов, в базу не пишем */
+const SX=l=>C0.withStart(cp(S),cp(D),l&&cp(l));
+/* ---------- перерисовка только при изменении: не сбивает фокус, прокрутку и живое демо ---------- */
+const seen=new WeakMap(),away=new WeakMap();
+let down=0,late=false,upT=0;
+const press=()=>{clearTimeout(upT);down=Date.now()},free=()=>{clearTimeout(upT);upT=setTimeout(()=>{down=0;if(late){late=false;render();chat()}},60)};
+const held=()=>down&&Date.now()-down<5e3?late=true:false;/* пока нажат указатель, кнопка под ним не должна исчезнуть */
+for(const t of["pointerdown","mousedown"])addEventListener(t,press,true);for(const t of["pointerup","mouseup","pointercancel","blur"])addEventListener(t,e=>{if(t!=="blur"||e.target===window)free()},true);
+addEventListener("pointermove",e=>{if(down&&!e.buttons)free()},true);addEventListener("click",()=>{down=0;free()},true);addEventListener("focusout",()=>{if(late&&!down)free()},true);
+const typing=b=>{const f=document.activeElement;return f&&b.contains(f)&&(f.tagName==="TEXTAREA"||f.tagName==="INPUT"&&!/checkbox|radio|button/.test(f.type))};
+const fk=e=>e.id||e.dataset.k||e.dataset.n||e.getAttribute("href")||e.getAttribute("aria-label")||e.textContent;
+/* who: чьи это данные. Пока человек печатает в этом же блоке, ждём; смена who рисует сразу */
+function draw(b,key,f,who=""){key=JSON.stringify(key);const o=seen.get(b);if(o&&o.key===key||held())return false;if(o&&o.who===who&&typing(b)){late=true;return false}
+ const a=document.activeElement,k=a&&a!==b&&b.contains(a)?fk(a):a===document.body?away.get(b):"";seen.set(b,{key,who});b.replaceChildren(...[f()].flat().filter(Boolean));away.delete(b);
+ if(k){const e=[...b.querySelectorAll("button,a,input,select,textarea,summary")].find(x=>fk(x)===k);if(e)e.focus({preventScroll:true});if(document.activeElement!==e)away.set(b,k)}return true}
+const slot=(root,n,c="")=>{let e=[...root.children].find(x=>x.dataset.s===n);if(!e){e=el("div",c);e.dataset.s=n;root.append(e)}return e};
+const opened=new Set(),fold=(k,t,f)=>{const d=el("details","",el("summary","",t));let full=false;const fill=()=>{if(!full){full=true;d.append(...[f()].flat().filter(Boolean))}};if(opened.has(k)){fill();d.open=true}d.ontoggle=()=>{if(d.open){fill();opened.add(k)}else opened.delete(k)};return d};
+/* ---------- клиенты: общее ---------- */
+const NICH=()=>Object.entries(C0.NICHES),nname=k=>(C0.NICHES[k]||C0.NICHES.general||{}).name||k;
+let Q=[],turn=new Map(),hot=new Set();/* turn: есть в очереди, hot: ждут именно ответа, а не первого сообщения */
+function queue(){const now=Date.now();try{Q=arr(C0.queue(cp(D.filter(l=>!(l.callBackAt>now))),S,now)).map(g=>({...g,items:arr(g.items).map(i=>({...i,lead:lead(i.lead.id)||i.lead}))})).filter(g=>g.items.length)}catch(e){Q=[];console.error(e)}turn=new Map(Q.flatMap(g=>g.items.map(i=>[i.lead.id,i.reason])));hot=new Set(Q.filter(g=>g.id!=="write").flatMap(g=>g.items.map(i=>i.lead.id)))}
+const stg=l=>C0.stageOf(l),stName=l=>l.stop?"не писать":stg(l)<0?"отказ":C0.STAGES[stg(l)];
+const row=(l,sub,o)=>{const a=lnk("","#clients-"+slug(l.id),"rw");a.append(el("b","cut",l.name),el("small","",hot.has(l.id)&&o.dot?el("span","dot"):null," "+o.right),el("small","cut",sub),el("small","",""));if(o.on)a.onclick=e=>{if(phone()||e.ctrlKey||e.metaKey)return;e.preventDefault();o.on()};return at(a,{"aria-current":o.cur?"true":null})};
+/* линия пути. go: можно менять этап нажатием */
+function way(l,go){const s=stg(l),my=turn.has(l.id);return el("div","way"+(s<0||l.stop?" no":""),C0.STAGES.map((t,i)=>{const c=i===s?"c"+(my?" my":""):i<s?"d":"",b=go?bt(t,()=>{if(i===s)return;const o=cp(l);const x=i===0?C0.STATUSES[0]:C0.STATUSES[i];stage(l,x);say("Этап: "+C0.STAGES[i].toLowerCase(),"Вернуть",()=>back(o))},c,"way"+i):el("span",c,t);at(b,{title:t,"aria-label":t,"aria-current":i===s?"step":null});return b}))}
+/* вернуть клиента как был, вместе со счётчиком дня */
+function back(o,s){const now=lead(o.id)||{};delete kindSel[o.id];skip.delete(o.id);if(s)keepS({daily:s.daily||{}});return keep(o,diff(now,o))}
+const pOf=l=>P.filter(p=>p.lead===l.id);
+const psOf=l=>{const p=pOf(l);return p.length?el("div","ps",p.map(x=>{const n=nodes(x),r=n.find(y=>y.status==="running"),a=lnk("","#projects-"+slug(x.id));a.append(WAIT.includes(x.status)?el("span","dot"):"",`${pname(x)}: `+(n.length?`${n.filter(good).length} из ${n.length}`:PS[x.status]||"")+(r?", "+(NAME[r.agent]||"").toLowerCase()+", «"+r.title+"»":n.length&&x.status!=="running"?", "+(PS[x.status]||""):""));return a})):null};
+/* ---------- сообщение ---------- */
+const KIND={ask:"Спросить разрешение",first:"Показать демо",follow:"Напомнить",interest:"Ответить на интерес"};
+const kindSel={},text={},calling=new Set(),skip=new Set();
+/* черновик ушёл: вопрос «можно прислать?» отправкой не считается, так же думает core.js */
+const sentD=l=>!!l.wroteAt&&(!l.askedAt||l.wroteAt>l.askedAt);
+const kindOf=l=>{const s=stg(l);return kindSel[l.id]||(s===0?l.consent||S.firstTouch==="first"?"first":"ask":s===1?C0.remindable(cp(l),Date.now())?"follow":sentD(l)||l.followedAt?"":l.consent?"first":"ask":s===2?"first":"interest")};
+const msgs=l=>C0.messages(cp(l),SX(l),ME);
+const tkey=(l,k)=>l.id+"|"+k+"|"+!!l.checked;
+const body=(l,k=kindOf(l))=>text[tkey(l,k)]??String(msgs(l)[k]||"");
+const waOk=l=>!!C0.waUrl(cp(l),"");
+/* свой просмотр не должен присылать уведомление «открыли демо» */
+const quiet=()=>({...S,ntfKey:"",ntfBot:""}),pv=(l,base)=>C0.demoUrl(cp(l),quiet(),base);
+const local=()=>new URL("../demo.html",location.href.split(/[?#]/)[0]).href;
+function msgBox(l){const s=stg(l),k=kindOf(l),ks=s===0?{ask:"Сначала спросить",first:"Сразу показать"}:Object.fromEntries(Object.entries(KIND).filter(x=>x[0]!=="follow"||C0.remindable(cp(l),Date.now()))),t=k?at(inp(body(l),()=>{},{rows:4,"aria-label":"Сообщение",maxlength:3000}),{id:"mt-"+slug(l.id)}):el("p","t2",l.followedAt?"Напоминание отправлено, больше не пишем":"Черновик отправлен "+dm(l.wroteAt)+". Если не ответят, напомнить можно через три дня");
+ const fit=()=>{t.style.height="auto";t.style.height=t.scrollHeight+2+"px"};if(k){t.oninput=()=>{text[tkey(l,k)]=t.value;fit();foot(l)};let w=0;new ResizeObserver(()=>{if(t.offsetWidth!==w){w=t.offsetWidth;fit()}}).observe(t)}
+ const g=q=>"https://www.google.com/search?q="+encodeURIComponent(q);
+ return blk("",el("div","hd",el("h3","","Сообщение"),k?bt("Скопировать",()=>copy(t.value,t),"b q"):null),seg(ks,k,x=>{if(s===0)keepS({firstTouch:x});else kindSel[l.id]=x;delete text[tkey(l,x)];render()},"Какое сообщение"),
+ !l.website&&s===0?el("div","bar",chk("Проверил, сайта нет",l.checked,on=>keep(l,{checked:on})),lnk("Искать в Google",g(l.name+" "+(l.city||"")),"t2"),lnk("в 2ГИС","https://2gis.kz/search/"+encodeURIComponent(l.name+" "+(l.city||"")),"t2")):null,t)}
+const demoBox=(l,u)=>{const f=at(el("iframe"),{src:u,title:"Демо сайта: "+l.name,tabindex:"-1",loading:"lazy"}),a=lnk("",pv(l),"dm");a.setAttribute("aria-label","Открыть демо сайта: "+l.name);a.append(f);const fit=()=>f.style.transform="scale("+a.clientWidth/1280+")";new ResizeObserver(fit).observe(a);return blk("",el("div","hd",el("h3","","Демо сайта"),lnk("Открыть",pv(l),"b q")),a)};
+/* отправил в WhatsApp: отметки по виду сообщения */
+function wrote(l,k){const o=cp(l),s0=cp(S),s=stg(l),x={callBackAt:null};let st="";
+ if(k==="ask")x.askedAt=Date.now();if(s===2){x.repliedAt=Date.now();x.callBackAt=l.callBackAt>Date.now()?l.callBackAt:morning(2,10)}if(k==="first"){x.wroteAt=Date.now();if(s===1)x.consent=true}if(k==="follow"||s===3)x.followedAt=Date.now();if(s<2&&k!=="follow")st=C0.STATUSES[1];else if(k==="first"&&s===2)st=C0.STATUSES[3];
+ delete kindSel[l.id];const f=st?stage(l,st,x):keep(l,x);skip.add(l.id);next(l);const und=()=>{tid=o.id;back(o,s0)};x.callBackAt?say(`${l.name}: напомню перезвонить ${when(x.callBackAt)}`,"Изменить",()=>{location.hash="clients-"+slug(l.id)},"Вернуть",und):say(`${l.name}: отмечено, что ты написал`,"Вернуть",und);return f}
+function later(l,t,label,x={}){const o=cp(l);keep(l,{...x,callBackAt:t});skip.add(l.id);next(l);say(`${l.name}: ${label}`,"Вернуть",()=>{skip.delete(o.id);tid=o.id;back(o)})}
+function refuse(l){const o=cp(l),s0=cp(S);stage(l,C0.STATUSES[6]);next(l);say(`${l.name}: отказ`,"Вернуть",()=>{tid=o.id;back(o,s0)})}
+const next=l=>{calling.delete(l.id);asking="";if(tid===l.id||v==="today")tid="";render()};
+const morning=(d,h)=>{const t=new Date(Date.now()+d*DAY);t.setHours(h,0,0,0);return t.getTime()};
+const called=(l,r)=>({calls:[...arr(l.calls),{at:Date.now(),r}]});
+function callBox(l){return blk("Звонок",el("div","say",arr(msgs(l).call).map(c=>el("p",/^(я|ты|юрий)/i.test(c.who)?"me":"",el("span","t3",c.who+" "),el("br"),c.text))),el("h3","","Чем закончился"),el("div","bar",
+ bt("Согласен посмотреть",()=>{const x={...called(l,"согласен посмотреть"),consent:true,callBackAt:null};calling.delete(l.id);kindSel[l.id]="first";keep(l,x);if(v==="today")tid=l.id;say("Теперь отправь демо в WhatsApp")}),
+ bt("Не взял трубку",()=>later(l,morning(1,11),"перезвонить завтра в 11:00",called(l,"не дозвонился"))),
+ bt("Не интересно",()=>refuse(l)),bt("Закрыть",()=>{calling.delete(l.id);render()},"b q")))}
+let asking="";/* для кого открыт выбор «Позже» */
+let waT=0;/* второй щелчок двойного нажатия не открывает и не отмечает ещё раз, даже если под курсором уже другой клиент */
+function foot(l){const f=slot(v==="today"&&!phone()?$("twk"):$("cw"),"ft","ft"),s=stg(l),k=s<4&&s>=0&&!l.stop?kindOf(l):"",why=l.stop?"Стоит пометка «Больше не писать»":!waOk(l)?l.phone?"Номер городской, WhatsApp на нём нет: позвони или отправь сообщение другим путём":"Нет номера телефона":"",tel=String(l.phone||"").split(/[;,]/)[0].replace(/[^\d+]/g,"");
+ const go=l.stop?at(bt("Открыть WhatsApp",()=>{},"b go"),{disabled:""}):why?k?bt("Скопировать сообщение",()=>copy(body(l,k),$("mt-"+slug(l.id))),"b go"):null:lnk("Открыть WhatsApp",C0.waUrl(cp(l),k?body(l,k):""),"b go wa");if(go&&go.href)go.onclick=e=>{if(Date.now()-waT<900){e.preventDefault();return}waT=Date.now();if(k)setTimeout(()=>wrote(lead(l.id)||l,k),250)};
+ draw(f,[l,k,k&&body(l,k),asking===l.id,calling.has(l.id),v,phone()],()=>asking===l.id?[el("span","t2 wd","Когда вернуться?"),bt("Через час",()=>later(l,Date.now()+36e5,"напомню через час")),bt("Завтра утром",()=>later(l,morning(1,10),"напомню завтра в 10:00")),bt("Через три дня",()=>later(l,morning(3,10),"напомню через три дня")),bt("Отмена",()=>{asking="";render()},"b q")]:
+ [go,why&&k?bt("Отправил сам",()=>{if(Date.now()-waT<900)return;waT=Date.now();wrote(lead(l.id)||l,k)}):null,tel?(()=>{const a=lnk("Позвонить","tel:"+tel,"b");a.onclick=()=>setTimeout(()=>{calling.add(l.id);render()},100);return a})():at(bt("Позвонить",()=>{}),{disabled:"",title:"Нет номера телефона"}),
+ s>=0&&s<4&&!l.stop?bt("Позже",()=>{asking=l.id;render()},"b q"):null,s>=0&&s<4&&!l.stop?bt("Не подходит",()=>refuse(l),"b q"):null,why?el("span","t3 wd",why):null])}
+/* шапка клиента */
+function headBox(l,go){const x=[l.phone?lnk(l.phone,"tel:"+l.phone.replace(/[^\d+]/g,"")):el("span","","Телефона нет"),el("span","",nname(l.niche).split(",")[0]),l.address||l.city?el("span","",[l.city,l.address].filter(Boolean).join(", ")):null,l.rating?el("span","",`Оценка ${l.rating}${l.reviews?`, ${l.reviews} ${pl(+l.reviews||0,"отзыв","отзыва","отзывов")}`:""}`):null,web1(l.website)?lnk("Сайт",l.website):null,l.instagram?lnk("Instagram",web1(l.instagram)||"https://instagram.com/"+String(l.instagram).replace(/^@/,"")):null,l.opening_hours?el("span","t3",l.opening_hours):null];
+ return[el("h1","",l.name),el("div","ct",x),way(l,go),psOf(l)]}
+const whyBox=l=>{const r=arr(C0.reasons(cp(l)));return r.length?blk("Почему подходит",el("ul","",r.map(x=>el("li","",String(x.t||x))))):null};
+/* ---------- карточка: разделы по этапам ---------- */
+const dealOf=l=>({sum:0,pay:[],due:"",...(cp(l.deal)||{})}),setDeal=(l,x)=>{const d={...dealOf(l),...x};if(!d.no&&d.sum){d.no=(+S.docNo||0)+1;keepS({docNo:d.no})}return keep(l,{deal:d})};
+function pay(l,a){a=Math.round(a);if(!a)return;const d=dealOf(l),n={...l,deal:{...d,pay:[...arr(d.pay),{at:Date.now(),a}]}};setDeal(l,{pay:n.deal.pay}).then(ok=>{const q=C0.deal(cp(n)),z=lead(l.id);if(ok&&q.sum&&!q.left&&z&&stg(z)===4)stage(z,C0.STATUSES[5])})}
+function quoteBox(l){const q=C0.quote(cp(l),SX(l)),cq=()=>({sel:q.items.filter(i=>i.on).map(i=>i.k),pr:{},pp:50,...(cp(l.quote)||{})}),put=x=>keep(l,{quote:{...cq(),...x}});
+ const a=lnk("Отправить расчёт",C0.waUrl(cp(l),q.text)||"#","b");const fix=()=>({pr:{...cq().pr,...Object.fromEntries(q.items.filter(i=>i.on).map(i=>[i.k,i.price]))}});a.onclick=()=>setTimeout(()=>put({sentAt:Date.now(),...fix()}),250);
+ return blk("Расчёт",...q.items.map(i=>el("div","qr",chk(i.t,i.on,on=>{const s=new Set(cq().sel);on?s.add(i.k):s.delete(i.k);put({sel:[...s]})}),inp(num(i.price),x=>put({pr:{...cq().pr,[i.k]:toN(x)}}),{inputmode:"numeric","aria-label":"Цена: "+i.t}))),el("div","tot",el("span","","Итого, "+q.days+" "+pl(q.days,"рабочий день","рабочих дня","рабочих дней")),el("span","n",tg(q.total))),
+ el("div","bar",waOk(l)&&q.total&&!l.stop?a:null,q.url?lnk("Открыть расчёт",q.url,"b q"):null,bt("Скопировать",()=>{copy(q.text);put(fix())},"b q")),l.quote?.sentAt?el("p","t3","Отправлен "+when(l.quote.sentAt)):null)}
+function dealBox(l){const d=dealOf(l),q=C0.deal(cp({...l,deal:d})),tot=C0.quote(cp(l),SX(l)).total,o=blk("Сделка и оплаты",el("div","fm",fld("Сумма, ₸",inp(d.sum?num(d.sum):"",x=>setDeal(l,{sum:toN(x)}),{inputmode:"numeric",placeholder:num(tot),id:"dsum"})),fld("Сдать до",inp(d.due||"",x=>setDeal(l,{due:x}),{type:"date",id:"ddue"}))));
+ if(!d.sum){o.append(el("p","t2","Укажи сумму, и появятся оплаты и документы"));if(tot)o.append(bt("Взять из расчёта, "+tg(tot),()=>setDeal(l,{sum:tot})));return o}
+ const m=el("div","mt",el("i"));m.firstChild.style.width=Math.min(100,q.paid/q.sum*100)+"%";const oth=inp("",x=>{},{inputmode:"numeric",placeholder:"Другая сумма","aria-label":"Другая сумма",style:"width:140px"});
+ o.append(m,el("p","t2",q.left?`Получено ${tg(q.paid)} из ${tg(q.sum)}, осталось ${tg(q.left)}`:"Оплачено полностью"));if(q.left)o.append(el("div","bar",q.paid<q.pre?bt("Получил предоплату "+tg(q.pre-q.paid),()=>pay(l,q.pre-q.paid)):null,bt("Получил всё",()=>pay(l,q.left)),oth,bt("Добавить",()=>pay(l,toN(oth.value)))));
+ const ps=arr(d.pay);if(ps.length)o.append(el("ul","",ps.map(p=>el("li","n",dm(p.at)+": "+tg(p.a)))),bt("Отменить последнюю оплату",()=>keep(l,diff(l,C0.undoPay(cp(l)))),"b q"));return o}
+function docBox(l){if(!dealOf(l).sum)return null;const d=C0.docs(cp(l),SX(l)),ms=arr(d.miss).length>0,wa=waOk(l);return blk("Документы",ms?el("p","t2","Отправить пока нельзя, не хватает: "+d.miss.join(", ")+". ",lnk("Заполнить","#prefs")):null,fld("Заказчик",inp(dealOf(l).client,x=>setDeal(l,{client:x}),{placeholder:"ИП или ТОО"})),...[["Договор",d.contract],["Счёт",d.invoice]].map(([t,x])=>el("div","bar",el("span","lb",t),lnk("Открыть",x.url,"b q"),wa&&!l.stop?ms?at(bt("Отправить в WhatsApp",()=>{},"b q"),{disabled:"",title:"Сначала заполни реквизиты"}):lnk("Отправить в WhatsApp",C0.waUrl(cp(l),x.text),"b q"):null,at(bt("Скопировать",()=>copy(x.text),"b q"),{disabled:ms?"":null}))))}
+function briefBox(l){const b=C0.brief(cp(l),S),wa=waOk(l);return blk("Анкета клиента",el("p","t2","Клиент сам присылает фото, цены и пожелания"),el("div","bar",wa&&!l.stop?lnk("Отправить в WhatsApp",C0.waUrl(cp(l),b.text),"b"):null,b.url?lnk("Открыть",b.url,"b q"):null,bt("Скопировать",()=>copy(b.text),"b q")))}
+const answered=l=>blk("Что ответили",el("div","bar",bt("Можно показать демо",()=>{delete kindSel[l.id];keep(l,{consent:true,callBackAt:null});say("Отмечено. Теперь отправь демо в WhatsApp")}),bt("Ответили, есть вопрос",()=>stage(l,C0.STATUSES[2],{callBackAt:null})),bt("Не интересно",()=>refuse(l))));
+const noteBox=l=>blk("Заметки",at(inp(l.notes,x=>keep(l,{notes:x}),{rows:4,placeholder:"Что важно помнить","aria-label":"Заметки"}),{id:"nt"}));
+function more(l){const s=stg(l),m=msgs(l);return el("div","",s>=1?fold("obj"+l.id,"Что ответить на возражения",()=>arr(m.objections).map(o=>el("div","stk2",el("b","",o.t),el("p","pre t2",o.x),el("div","",bt("Скопировать",()=>copy(o.x),"b q"))))):null,fold("call"+l.id,"Подсказка для звонка",()=>el("div","say",arr(m.call).map(c=>el("p","",el("span","t3",c.who),el("br"),c.text)))),arr(l.calls).length?fold("cls"+l.id,"Звонки: "+l.calls.length,()=>el("ul","",l.calls.map(c=>el("li","",when(c.at)+", "+c.r)))):null)}
+function callAt(l){if(!l.callBackAt||stg(l)<0||stg(l)>3||l.stop)return null;const d=new Date(l.callBackAt-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);return blk("Перезвонить",el("p","t2","Напомню перезвонить "+when(l.callBackAt)),el("div","bar",at(inp(d,x=>{const t=new Date(x).getTime();if(t)keep(l,{callBackAt:t})},{type:"datetime-local","aria-label":"Когда перезвонить",style:"width:auto"}),{id:"cbk"}),bt("Не напоминать",()=>keep(l,{callBackAt:null}),"b q")))}
+function actions(l){const p=pOf(l);return blk("Действия",el("div","bar",bt("Поручить агентам",()=>quick(l.id)),stg(l)<0?bt("Вернуть в работу",()=>stage(l,C0.STATUSES[0])):bt("Отказ",()=>refuse(l),"b q"),l.stop?bt("Снова можно писать",()=>keep(l,{stop:false}),"b q"):bt("Больше не писать",()=>{const o=cp(l);keep(l,{stop:true});say(l.name+": больше не пишем","Вернуть",()=>back(o))},"b q bad")),p.length?null:el("p","t3","Проектов по этому клиенту пока нет"))}
+/* одна раскладка для «Сегодня» и карточки */
+function work(root,l,full){const bd=slot(root,"bd","bd"),hd=slot(bd,"hd"),g=slot(bd,"g","g2"),a=slot(g,"a"),b=slot(g,"b"),s=stg(l),who=l.id+v;if(root.dataset.id!==who){root.dataset.id=who;bd.scrollTop=0}
+ const pj=pOf(l).map(p=>[p.id,p.status,pname(p),nodes(p).map(n=>n.status)]),live=s>=0&&!l.stop,showD=live&&s<4;
+ draw(hd,[l,pj,turn.has(l.id),full],()=>headBox(l,full),who);
+ draw(a,[l,S,ME,kindOf(l),calling.has(l.id),full,pj.length],()=>[calling.has(l.id)?callBox(l):null,l.stop?blk("Больше не писать",el("p","t2","Клиент просил не писать или ты так решил. Сообщения скрыты")):s<0?blk("Отказ",el("p","t2","Клиента можно вернуть в работу")):null,!calling.has(l.id)&&live&&s===0?whyBox(l):null,live&&s===1&&!calling.has(l.id)?answered(l):null,showD&&!calling.has(l.id)?msgBox(l):null,live&&s>=4?dealBox(l):null,live&&s>=4?docBox(l):null,live&&s>=4?briefBox(l):null,live&&(s===2||s===3)?quoteBox(l):null],who);
+ const u=showD?pv(l,local()):"";draw(slot(b,"d"),[u],()=>u?demoBox(l,u):null,who);
+ draw(slot(b,"m","stk"),[l,full,pj.length,S.name],()=>full?[actions(l),callAt(l),noteBox(l),more(l)]:[l.notes?blk("Заметки",el("p","pre t2",l.notes)):null],who);foot(l)}
+/* ---------- Сегодня ---------- */
+const dk=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+function today(){const wn=ORD.filter(i=>["ask","blocked"].includes(state(i))).length+P.filter(p=>WAIT.includes(p.status)).length,n=(S.daily||{})[dk()]||0,g=+S.goal||15,all=Q.flatMap(x=>x.items),cu=all.find(i=>i.lead.id===tid)?.lead||(tid&&lead(tid))||all.find(i=>!skip.has(i.lead.id))?.lead;
+ draw($("tq"),[n,g,wn,phone(),innerWidth<1241,got.D,cu?.id,Q.map(x=>[x.title,x.items.map(i=>[i.lead.id,i.lead.name,i.reason])])],()=>{const m=el("div","mt",el("i"));m.firstChild.style.width=Math.min(100,n/g*100)+"%";return[el("div","pd",el("h2","n",`Написано ${n} из ${g}`),m,wn&&innerWidth<1241?bt("Агенты ждут тебя: "+wn,()=>phone()?$("tag").scrollIntoView():location.hash="agents","b"):null),...Q.flatMap(x=>[el("h3","gt",x.title,el("span","n",x.items.length)),...x.items.slice(0,60).map(i=>row(i.lead,i.reason||nname(i.lead.niche).split(",")[0],{right:"",cur:!phone()&&cu?.id===i.lead.id,on:()=>{tid=i.lead.id;asking="";render()}}))]),!Q.length?none("D",D.length?"На сегодня всё. Новые компании найдёт поиск":"Клиентов пока нет. Начни с поиска или перенеси их из «Лидов»"):null,(!Q.length&&phone()&&got.D)?el("div","pd bar",lnk("Найти компании","#find","b go"),lnk("Перенести из «Лидов»","#prefs","b")):null]});
+ const w=$("twk");if(!phone()){if(cu&&!(w.dataset.id==="empty"&&(IMP.on||IMP.done||IMP.err))){if(w.dataset.id==="empty")w.replaceChildren();work(w,cu,false)}else{if(w.dataset.id!=="empty"){w.dataset.id="empty";w.replaceChildren()}draw(slot(w,"bd","bd"),[got.D,IMP.on||IMP.done||IMP.err?0:D.length,impKey()],()=>got.D?[D.length?el("h1","","На сегодня всё"):el("h1","","Начни с первых клиентов"),el("p","t2",D.length?"Очередь пуста. Поручи поиск новых компаний":"Поручи поиск компаний или перенеси тех, кто уже есть в «Лидах»"),el("div","g2",el("div","",findForm()),el("div","",importBox()))]:none("D",""))}}
+ agentsNow()}
+/* агенты: ждут, в работе, недавно */
+const said={};
+const ansBox=(id,a)=>{const o=arr(a.options).slice(0,4);return said[id]===a.at?el("p","t3","Ответ отправлен"):el("div","bar",o.length?o.map(x=>bt(String(x),()=>answer(id,a,x))):bt("Ответить",()=>writeTo(id)))};
+const answer=async(id,a,x)=>{if(await send("Ответ на вопрос «"+String(a.task||"").slice(0,300)+"»: "+x,id==="lead"?"":id)){said[id]=a.at;render()}};
+function agentsNow(){const w=ORD.filter(i=>["ask","blocked"].includes(state(i))),r=ORD.filter(i=>["working","rework","lost"].includes(state(i))),pw=P.filter(p=>WAIT.includes(p.status)),pr=P.filter(p=>p.status==="running");
+ draw($("tag"),[w.concat(r).map(i=>[A[i],state(i),ago(A[i].at),said[i]]),pw.concat(pr).map(sig),L.slice(0,12),got.P],()=>{const h=(t,n)=>el("h3","gt",n?el("span","dot"):null,t,n?el("span","n",n):null);return[h("Ждут тебя",w.length+pw.length),
+ ...w.map(id=>el("div","ln",el("div","hd",el("b","",NAME[id]),el("span","t3",ago(A[id].at))),el("p","",String(A[id].task||ST[state(id)])),ansBox(id,A[id]))),
+ ...pw.map(p=>el("div","ln",lnk(pname(p),"#projects-"+slug(p.id)),el("p","t2",waitText(p)),ctl(p))),!w.length&&!pw.length?el("p","t2 pd","Вопросов нет"):null,
+ h("В работе"),...r.map(id=>el("div","ln",el("div","hd",el("b","",NAME[id]),el("span","st "+state(id),state(id)==="working"?ago(A[id].at):ST[state(id)])),el("p","",String(A[id].task||"")),steps(A[id]).length?el("p","t3",steps(A[id]).at(-1)):null)),
+ ...pr.map(p=>el("div","ln",el("div","hd",lnk(pname(p),"#projects-"+slug(p.id)),el("span","st n",`${nodes(p).filter(good).length} из ${nodes(p).length}`)),el("p","t3",doing(p)))),!r.length&&!pr.length?el("p","t2 pd","Сейчас никто не занят"):null,
+ h("Недавно"),el("div","pd",L.length?L.slice(0,8).map(ev):el("p","t2","Событий пока нет"))]})}
+/* ---------- список клиентов ---------- */
+$("cs").append(op("","Все этапы"),op("my","Мой ход"),...C0.STAGES.map((t,i)=>op(i,t)),op("-1","Отказ"),op("stop","Не писать"));$("cn").append(op("","Все ниши"),...NICH().map(([k,n])=>op(k,n.name.split(",")[0])));
+let lim=100;
+function clients(){const q=$("cq").value,s=$("cs").value,n=$("cn").value,l=D.filter(l=>(!n||l.niche===n)&&(!s||(s==="my"?turn.has(l.id):s==="stop"?l.stop:!l.stop&&stg(l)===+s))&&has(q,l.name,l.phone,l.address,l.city,l.notes)).sort((a,b)=>hot.has(b.id)-hot.has(a.id)||turn.has(b.id)-turn.has(a.id)||(b.score||0)-(a.score||0));
+ const c=cid&&D.find(x=>slug(x.id)===cid)||(!phone()&&!cid?l[0]:null);document.body.classList.toggle("full",!!cid&&phone());if(cid)$("ttl").textContent="Клиент";
+ draw($("cl"),[got.D,l.length,c?.id,l.slice(0,lim).map(x=>[x.id,x.name,stName(x),turn.get(x.id),hot.has(x.id),x.niche,x.address])],()=>[el("p","gt",l.length+" "+pl(l.length,"клиент","клиента","клиентов")),...l.slice(0,lim).map(x=>row(x,turn.get(x.id)||x.address||nname(x.niche).split(",")[0],{right:stName(x),dot:1,cur:c?.id===x.id})),l.length>lim?el("div","pd",bt("Показать ещё",()=>{lim+=100;clients()})):null,l.length?null:none("D",D.length?"Никто не подошёл. Измени поиск или фильтры":"Клиентов пока нет"),!D.length&&got.D?el("div","pd bar",lnk("Найти компании","#find","b go"),lnk("Перенести из «Лидов»","#prefs","b")):null]);
+ const w=$("cw");if(c){if(w.dataset.id==="empty")w.replaceChildren();work(w,c,true)}else{w.dataset.id="empty";w.replaceChildren(el("p","t2 pd",cid?got.D?"Такого клиента нет. Выбери другого в списке":"Загружаю…":""))}}
+for(const i of["cq","cs","cn"])$(i).oninput=()=>{lim=100;clients()};
+/* ---------- поиск компаний, перенос, резервная копия ---------- */
+const fnd={city:"",n:new Set(),note:""};
+function findForm(){const go=bt("Поручить поиск",async()=>{const city=(ci.value||"").trim(),ns=[...fnd.n];if(!city||!ns.length){e.textContent=!city?"Напиши город":"Выбери хотя бы одну нишу";return}go.disabled=true;const ref=db.collection("finds").doc(),note=no.value.trim();
+  try{await ref.set({city,niches:ns,note,status:"new",found:0,at:Date.now()})}catch{e.textContent="Не сохранилось. Нажми ещё раз";go.disabled=false;return}
+  const ok=await send(`Найди компании [${ref.id}]: ${city}, ${ns.map(k=>nname(k)).join("; ")}.${note?" "+note:""}`.slice(0,1800),"")==="sent";fnd.n.clear();fnd.note="";go.disabled=false;render();say(ok?"Поиск передан. Компании появятся в списке":"Поиск сохранён, но не передан. Нажми «Передать ещё раз»")},"b go"),
+ ci=inp(fnd.city||S.city||"",()=>{},{maxlength:60}),no=inp(fnd.note,()=>{},{rows:2,maxlength:500,placeholder:"Например: без сайта, с отзывами от 20"}),e=el("p","er");ci.oninput=()=>fnd.city=ci.value;no.oninput=()=>fnd.note=no.value;e.setAttribute("role","alert");
+ return el("div","stk",el("h2","","Найти компании"),fld("Город",ci),el("div","fl",el("span","t2","Кого искать"),el("div","nich",NICH().filter(x=>x[0]!=="general").map(([k,n])=>chk(n.name.split(",").slice(0,2).join(","),fnd.n.has(k),on=>on?fnd.n.add(k):fnd.n.delete(k))))),fld("Пожелания",no),e,el("div","bar",go),el("p","t3","Ищет Claude по открытой карте. Обычно это несколько минут"))}
+const unsent=id=>C.findLast(m=>m.from==="user"&&m.sent!==true&&String(m.text).includes(`[${id}]`));
+let addN=0;
+function addForm(){const n=inp("",()=>{},{maxlength:80}),t=inp("",()=>{},{inputmode:"tel"}),a=inp("",()=>{}),k=pickOf(NICH().map(([i,x])=>[i,x.name.split(",")[0]]),"general",()=>{}),e=at(el("p","er"),{role:"alert"}),f=el("form","stk",el("h2","","Добавить самому"),el("div","fm",fld("Название",n),fld("Телефон",t),fld("Адрес",a),fld("Ниша",k)),e,el("div","bar",at(el("button","b","Добавить"),{type:"submit"})));
+ f.onsubmit=async ev=>{ev.preventDefault();const name=n.value.trim();if(!name){e.textContent="Напиши название";n.focus();return}const id="own"+Date.now().toString(36),l=C0.analyze({...C0.blank(),id,name,phone:t.value.trim(),address:a.value.trim(),city:S.city||"",niche:k.value,added:Date.now(),source:"вручную"});addN++;document.activeElement.blur();keep(l,l);location.hash="clients-"+id};return f}
+const inWay=id=>[...busy].some(i=>C.some(m=>m.id===i&&String(m.text).includes(`[${id}]`)));
+const again=async f=>{const m=C.findLast(m=>m.from==="user"&&String(m.text).includes(`[${f.id}]`)),ok=m?await pass(m.id,m):await send(`Найди компании [${f.id}]: ${f.city}, ${arr(f.niches).map(nname).join("; ")}. ${f.note||""}`,"")==="sent";say(ok?"Поиск передан ещё раз":"Не передано. Причина написана в чате")};
+function find(){const w=$("fx"),b=slot((draw(slot(w,"a"),[S.city,addN,F.length],findForm,"find"+addN+F.length),w),"b","stk");
+ draw(slot(b,"h"),[got.F,F,F.map(f=>[!!unsent(f.id),inWay(f.id),ago(f.at)])],()=>[el("h2","","Прошлые поиски"),...(F.length?F.slice(0,20).map(f=>{const d=f.status==="done",w8=inWay(f.id);return el("div","ln fnl",el("div","hd",el("b","",f.city||""),el("span","st "+(d?"done":""),d?"Найдено "+num(f.found):unsent(f.id)&&!w8?"Не передан":"Ищу, "+ago(f.at))),el("p","t2",arr(f.niches).map(k=>nname(k).split(",")[0]).join(", ")),d?null:el("div","bar",at(bt("Передать ещё раз",()=>again(f),"b","f"+f.id),{disabled:w8?"":null})))}):[el("p","t2",got.F?"Здесь появятся поиски и сколько компаний нашлось":"Загружаю…")])]);
+ draw(slot(b,"n"),[addN],addForm,"n"+addN)}
+/* ход переноса живёт отдельно от экрана: список клиентов меняется, а форма и итог остаются */
+const IMP={text:"",err:"",done:"",on:false,n:""};
+async function doImport(){if(IMP.on)return;IMP.err=IMP.done="";let r,src;try{r=C0.importBackup(IMP.text);src=JSON.parse(IMP.text.replace(/^\uFEFF/,"").trim()).leads.length}catch(x){IMP.err=x.message||"Копия не читается";render();return}
+ const all=arr(r.leads);IMP.on=true;let bad=0,i=0;for(const l0 of all){const l={...l0,...(lead(l0.id)||{}),id:l0.id};IMP.n=`Переношу ${++i} из ${all.length}`;if(i%5===1)render();try{await db.doc("leads/"+l.id).set(clean(l));show(fromDb("leads/"+l.id,l,true))}catch{bad++}}
+ if(r.settings&&!bad){const x={};for(const k in r.settings)if(RS[k]===undefined)x[k]=r.settings[k];if(Object.keys(x).length)await keepS(x)}
+ IMP.on=false;IMP.n="";const t=`Перенесено ${all.length-bad}, пропущено ${src-all.length+bad}`;if(bad)IMP.err=t+". Часть не сохранилась: нажми «Перенести» ещё раз, повторы не появятся";else{IMP.done=t;IMP.text=""}render()}
+function importBox(){const t=inp(IMP.text,()=>{},{rows:5,placeholder:"Вставь сюда текст резервной копии"}),e=at(el("p","er",IMP.err),{role:"alert"});t.oninput=()=>IMP.text=t.value;
+ return el("div","stk",el("h2","","Перенести из «Лидов»"),el("p","t2","В «Лидах» открой Настройки, «Резервная копия», «Скопировать» и вставь текст сюда. Те, кто уже есть, не задвоятся"),fld("Резервная копия",t),e,IMP.done?at(el("p","",IMP.done),{role:"status"}):null,el("div","bar",at(bt(IMP.on?IMP.n:"Перенести",doImport,"b go","imp"),{disabled:IMP.on?"":null}),IMP.done?bt("К клиентам",()=>{IMP.done="";v==="today"?render():location.hash="clients"}):null))}
+const impKey=()=>[IMP.err,IMP.done,IMP.on,IMP.n];
+/* ---------- проекты ---------- */
+const nodes=p=>arr(p.nodes).filter(n=>n&&n.id),good=n=>n.status==="done"||n.status==="cancelled";
+const WAIT=["review","needs","new"],ACT=["new","review","running","paused","needs"];
+const state=id=>{const a=A[id]||{};if(a.status==="working"&&!(Date.now()-a.at<18e5))return"lost";if(a.status==="done"&&!day(a.at))return"idle";return ST[a.status]?a.status:"idle"};
+const steps=a=>arr(a.steps).map(String),pname=p=>String(p.title||p.goal||"Без названия").slice(0,140),fresh=p=>P.find(y=>y.id===p.id)||p;
+const tok=p=>nodes(p).reduce((s,n)=>s+(+n.tokens||0),0),who=n=>NAME[n.agent]||"Руководитель";
+const upd=(p,x)=>save("projects/"+p.id,{...x,at:Date.now()});
+/* команда не сохранилась: ничего не меняем, её нажмут ещё раз */
+const drop=p=>{const d=box("projects/"+p.id);d.dirty={};d.bad=false;show(d);say("Не сохранилось. Нажми ещё раз")};
+const CMD={pause:["Пауза","Поставь проект на паузу"],cancel:["Остановить","Останови проект"],resume:["Продолжить","Продолжи проект"],go:["Запустить план","План принят, запускай"],kick:["Передать ещё раз","Запусти проект"],finish:["Завершить без публикации","Заверши проект без публикации"],again:["Составить заново как…","Составь план заново как"]};
+/* почему проект ждёт: подпись кнопки, что добавить к лимитам, слова для руководителя */
+const GIVE={calls:["Ещё 4 запуска",{calls:4},"Добавлено 4 запуска"],tokens:["Ещё 300 000 токенов",{tokens:300000},"Добавлено 300 000 токенов"],rework:["Ещё круг исправлений",{rework:1,calls:4},"Добавлен круг исправлений и 4 запуска"],fail:["Попробовать снова",null,"Попробуй упавший шаг снова"]};
+const tell=(ok,p)=>say(ok?(p.approve===false?"Передано. Работа начнётся сама":"Передано. План появится в проекте, ты его поправишь и запустишь"):"Проект сохранён, но руководителю не дошло. Нажми «Передать ещё раз»");
+const pend={};let arm="";
+async function cmd(p,c,o={}){if(pend[p.id])return;
+ pend[p.id]=c;render();const x={control:["pause","cancel","finish"].includes(c)?c:"",...(c==="go"?{ok:true}:{}),...o.x};
+ if(await upd(p,x)){const m=c==="kick"&&unsent(p.id),r=m?await pass(m.id,m):await send(`${CMD[c][1]}${o.as?" «"+o.as+"»: ":" "}«${pname(p)}» [${p.id}]${o.extra?". "+o.extra:""}`,"")==="sent";if(c==="kick")tell(r,p)}else drop(p);
+ delete pend[p.id];render()}
+/* кнопки не исчезают при нажатии, а выключаются: соседняя не попадёт под курсор */
+function ctl(p,full){const s=p.status,b=[],ct=p.control,go=full?"b go":"b",add=(c,k,t,o)=>{const need=c==="cancel"&&arm!==p.id,x=bt(c==="cancel"&&!need?"Точно остановить?":t||CMD[c][0],()=>{if(need){arm=p.id;render();setTimeout(()=>{arm="";render()},4e3);return}arm="";cmd(p,c,o)},k||"b",p.id+c);x.disabled=!!pend[p.id]||ct===c||c==="pause"&&!!ct||ct==="cancel";b.push(x)};
+ if(s==="new")add("kick",go);if(s==="review")add("go",go);if(s==="running")add("pause");if(s==="paused")add("resume",go);
+ if(s==="needs"){const w=p.why,g=GIVE[w];if(w==="gate")add("finish");else if(g)add("resume",go,g[0],{x:g[1]?{grant:g[1]}:{},extra:g[2]});else add("resume",go)}
+ if(full&&ACT.includes(s))add("cancel","b q bad");
+ const w=el("div","bar",b),t=ct==="pause"&&s==="running"?"Пауза после текущего шага":ct==="cancel"&&ACT.includes(s)?"Остановка после текущего шага":ct==="finish"&&s==="needs"?"Завершаю без публикации":"";if(t&&(full||s==="running"))w.append(el("span","t3",t));return b.length?w:null}
+const waitText=p=>p.status==="review"?"План готов. Посмотри шаги, поправь и запусти":p.status==="new"?"Проект сохранён, руководитель его ещё не взял":p.ask||"Нужно твоё решение";
+const doing=p=>{const r=nodes(p).filter(n=>n.status==="running");return r.length?r.map(n=>`${who(n)}: ${n.title}`).join(". "):WAIT.includes(p.status)?waitText(p):p.status==="done"?String(p.report||"").slice(0,200):""};
+const sig=p=>[p.id,p.lead,p.status,p.ask,p.why,p.control,p.title,p.goal,p.report,nodes(p).map(n=>[n.status,n.title,n.agent]),pend[p.id],arm===p.id];
+const mark=(s,t,my)=>el("span","st "+s,my?el("span","dot"):null,t.charAt(0).toUpperCase()+t.slice(1));
+const FL={act:p=>ACT.includes(p.status),wait:p=>WAIT.includes(p.status),done:p=>p.status==="done",off:p=>["cancelled","failed"].includes(p.status)};
+function projects(){const p=cur&&P.find(x=>slug(x.id)===cur);$("pl").hidden=!!cur;$("jd").hidden=!cur;if(cur)return detail(p);
+ const q=$("jq").value,f=FL[$("js").value]||(()=>true),o=$("jo").value,l=P.filter(p=>f(p)&&has(q,pname(p),p.goal,lead(p.lead)?.name)).sort((x,y)=>o==="tok"?tok(y)-tok(x):o==="name"?pname(x).localeCompare(pname(y),"ru"):(y.at||0)-(x.at||0));
+ draw($("jx"),[l.map(p=>[sig(p),lead(p.lead)?.name,when(p.at)]),q,got.P],()=>l.length?[el("div","tb h pj",["Проект","Состояние","Сейчас","Клиент","Изменён"].map(t=>el("span","",t))),...l.map(p=>{const a=lnk("","#projects-"+slug(p.id),"tb pj"),n=nodes(p);a.append(el("b","cut",pname(p)),mark(p.status,PS[p.status]||String(p.status||""),WAIT.includes(p.status)),el("span","t2 cut",(n.length?`${n.filter(good).length} из ${n.length}. `:"")+doing(p)),el("span","t2 cut",lead(p.lead)?.name||""),el("span","t3",when(p.at)));return a})]:none("P",P.length?"Ничего не нашлось. Измени поиск или статус":"Проектов пока нет. Опиши задачу в «Сделай за меня»"))}
+for(const i of["jq","js","jo"])$(i).oninput=()=>projects();
+const near=n=>{const x=n.prio==null||!Number.isFinite(+n.prio)?5:+n.prio;return x<3?1:x>7?9:5};
+/* все шаги всех проектов */
+let goSel="";
+function tasks(){const q=$("kq").value,s=$("ks").value,a=$("ka").value,o=$("ko").value,t=n=>n.t1||n.t0||n.p.at||0,all=P.flatMap(p=>nodes(p).map(n=>({...n,p}))),l=all.filter(n=>(!s||n.status===s)&&(!a||n.agent===a)&&has(q,n.title,pname(n.p))).sort((x,y)=>(o==="tok"?(+y.tokens||0)-(+x.tokens||0):o==="prio"?near(x)-near(y):0)||t(y)-t(x)),top=l.slice(0,200);
+ draw($("tl"),[l.length,got.P,top.map(n=>[n.id,n.p.id,n.title,pname(n.p),n.status,n.agent,near(n),n.tokens])],()=>l.length?[el("div","tb h ts",["Шаг, найдено "+l.length+(l.length>200?", показаны 200":""),"Кто","Проект","Статус","Приоритет","Токены"].map(t=>el("span",t==="Токены"?"r":"",t))),...top.map(n=>{const e=lnk("","#projects-"+slug(n.p.id),"tb ts");e.onclick=()=>{goSel=n.id};e.append(el("b","cut",String(n.title||n.id)),el("span","t2 cut",who(n)),el("span","t2 cut",pname(n.p)),mark(n.status,NS[n.status]||String(n.status||""),n.status==="approval"),el("span","t3",PR[near(n)]),el("span","t3 r n",+n.tokens?num(n.tokens):""));return e})]:none("P",all.length?"Ничего не нашлось. Измени поиск или фильтры":"Шагов пока нет. Они появятся вместе с планом проекта"))}
+for(const i of["kq","ks","ka","ko"])$(i).oninput=tasks;
+const shot=u=>{const s=String(u);return/^shots\/[\w.-]+$/.test(s)?s:""},web=p=>/^https:\/\//.test(p.url||"")?p.url:"",shots=p=>nodes(p).flatMap(y=>arr(y.shots).map(z=>[shot(z),y.title])).filter(z=>z[0]),docs=p=>arr(p.files).filter(z=>z&&z.path);
+const fileLi=(p,z,own)=>el("li","",p.pushed?lnk(String(z.path),SITE+String(z.path).split("/").map(encodeURIComponent).join("/")):el("b","",String(z.path)),z.what?el("span","t2"," "+z.what):null,own?el("span","t3"," · "+pname(p)):null);
+const shotA=(z,t)=>{const a=lnk("",z);a.append(at(el("img"),{src:z,alt:"Снимок: "+t,loading:"lazy",width:180,height:120}),el("span","t3",t));return a};
+const GH="Открыть файл можно, когда он попадёт на GitHub. До этого он есть только в рабочей папке Claude Code";
+function files(){draw($("fl"),[got.P,P.map(p=>[p.id,pname(p),web(p),p.pushed,docs(p),shots(p)])],()=>{const u=P.filter(web),f=P.flatMap(p=>docs(p).map(z=>fileLi(p,z,1))),h=P.flatMap(p=>shots(p).map(z=>[z[0],pname(p)+": "+z[1]]));if(!u.length&&!f.length&&!h.length)return none("P","Файлов пока нет. Они появятся, когда агенты закончат первые шаги");
+ return[u.length?blk("Готовые страницы",el("ul","",u.map(p=>el("li","",lnk(pname(p),web(p)))))):null,f.length?blk("Файлы проектов",el("p","t3",GH),el("ul","",f)):null,h.length?blk("Снимки проверок",el("div","sh",h.slice(0,60).map(z=>shotA(...z))),h.length>60?el("p","t3","Показаны последние 60 снимков, остальные в проектах"):null):null]})}
+const reach=(l,a,b,s=new Set())=>a===b||!s.has(a)&&(s.add(a),arr(l.find(n=>n.id===a)?.deps).some(d=>reach(l,d,b,s)));
+function levels(l){const m={},f=(id,s)=>{if(m[id]!=null)return m[id];if(s.has(id))return 0;s.add(id);const n=l.find(x=>x.id===id);return m[id]=n&&arr(n.deps).length?1+Math.max(...n.deps.map(d=>f(d,s))):0};for(const n of l)f(n.id,new Set());return m}
+/* граф: столбцы по порядку выполнения, длинный план переносится на следующую полосу и виден целиком */
+const NW=216,NH=76,GX=32,GY=10,BG=34;
+function graph(l,room){const lv=levels(l),col=[];for(const n of l)(col[lv[n.id]]??=[]).push(n);const c=col.filter(Boolean),ph=phone(),per=Math.max(1,Math.floor((room+GX)/(NW+GX))),pos={},g=el("div","gr"),bot=[];let y0=0,w=0;
+ for(let i=0;i<c.length;i+=per){const b=c.slice(i,i+per),h=Math.max(...b.map(x=>x.length))*(NH+GY)-GY;b.forEach((ns,x)=>ns.forEach((n,k)=>{pos[n.id]=[x*(NW+GX),y0+(h-(ns.length*(NH+GY)-GY))/2+k*(NH+GY),i/per]}));w=Math.max(w,b.length*(NW+GX)-GX);y0+=h;bot.push(y0);y0+=BG}
+ if(!ph)at(g,{style:`width:${w}px;height:${y0-BG}px`});const NSV="http://www.w3.org/2000/svg",s=document.createElementNS(NSV,"svg");s.setAttribute("aria-hidden","true");g.append(s);
+ for(const n of l)for(const d of arr(n.deps))if(pos[d]){const[a,b,q1]=pos[d],[e,f,q2]=pos[n.id],x1=a+NW,y1=b+NH/2,y2=f+NH/2,m=GX/2,k=document.createElementNS(NSV,"path");k.setAttribute("d",q1===q2?`M${x1} ${y1}H${e-m}V${y2}H${e}`:`M${x1} ${y1}h${m-4}V${bot[q1]+BG/2}H${e-m+4}V${y2}H${e}`);if(good(l.find(x=>x.id===d)))k.setAttribute("class","on");s.append(k)}
+ c.forEach((ns,i)=>{if(ph)g.append(el("p","lv","Этап "+(i+1)));for(const n of ns){const st=NS[n.status]||String(n.status||""),b=bt("",()=>{sel=sel===n.id&&!ph?"":n.id;render();if(ph&&sel)$("jd").querySelector(".in").scrollIntoView({block:"start"})},"nd "+n.status);if(!ph)at(b,{style:`left:${pos[n.id][0]}px;top:${pos[n.id][1]}px`});at(b,{"aria-pressed":String(sel===n.id),title:n.title+", "+who(n)+", "+st});b.dataset.n=n.id;b.append(el("b","",n.title),el("small","",n.status==="approval"?el("span","dot"):null,el("span","cut",n.status==="running"?st:who(n)+", "+st)));g.append(b)}});
+ return g}
+const typ={};
+function retype(p){const s=pickOf(Object.entries(TY),typ[p.id]||(TY[p.type]?p.type:"page"),x=>typ[p.id]=x,{"aria-label":"Вид задачи",id:"rt",style:"width:auto"}),b=bt(CMD.again[0],()=>{sel="";cmd(p,"again",{x:{type:s.value,status:"new",nodes:[],mode:p.asked||"auto",limits:null},as:TY[s.value]})});b.disabled=!!pend[p.id];return[b,s]}
+function edit(p,n){const l=nodes(p),cu=()=>nodes(fresh(p)),ld=n.agent==="lead",put=x=>upd(p,{nodes:cu().map(y=>y.id===n.id?{...y,...(typeof x==="function"?x(y):x)}:y)});
+ const dp=l.filter(x=>x.id!==n.id&&!reach(l,x.id,n.id)).map(x=>chk(x.title,arr(n.deps).includes(x.id),on=>put(y=>({deps:on?[...new Set([...arr(y.deps),x.id])]:arr(y.deps).filter(d=>d!==x.id)}))));
+ const rm=bt("Убрать шаг",()=>{sel="";const z=cu(),me=z.find(x=>x.id===n.id)||n;upd(p,{nodes:z.filter(x=>x.id!==n.id).map(x=>({...x,deps:[...new Set(arr(x.deps).flatMap(d=>d===n.id?arr(me.deps):[d]))]}))})},"b q bad");rm.disabled=l.length<2;
+ return[el("h2","","Правка шага"),fld("Название",inp(n.title,x=>x&&put({title:x}),{id:"et",maxlength:120})),el("div","fm",fld("Кто делает",pickOf(ORD.map(i=>[i,NAME[i]]),n.agent,x=>put({agent:x,model:x==="lead"?"":n.model||"sonnet"}),{id:"ea"})),fld("Модель",pickOf(ld?[["","не выбирается"]]:MM.map(m=>[m,m]),ld?"":n.model,x=>put({model:x}),{id:"em",disabled:ld?"":null})),fld("Приоритет",pickOf(Object.entries(PR),near(n),x=>put({prio:+x}),{id:"ep"}))),fld("Уточнение",inp(n.desc,x=>put({desc:x}),{id:"ed",rows:2,placeholder:"Что учесть на этом шаге"})),dp.length?el("div","",el("h3","","Начать после"),dp):null,el("div","bar",rm)]}
+const kvs=o=>el("dl","kv",o.filter(y=>y[1]).flatMap(([a,b])=>[el("dt","",a),el("dd","",String(b))]));
+function info(n,p){const t=nodes(p),inn=[].concat(n.input||[]).map(String).filter(Boolean),j=arr(n.log).filter(Boolean),b=(h,x,c="pre")=>x?el("div","",el("h3","",h),el("p",c,String(x))):null;
+ return[el("h2","",n.title),b(n.verdict==="fix"?"Вернул на доработку":"Итог",n.out),b("Ошибка",n.err,"pre er"),n.reused?el("p","t3","Взят готовый результат, повторно не запускали"):null,b("Должен вернуть",n.want||"Не указано"),b("Уточнение",n.desc),inn.length?fold("in"+n.id,"Что получил на вход",()=>el("p","pre",inn.join("\n"))):null,
+ kvs([["Кто",NAME[n.agent]],["Модель",n.agent==="lead"?"не выбирается":n.model||"не указана"],["Приоритет",PR[near(n)]],["Статус",NS[n.status]],["После",arr(n.deps).map(d=>t.find(x=>x.id===d)?.title).filter(Boolean).join(", ")],["Начат",when(n.t0)],["Закончен",when(n.t1)],["Работал",n.ms?dur(n.ms):""],["Запусков",n.runs],["Неудач",n.tries],["Токенов",n.tokens?num(n.tokens):n.agent==="lead"&&good(n)?"нет данных по руководителю":""],["Действий",n.tools],["Номер",n.id]]),
+ j.length?el("div","",el("h3","","Журнал шага"),j.map(e=>ev({at:e.t,text:e.text}))):null]}
+let ptab="report";
+const roomW=()=>phone()?320:$("main").clientWidth-82-(wide.matches?document.body.classList.contains("ct1")?380:440:360);
+async function addStep(p){const id="s"+Date.now().toString(36);sel=id;await upd(p,{nodes:[...nodes(fresh(p)),{id,title:"Новый шаг",desc:"",agent:"frontend-developer",model:"sonnet",kind:"work",deps:[],want:"Готовый результат",status:"planned",prio:5,out:"",err:"",tries:0,tokens:0,tools:0,ms:0,t0:0,t1:0,shots:[]}]})}
+function detail(p){const n=p?nodes(p):[],x=n.find(y=>y.id===sel),b=$("jd"),back=()=>lnk("Все проекты","#projects","b q"),l=p&&lead(p.lead);
+ draw(slot(b,"h","stk2"),[cur,p&&[sig(p),p.type,p.mode,l?.name],got.P],()=>!p?[back(),none("P","Проект не найден")]:[el("div","hd",el("h1","",pname(p)),el("div","bar",ctl(p,1),back())),el("div","ct",mark(p.status,PS[p.status]||String(p.status||""),WAIT.includes(p.status)),el("span","",`${n.filter(good).length} из ${n.length} шагов`),el("span","","Вид: "+(TY[p.type]||"ещё не выбран")),el("span","","Глубина: "+(MD[p.mode]||MD.auto).toLowerCase()),l?lnk("Клиент: "+l.name,"#clients-"+slug(l.id)):null),p.goal&&p.goal!==p.title?el("p","t2 pre nar",p.goal):null,p.ask&&p.status==="needs"?el("p","pre nar",p.ask):null,p.status==="review"?el("div","bar",bt("Добавить шаг",()=>addStep(p)),retype(p)):null],cur);
+ const g=slot(b,"g","pg"),gw=slot(g,"w","gw"),inn=slot(g,"i","in stk");g.hidden=!n.length;
+ if(n.length){draw(gw,[cur,n.map(y=>[y.id,y.title,y.agent,y.status,y.deps]),sel,roomW(),phone()],()=>graph(n,roomW()));
+  draw(inn,[x||n.length,sel,p.status,p.status==="review"&&n.map(y=>[y.id,y.title])],()=>x?p.status==="review"?edit(p,x):info(x,p):el("p","t2",p.status==="review"?"Выбери шаг, чтобы изменить его":"Выбери шаг, чтобы увидеть итог и расход"),cur+sel)}
+ const lg=p?L.filter(e=>e.project===p.id):[];
+ draw(slot(b,"t","stk"),[cur,ptab,lg,p&&[p.report,web(p),p.pushed,docs(p),shots(p),p.used,p.limits,p.rounds,n.map(y=>[y.tokens,y.runs,y.log,y.t0,y.t1,y.status])]],()=>{if(!p)return null;const u=p.used||{},lm=p.limits||{},T={
+  report:()=>[p.report?el("p","pre nar",p.report):el("p","t2",p.status==="done"?"Итог не записан":"Итог появится, когда проект закончится"),web(p)?el("div","bar",lnk("Открыть страницу",web(p),"b")):null],
+  files:()=>[docs(p).length?blk("",el("ul","",docs(p).map(z=>fileLi(p,z))),p.pushed?null:el("p","t3",GH)):el("p","t2","Файлов пока нет"),shots(p).length?el("div","sh",shots(p).map(z=>shotA(...z))):null],
+  cost:()=>[kvs([["Запусков",`${num(u.calls)} из ${num(lm.calls)}`],["Токенов",`${num(tok(p))} из ${num(lm.tokens)}`],["Исправлений",`${num(p.rounds)} из ${num(lm.rework)}`]]),bars(n.filter(y=>+y.tokens).map(y=>[y.title,+y.tokens,+y.runs||0]))],
+  log:()=>{const e=[...lg,...n.flatMap(y=>[y.t0&&{at:y.t0,agent:y.agent,text:"Начал: "+y.title},y.t1&&{at:y.t1,agent:y.agent,text:(y.status==="failed"?"Ошибка: ":"Закончил: ")+y.title},...arr(y.log).filter(Boolean).map(z=>({at:z.t,agent:y.agent,text:z.text}))])].filter(Boolean).sort((a,c)=>c.at-a.at);return[e.length?el("div","nar",e.slice(0,100).map(ev)):el("p","t2","Записей пока нет")]}};
+  return[el("div","",seg({report:"Отчёт",files:"Файлы",cost:"Расход",log:"Журнал"},ptab,k=>{ptab=k;render()},"Что показать")),...T[ptab]()]},cur)}
+/* ---------- агенты ---------- */
+function agents(){const tk=i=>P.flatMap(nodes).filter(n=>n.agent===i).reduce((s,n)=>s+(+n.tokens||0),0),r=ORD.slice(1),c=aid||(!phone()?r.find(i=>["ask","blocked","working"].includes(state(i)))||r[0]:"");document.body.classList.toggle("full",!!aid&&phone());if(aid)$("ttl").textContent=NAME[aid];
+ draw($("al"),[ORD.map(i=>[A[i]?.task,state(i),ago(A[i]?.at),tk(i)]),c],()=>[el("div","tb h ag",["Агент","Задача","Статус","Токены","Когда"].map(t=>el("span",t==="Токены"?"r":"",t))),...r.map(i=>{const s=state(i),b=bt("",()=>{aid=i;render()},"tb ag",i);b.append(el("b","cut",NAME[i]),el("span","t2 cut",s==="idle"&&!A[i]?.task?ROLE[i]:String(A[i]?.task||"")),mark(s,ST[s],s==="ask"),el("span","t3 r n",tk(i)?num(tk(i)):""),el("span","t3",ago(A[i]?.at)));return at(b,{"aria-current":i===c?"true":null})}),el("div","pd hd",el("p","t2","Руководитель разбирает задачи и сам зовёт остальных. Сейчас "+ST[state("lead")]),bt("Написать руководителю",()=>writeTo("lead")))]);
+ if(c){const a=A[c]||{},s=state(c),e=L.filter(x=>x.agent===c).slice(0,5);draw($("ad"),[c,a,s,e,said[c]],()=>el("div","stk",el("div","",el("h2","",NAME[c]),el("p","t2",ROLE[c])),blk("Сейчас",el("p","",s==="idle"?"Свободен":String(a.task||ST[s])),s!=="idle"?mark(s,ST[s]+(a.at?", "+when(a.at):""),s==="ask"):null),["ask","blocked"].includes(s)?ansBox(c,a):null,steps(a).length?blk("Ход работы",el("ul","",steps(a).map(x=>el("li","",x)))):null,blk("Последний итог",el("p",a.result?"pre":"t2",a.result||"Итогов пока нет")),e.length?blk("В журнале",e.map(ev)):null,el("div","bar",bt("Написать",()=>writeTo(c)))),c)}}
+const writeTo=id=>{to=id==="lead"?"":id;aim();openChat(true);$("tx").focus()};
+function ev(e){return el("div","ev",el("time","",hm(e.at)),el("p","",e.agent?el("b","",(NAME[e.agent]||"Руководитель")+". "):null,String(e.text||"")))}
+function log(){const q=$("lq").value,a=$("la").value,l=L.filter(e=>(!a||(e.agent||"lead")===a)&&has(q,String(e.text)));draw($("lg"),[l,got.L],()=>{if(!l.length)return none("L",L.length?"Ничего не нашлось":"Здесь появятся события: кто начал, что нашёл, что опубликовано");let last="";return l.flatMap(e=>{const d=Number.isFinite(e.at)?day(e.at)?"Сегодня":new Date(e.at).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}):"",r=ev({...e,agent:e.agent||"lead"});return d&&d!==last?[el("h3","gt",last=d),r]:[r]})})}
+$("lq").oninput=$("la").oninput=log;
+let marm="";
+for(const k in MK)$("mkd").append(op(k,MK[k]));$("mkd").value="rule";$("ms2").append(op("","Всё"),...Object.entries(MK).map(x=>op(...x)));
+function memo(){const q=$("mq").value,k=$("ms2").value,l=K.filter(m=>(!k||m.kind===k)&&has(q,String(m.text))).sort((a,b)=>(b.at||0)-(a.at||0));
+ draw($("mx"),[l,marm,got.K],()=>l.length?l.map(m=>el("div","ln",el("p","pre",String(m.text||"")),el("div","hd",el("p","t3",[MK[m.kind]||"Запись",when(m.at)].join(", ")),bt(marm===m.id?"Точно удалить?":"Удалить",async()=>{if(marm!==m.id){marm=m.id;memo();setTimeout(()=>{marm="";memo()},4e3);return}try{await db.doc("memory/"+m.id).delete()}catch{say("Не удалилось. Попробуй ещё раз")}},"b q",m.id)))):none("K",K.length?"Ничего не нашлось":"Память пуста. Запиши первое правило или решение"))}
+$("mq").oninput=$("ms2").oninput=memo;
+$("mf").onsubmit=async e=>{e.preventDefault();const t=$("mt").value.trim();if(!t||!db)return;try{await db.collection("memory").add({text:t,kind:$("mkd").value,at:Date.now()});$("mt").value=""}catch{say("Не сохранилось. Попробуй ещё раз")}};
+/* простые полосы: подпись, число, примечание */
+const bars=(g,f=num,note=r=>r+" "+pl(r,"запуск","запуска","запусков"))=>{const mx=Math.max(1,...g.map(x=>x[1]));return el("div","",g.map(([k,t,r])=>{const i=el("i");i.style.width=t/mx*100+"%";return el("div","br",el("span","",k),el("span","g",i),el("span","n",f(t),el("span","t3","  "+note(r))))}))};
+const big=l=>el("div","big",l.map(([a,b])=>el("p","",el("b","n",a),el("span","",b))));
+/* расход: только то, что вернул Claude по каждому запуску агента */
+function cost(){const n=P.flatMap(p=>nodes(p).filter(x=>x.runs&&x.agent!=="lead").map(x=>({...x,p})));draw($("cx"),[n.map(x=>[x.id,x.p.id,x.tokens,x.runs,x.agent]),got.P],()=>{if(!n.length)return none("P","Данных пока нет. Они появятся после первого запуска агента");
+ const sum=(l,k)=>l.reduce((s,x)=>s+(+x[k]||0),0),grp=f=>Object.entries(n.reduce((m,x)=>((m[f(x)]??=[]).push(x),m),{})).map(([k,l])=>[k,sum(l,"tokens"),sum(l,"runs")]).sort((a,b)=>b[1]-a[1]);
+ return el("div","stk",big([[num(sum(n.filter(x=>x.t1&&day(x.t1)),"tokens")),"токенов сегодня"],[num(sum(n,"tokens")),"токенов всего"],[num(sum(n,"runs")),"запусков агентов"],[num(sum(n,"tools")),"действий"]]),el("div","two",blk("По агентам",bars(grp(x=>NAME[x.agent]))),el("div","stk",blk("По моделям",bars(grp(x=>x.model||"не указана"))),blk("По проектам",bars(grp(x=>pname(x.p)))))),el("p","t3 nar","Токены: единицы текста, которыми считают работу модели. Это числа по агентам от Claude, при повторном вызове считается только прирост. Расход руководителя, цену и остаток твоего лимита Claude странице не сообщает"))})}
+function stats(){draw($("sx"),[D.map(l=>[l.status,l.wroteAt,l.askedAt,l.consent,l.deal,l.niche,l.openedAt,l.repliedAt,l.stAt]),got.D],()=>{const s=C0.stats(cp(D));const few=(g,n)=>(n?!s.byNiche.some(x=>x.wrote>2):s.wrote<3)?kvs(g.map(x=>[x[0],num(x[1])+(n?" "+x[2]:"")])):bars(g,num,x=>x);if(!s.wrote)return none("D","Считать пока нечего. Итоги появятся после первых сообщений");
+ return el("div","stk",big([[num(s.wrote),"написано"],[num(s.replied),"ответили"+(s.wrote>2?", "+s.rate+"%":"")],[num(s.deals),pl(s.deals,"сделка","сделки","сделок")],[tg(s.paid),"оплачено"],[tg(s.left),"осталось получить"]]),el("div","two",blk("Путь клиентов",few([["Написал",s.wrote],["Ответили",s.replied],s.opened==null?null:["Открыли демо",s.opened],["Договорились",s.deals]].filter(Boolean).map(x=>[...x,Math.round(x[1]/s.wrote*100)+"%"]))),blk("Кто отвечает, по нишам",few(s.byNiche.map(x=>[x.name,x.replied,`из ${x.wrote}${x.wrote>2?", "+x.rate+"%":""}${x.paid?", оплачено "+tg(x.paid):""}`]),1))))})}
+/* ---------- обо мне ---------- */
+/* Файлы артефакта. Единственное место, которое знает их устройство */
+const asPut=async b=>(await as.upload(b,{type:"image/jpeg"})).id;
+const purl={},asUrl=async id=>{if(!/^[\w-]+$/.test(id))throw 0;return purl[id]||"/_blob/"+id};
+const picture=(id,alt)=>{const i=at(el("img"),{alt,width:160,height:200});i.onerror=()=>i.replaceWith(el("p","t3","Фото не загрузилось"));if(as&&id)asUrl(id).then(u=>i.src=u,()=>i.replaceWith(el("p","t3","Фото не загрузилось")));return i};
+async function shrink(f){const b=await createImageBitmap(f,{imageOrientation:"from-image"}),k=Math.min(1,1600/Math.max(b.width,b.height)),c=el("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(),"image/jpeg",.85))}
+const busyP={};
+function photo(ph){const id=(ME.photos||{})[ph.id],f=at(el("input"),{type:"file",accept:"image/*",hidden:"","data-ph":ph.id}),e=el("p","er");f.onchange=async()=>{const x=f.files[0];if(!x)return;busyP[ph.id]="Сжимаю и загружаю…";render();try{let b;try{b=await shrink(x)}catch{throw"Этот файл не открывается как фото. Выбери JPEG или PNG"}let n;try{n=await asPut(b)}catch{throw"Фото не загрузилось. Проверь интернет и выбери его ещё раз"}purl[n]=URL.createObjectURL(b);await keepMe({["photos/"+ph.id]:n});delete busyP[ph.id]}catch(t){busyP[ph.id]="!"+(typeof t==="string"?t:"Не получилось")}render()};
+ const st=busyP[ph.id]||"";if(st[0]==="!")e.textContent=st.slice(1);return el("div","ph",id?picture(id,ph.t):el("div","no"),el("div","stk2",el("div","",el("b","",ph.t),el("span","t3",ph.id==="portrait"?" желательно":" по желанию")),el("p","t2",ph.how),as?el("div","bar",at(bt(st&&st[0]!=="!"?st:id?"Заменить":"Выбрать фото",()=>f.click(),"b","ph"+ph.id),{disabled:st&&st[0]!=="!"?"":null}),id?bt("Убрать",()=>{keepMe({["photos/"+ph.id]:null})},"b q"):null,f):null,e))}
+const ans=()=>ME.answers||{},filled=()=>{const n=C0.QUESTIONS.filter(q=>q.need);return[n.filter(q=>String(ans()[q.id]||"").trim()).length,n.length]};
+function me(){let g="";const[a,b]=filled();draw(slot($("mq1"),"h","stk2"),[a,b],()=>[el("h2","n",`Заполнено ${a} из ${b} обязательных`),el("p","t2","Из ответов собирается страница «Кто я». Когда она выйдет в интернет, ссылка на неё пойдёт клиенту в каждом сообщении. Всё сохраняется само")]);
+ draw(slot($("mq1"),"q","stk"),[ans(),got.me],()=>got.me?C0.QUESTIONS.flatMap(q=>{const i=at(inp(ans()[q.id],x=>keepMe({["answers/"+q.id]:x}),{rows:q.long?3:1,maxlength:1200}),{id:"q-"+q.id});return[q.group!==g?el("h2","",g=q.group):null,el("label","fl",el("span","",el("b","",q.q),q.need?null:el("span","t3"," по желанию")),el("small","",q.why),i,el("small","","Образец, напиши своё: "+q.ex))]}):none("me",""));
+ draw(slot($("mq1"),"p","stk"),[ME.photos,busyP,!!as,got.as,got.me],()=>[el("h2","","Фото"),got.as&&!as?el("p","t2","В этом окне фото загрузить нельзя. Открой приложение на claude.ai или пришли фото в чат Claude Code"):null,...C0.PHOTOS.map(photo)]);
+ draw(slot($("mq1"),"g","stk2"),[a<b,(ME.photos||{}).portrait,making],()=>[at(bt(making?"Передаю…":"Готово, собрать страницу",collect,"b go"),{disabled:making?"":null}),el("p","t3",(a<b?`Осталось ответить на обязательные: ${b-a}. `:"")+"Руководитель соберёт страницу и покажет её. В интернете она появится только после твоего подтверждения в чате Claude Code")]);
+ if(!phone()){const w=$("mep");draw(slot(w,"p"),[ME,S,!!as],aboutPage);draw(slot(w,"m"),[ME,S,D[0]?.id],msgPage)}}
+let making=false;
+async function collect(){if(making)return;const[a,b]=filled();if(a<b){const q=C0.QUESTIONS.find(q=>q.need&&!String(ans()[q.id]||"").trim());say("Сначала ответь на обязательные вопросы, осталось "+(b-a));$("q-"+q.id).focus();return}making=true;render();const r=await send("Собери страницу «Кто я» для портфолио по моей анкете me/main: ответы и фото уже там. Покажи её мне до публикации","");making=false;render();say(r==="sent"?"Передано. Руководитель покажет страницу в чате":"Просьба сохранена, но не передана. Открой чат и нажми «Передать ещё раз»")}
+const aboutPage=()=>{const b=arr(C0.aboutBlocks(cp(ME),SX())),pt=(ME.photos||{}).portrait,n=Object.values(ans()).some(Boolean);return el("div","art stk2",el("p","t3","Так выглядит страница «Кто я»"),el("article","",pt&&as?picture(pt,"Портрет"):null,b.map((x,i)=>el("section","",el(i?"h3":"h2","",x.h),el("p","pre",x.p)))),n?null:el("p","t2","Ответь на вопросы анкеты, и страница заполнится"))};
+const msgPage=()=>{const l=Q.flatMap(g=>g.items).map(i=>i.lead)[0]||D[0]||C0.analyze({...C0.blank(),id:"primer",name:"Кофейня у парка",niche:"food",city:S.city}),m=C0.messages(cp(l),SX(l),ME);return el("div","art stk",el("p","t3","Так выглядит сообщение, пример для "+C0.quo(l.name)),blk("Сначала спросить",el("p","pre msgp",m.ask)),blk("Сразу показать",el("p","pre msgp",m.first)))};
+const page=()=>draw($("px"),[ME,S,!!as],aboutPage),msg=()=>draw($("gx"),[ME,S,D[0]?.id,Q[0]?.items[0]?.lead.id],msgPage);
+/* ---------- настройки ---------- */
+function prefs(){const t=(k,n,x,h)=>fld(n,at(inp(S[k],y=>keepS({[k]:y}),x),{id:"p-"+k}),h);
+ const L1=slot($("sf"),"l","stk"),R1=slot($("sf"),"r","stk");draw(slot(L1,"a","stk"),[got.S,["name","role","city","phone","tg","email","port","goal","start","site_card","landing","site_full","bot","calculator","automation","about"].map(k=>S[k])],()=>got.S?[el("h2","","О тебе"),el("div","fm",t("name","Имя"),at(t("role","Подпись"),{class:"fl w2"}),t("city","Город"),t("phone","Телефон",{inputmode:"tel"}),t("tg","Telegram",{placeholder:"@имя"}),t("email","Почта",{inputmode:"email"}),t("goal","Сообщений в день",{inputmode:"numeric"},"Лучше 15–25: за рассылку WhatsApp может закрыть номер"),at(t("port","Ссылка на портфолио",{inputmode:"url"}),{class:"fl w2"}),at(t("about","Страница «Кто я»",{inputmode:"url",placeholder:"https://"},"Впиши после публикации. Пока пусто, в сообщениях ссылка на портфолио"),{class:"fl w2"})),
+ el("h2","","Цены"),el("div","fm",t("start","Для первых трёх компаний",{placeholder:"Пока без суммы"},"Пусто: в сообщениях её не будет"),t("site_card","Визитка"),t("landing","Лендинг"),t("site_full","Полный сайт"),t("bot","Бот"),t("calculator","Калькулятор"),t("automation","Автоматизация"))]:none("S",""));
+ draw(slot(R1,"q","stk"),[got.S,["legal","iin","kaspi","bank"].map(k=>S[k])],()=>got.S?[el("h2","","Реквизиты для договора и счёта"),el("div","fm",t("legal","ФИО или ИП"),t("iin","ИИН или БИН",{inputmode:"numeric"}),t("kaspi","Номер Kaspi",{inputmode:"tel"}),t("bank","Банковские реквизиты",{placeholder:"IBAN, банк, БИК"}))]:[]);
+ draw(slot(R1,"b","stk"),[G,got.G],()=>{const lim=G.limits||{},mod=G.models||{},put=x=>keepG({mode:G.mode||"auto",approve:G.approve!==false,...x});
+ const nf=(k,n,mx)=>fld(n,inp(lim[k]||"",(y,i)=>{const q=Math.min(mx,Math.max(0,Math.round(+y||0)));i.value=q||"";put({["limits/"+k]:q||null})},{type:"number",min:1,max:mx,id:"s-"+k,placeholder:"по режиму"}));
+ return got.G?[el("h2","","Агенты"),el("p","t2","Действует для новых проектов. Когда лимит кончится, новые запуски остановятся и спросят тебя"),el("div","fm",fld("Глубина",pickOf(Object.entries(MD),G.mode||"auto",x=>put({mode:x}),{id:"s-mode"})),nf("calls","Запусков на проект",60),nf("tokens","Токенов на проект",5e6),nf("rework","Кругов исправлений",5),nf("parallel","Агентов одновременно",3)),chk("Показывать план до начала",G.approve!==false,on=>put({approve:on})),
+ el("h2","","Модели"),el("p","t2","haiku простая и дешёвая, sonnet средняя, opus сильная"),el("div","fm",ORD.slice(1).map(i=>fld(NAME[i],pickOf([["","сам выберет"],...MM.map(x=>[x,x])],MM.includes(mod[i])?mod[i]:"",x=>{put({["models/"+i]:x||null})},{id:"s-"+i}))))]:none("G","")});
+ draw(slot(L1,"c"),[impKey()],importBox);
+ draw(slot(L1,"d","stk2"),[D.length,got.D],()=>[el("h2","","Резервная копия"),el("p","t2",`Клиентов: ${D.length}. Копию понимает и старое приложение «Лиды»`),el("div","bar",at(bt("Скопировать копию",()=>copy(C0.exportBackup(cp(D),S))),{disabled:D.length?null:""}),at(bt("Скопировать таблицу",()=>copy(C0.exportCsv(cp(D))),"b q"),{disabled:D.length?null:""}))])}
+/* ---------- чат ---------- */
+const busy=new Set(),stuck=m=>!m.sent&&!busy.has(m.id)&&!(Date.now()-m.at<6e4);
+let chatOn=false;
+function openChat(on){chatOn=on;document.body.classList.toggle("ct1",on);$("cb").setAttribute("aria-expanded",on);if(on){$("ms").scrollTop=$("ms").scrollHeight;grow()}unread();render()}
+$("cb").onclick=()=>{openChat(!chatOn);if(chatOn&&!phone())$("tx").focus()};$("cc").onclick=()=>{openChat(false);$("cb").focus()};
+function chat(){if(held())return;const f=document.activeElement,ft=f&&f.closest(".qk")?f.textContent:"",b=$("ms"),low=b.scrollHeight-b.scrollTop-b.clientHeight<80||!b.childElementCount;b.replaceChildren();
+ if(!C.length)b.append(el("p","t2",got.C?"Напиши первую задачу. Ответ придёт сюда":"Загружаю…"));
+ for(const m of C){const u=m.from==="user",d=el("div",u?"m u":"m",!u||NAME[m.to]?el("strong","",u?"Для: "+NAME[m.to]:NAME[m.agent]||"Руководитель"):null,String(m.text||""));
+  d.append(el("small","",when(m.at)+(u?m.sent?", передано":m.sent===false?", сохранено, но не передано":stuck(m)?", передача не подтверждена":", отправляю…":"")));
+  if(u&&!m.sent&&(m.sent===false||stuck(m))&&cm&&!busy.has(m.id))d.append(bt("Передать ещё раз",async()=>{const k=/^Сделай за меня \[([^\]]+)\]/.exec(m.text),ok=await pass(m.id,m);if(k)tell(ok,P.find(p=>p.id===k[1])||{})}));
+  if(!u&&m===C.at(-1)&&Array.isArray(m.options))d.append(el("div","qk",m.options.slice(0,4).map(o=>bt(String(o),()=>send(String(o),"")))));b.append(d)}
+ if(ft)for(const q of b.querySelectorAll(".qk button"))if(q.textContent===ft)q.focus();
+ if(low)b.scrollTop=b.scrollHeight;unread()}
+const WHY={no_session:"Чат Claude Code сейчас недоступен. Сообщение сохранено, передай его позже или напиши в сам чат",writers_only:"Передавать сообщения может только владелец",off:"В этом окне нельзя передать сообщение. Открой приложение на claude.ai или в Claude",consent_required:"Разреши странице писать комментарии от твоего имени и нажми «Передать ещё раз»",rate_limited:"Слишком часто. Подожди минуту и передай ещё раз"};
+const hint=t=>$("hint").textContent=t;
+let passQ=Promise.resolve();/* передаём по одному, остальные ждут своей очереди */
+async function pass(id,m){if(busy.has(id))return;busy.add(id);chat();const before=passQ;let done;passQ=new Promise(r=>done=r);await before;try{return await Promise.race([pass1(id,m),new Promise(r=>setTimeout(()=>{hint("Передача затянулась. Сообщение сохранено, ответ может прийти и без повтора");r()},45e3))])}finally{done();busy.delete(id);chat();render()}}
+async function pass1(id,m){const text=(m.to?"Для агента «"+NAME[m.to]+"»: ":"")+m.text;let ok=false,why="";hint("Передаю…");
+ try{if(!cm)throw{code:"off"};const anew=async()=>cm.sendToClaude({anchor:await cm.anchorFor($("top")||document.querySelector(".top")),text});
+  let r;if(thread){try{r=await cm.sendToClaude({threadId:thread,text})}catch(e){if(!["not_found","reply_limit"].includes(e&&e.code))throw e;r=await anew()}}else r=await anew();thread=r.threadId;ok=true}
+ catch(e){let c=e&&e.code;if(c==="claude_unavailable"){try{c=await cm.canSendToClaude()}catch{}if(c==="available"||c==="claude_unavailable")c="no_session"}why=WHY[c]||"Не получилось передать. Сообщение сохранено, попробуй ещё раз"}
+ try{await db.doc("chat/"+id).update({sent:ok})}catch{why=why||"Сообщение передано, но отметка об этом не сохранилась"}
+ hint(why||"Передано. Ответ придёт сюда, обычно это занимает от минуты");return ok}
+/* звонок: включается нажатием, иначе браузер не даст звук */
+let ac=null,rung=0,bell=false;
+function ring(){if(!ac)return;const t=ac.currentTime;[[880,0],[1175,.16]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.22,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.7);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+.75)})}
+$("sn").onclick=()=>{bell=!bell;$("sn").textContent=bell?"Звук включён":"Звук выключен";$("sn").setAttribute("aria-pressed",bell);if(bell){try{ac=ac||new AudioContext();ac.resume();ring()}catch{hint("Это окно не даёт включить звук")}}};
+function news(){const t=Math.max(0,...C.filter(m=>m.from!=="user").map(m=>m.at||0));if(rung&&t>rung&&bell)ring();rung=Math.max(rung,t)}
+async function send(quick,dest){const text=quick||$("tx").value.trim();if(!text||!db||!quick&&sending)return;if(!quick){sending=true;btn()}const m={from:"user",text,at:Date.now()},whom=quick?dest:to;if(whom)m.to=whom;let ok=false;const ref=db.collection("chat").doc();
+ try{await ref.set(m);ok=true;if(!quick&&$("tx").value.trim()===text){$("tx").value="";grow();ls("draft","");btn()}$("ms").scrollTop=$("ms").scrollHeight;if(await pass(ref.id,m))ok="sent"}catch{hint("Не сохранилось, попробуй ещё раз");if(quick)say("Сообщение не сохранилось. Попробуй ещё раз")}
+ if(!quick){sending=false;btn()}return ok}
+const btn=()=>{$("ch").hidden=!!$("tx").value.trim();$("sd").disabled=sending||!db||!$("tx").value.trim()};
+const grow=()=>{const t=$("tx");t.style.height="auto";t.style.height=Math.min(150,t.scrollHeight+2)+"px"};
+$("tx").oninput=()=>{btn();grow();ls("draft",$("tx").value)};
+$("tx").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(hover:hover)").matches){e.preventDefault();send()}};
+$("f").onsubmit=e=>{e.preventDefault();send()};
+let seenC=+ls("seen")||0;
+function unread(){const last=C.reduce((m,x)=>Math.max(m,x.at||0),0);if(chatOn&&last>seenC){seenC=last;ls("seen",seenC)}const n=C.filter(m=>m.from!=="user"&&m.at>seenC).length;$("un").textContent=n;$("un").hidden=!n}
+for(const id of ORD){$("who").append(op(id==="lead"?"":id,NAME[id]));$("la").append(op(id,NAME[id]));$("ka").append(op(id,NAME[id]))}for(const k in NS)$("ks").append(op(k,NS[k]));
+$("who").onchange=e=>{to=e.target.value;aim()};
+function aim(){$("who").value=to;$("ch").replaceChildren(...ASK[to||"lead"].map(t=>bt(t,()=>{$("tx").value=t;btn();grow();ls("draft",t);$("tx").focus()})));ls("to",to);btn()}
+/* ---------- «Сделай за меня» ---------- */
+let mode="",qset=false;
+const modes=()=>$("dm").replaceChildren(...Object.entries(MD).map(([k,t])=>at(bt(t,()=>{mode=k;modes();$("dm").querySelector(`[data-k=m${k}]`).focus()},"","m"+k),{"aria-pressed":String(k===(mode||G.mode||"auto"))})));
+function quick(id=""){const l=lead(id);if(!qset&&got.G){qset=true;$("ap").checked=G.approve!==false}modes();$("dc").replaceChildren(op("","Без клиента"),...D.filter(x=>!x.stop&&stg(x)>=0||x.id===id).sort((a,b)=>stg(b)-stg(a)||a.name.localeCompare(b.name,"ru")).map(x=>op(x.id,x.name)));$("dc").value=id;if(l&&!$("dt").value.trim())$("dt").value=`Сделай сайт для ${C0.quo(l.name)}`;$("db").disabled=!db||!$("dt").value.trim();$("dh").textContent="Публикацию подтверждаешь ты, в чате Claude Code";$("dq").showModal();$("dt").focus()}
+$("mk").onclick=()=>quick(v==="clients"&&cid?D.find(l=>slug(l.id)===cid)?.id:"");$("dx").onclick=()=>$("dq").close();
+$("dt").oninput=()=>{$("db").disabled=!db||!$("dt").value.trim();ls("do",$("dt").value)};
+$("do").onsubmit=async e=>{e.preventDefault();const goal=$("dt").value.trim();if(!goal||!db)return;$("db").disabled=true;const l=lead($("dc").value),ref=db.collection("projects").doc(),p={goal,title:goal.split(/[.\n]/)[0].slice(0,90),mode:mode||G.mode||"auto",approve:$("ap").checked,status:"new",control:"",ask:"",nodes:[],files:[],created:Date.now(),at:Date.now()};if(l)p.lead=l.id;
+ try{await ref.set(p)}catch{$("dh").textContent="Не сохранилось. Текст остался, попробуй ещё раз";$("db").disabled=false;return}
+ $("dt").value="";ls("do","");$("dq").close();say("Сохранено, передаю руководителю…");const r=await send(`Сделай за меня [${ref.id}]: ${goal}${l?`\nКлиент: ${C0.quo(l.name)} [${l.id}]`:""}`.slice(0,1800),"");tell(r==="sent",p)};
+/* ---------- общий поиск ---------- */
+function gfind(){const q=$("gs").value.trim(),u=$("gr");u.hidden=!q;if(!q)return;const r=[...D.filter(l=>has(q,l.name,l.phone,l.address)).slice(0,8).map(l=>["#clients-"+slug(l.id),l.name,stName(l)]),...P.filter(p=>has(q,pname(p),p.goal)).slice(0,5).map(p=>["#projects-"+slug(p.id),pname(p),"проект"])];
+ u.replaceChildren(...(r.length?r.map(([h,t,s])=>{const a=lnk("",h);a.append(el("span","cut",t),el("span","t3",s));a.onclick=()=>{$("gs").value="";u.hidden=true};return el("li","",a)}):[el("li","",el("p","t2","Ничего не нашлось"))]))}
+$("gs").oninput=$("gs").onfocus=gfind;document.querySelector(".fnd").addEventListener("keydown",e=>{const a=[...$("gr").querySelectorAll("a")],i=a.indexOf(document.activeElement);if(e.key==="Escape"){$("gr").hidden=true;$("gs").focus()}else if(e.key==="ArrowDown"&&a.length){e.preventDefault();a[Math.min(i+1,a.length-1)].focus()}else if(e.key==="ArrowUp"&&i>=0){e.preventDefault();(a[i-1]||$("gs")).focus()}else if(e.key==="Enter"&&i<0&&a[0]&&!$("gr").hidden)a[0].click()});
+document.querySelector(".fnd").addEventListener("focusout",e=>{if(!e.currentTarget.contains(e.relatedTarget))setTimeout(()=>{if(!document.querySelector(".fnd").contains(document.activeElement))$("gr").hidden=true},150)});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&chatOn&&!$("dq").open&&e.target.closest(".chat")){$("cc").click();return}if(e.ctrlKey||e.metaKey||e.altKey||$("dq").open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;if(e.code==="Slash"&&!phone()){e.preventDefault();$("gs").focus()}else if(e.code==="KeyN"){e.preventDefault();$("mk").click()}else if(e.key==="Escape"&&chatOn)$("cc").click()});
+/* ---------- разделы и адреса ---------- */
+const VIEW={today,clients,find,stats,projects,tasks,files,agents,log,memo,cost,me,page,msg,prefs,more:()=>{}},secOf=k=>NAV.find(s=>s[1].some(x=>x[0]===k));
+$("nv").append(...NAV.map(s=>lnk(s[0],"#"+s[1][0][0])));$("tb").append(...["Сегодня","Клиенты","Проекты","Обо мне"].map(t=>lnk(t,"#"+NAV.find(s=>s[0]===t)[1][0][0])),lnk("Ещё","#more"));
+$("mo").append(...[...NAV[3][1],...NAV[5][1]].map(([h,t])=>{const a=lnk("","#"+h,"rw");a.append(el("b","",t));return a}));
+function route(){let h=location.hash.slice(1),m=/^(clients|projects)-([A-Za-z0-9-]+)$/.exec(h);cid=m&&m[1]==="clients"?m[2]:"";const c=m&&m[1]==="projects"?m[2]:"";if(c!==cur||goSel){cur=c;sel=goSel;goSel="";ptab="report"}
+ const w=m?m[1]:Object.hasOwn(VIEW,h)?h:"today",ch=w!==v;v=w;aid="";asking="";document.body.classList.remove("full");const s=secOf(v)||["Ещё",[["more"]]];$("ttl").textContent=s[0];
+ for(const e of document.querySelectorAll("main>section"))e.classList.toggle("now",e.id===(dead?"down":v));
+ for(const a of document.querySelectorAll("#nv a,#tb a")){const on=s[1].some(x=>"#"+x[0]===a.hash)||a.hash==="#more"&&["Агенты","Настройки","Ещё"].includes(s[0]);on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")}
+ $("sb").hidden=s[1].length<2;$("sb").replaceChildren(...s[1].map(([k,t])=>at(lnk(t||"","#"+k),{"aria-current":k===v&&!cur&&!(cid&&phone())||k===v?"page":null})));
+ if(ch||c)$("main").scrollTop=0;if(phone()&&chatOn&&ch)openChat(false);render();if(sel&&phone())$("jd").querySelector(".in")?.scrollIntoView({block:"start"})}
+function render(){if(held()||dead)return;queue();VIEW[v]()}
+$("bk").onclick=()=>{if(aid){aid="";document.body.classList.remove("full");$("ttl").textContent=secOf(v)[0];render()}else location.hash=v==="clients"?from==="today"?"today":"clients":"agents"};
+let from="";addEventListener("hashchange",()=>{const o=v;if($("dq").open)$("dq").close();if(cid==="")from=o;route()});
+phoneQ.onchange=wide.onchange=route;let rz=0;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+/* ---------- данные ---------- */
+function fail(t){dead=t;$("down").replaceChildren(el("div","stk nar",el("h1","",t),el("p","t2","Открой приложение под своей учётной записью Claude и проверь интернет. Записанное раньше не пропало"),el("div","bar",bt("Повторить",()=>{dead="";route();start()},"b go"))));route()}
+let subs=[];
+async function start(){subs.forEach(f=>{try{f()}catch{}});subs=[];const slow=setTimeout(()=>say("Данные пока не приходят. Проверь интернет, страница продолжает ждать"),1e4);
+ db=window.claude&&claude.use?await claude.use("db").catch(()=>null):null;if(!db){clearTimeout(slow);fail("Данные недоступны");return}btn();
+ const bad=()=>{clearTimeout(slow);say("Связь с данными потеряна","Повторить",start)},on=(q,f)=>{const u=q.onSnapshot(s=>f(s),bad);if(typeof u==="function")subs.push(u)},rows=s=>s.docs.map(d=>({...d.data(),id:d.id})),
+ list=(k,q,f)=>on(q,s=>{if(!s.metadata.fromCache||s.docs.length){if(k==="P")clearTimeout(slow);got[k]=1}f(s);render()}),one=(k,p)=>on(db.doc(p),s=>{if(!s.metadata.fromCache||s.exists)got[k]=1;show(fromDb(p,s.exists?s.data():{},s.exists));render()});
+ list("D",db.collection("leads"),s=>{const ids=new Set(s.docs.map(d=>"leads/"+d.id));for(const d of BOX.values())if(d.p.startsWith("leads/")&&!ids.has(d.p)){d.raw={};d.ex=false}for(const x of s.docs)fromDb("leads/"+x.id,x.data(),true);D=[...BOX.values()].filter(d=>d.p.startsWith("leads/")&&(d.ex||Object.keys(d.dirty).length)).map(d=>({...whole(d),id:d.p.slice(6)})).filter(l=>l.name).map(normal)});list("A",db.collection("agents"),s=>{A={};for(const d of s.docs)A[d.id]=d.data()});
+ list("P",db.collection("projects").orderBy("at","desc").limit(100),s=>P=rows(s).map(p=>({...whole(fromDb("projects/"+p.id,p,true)),id:p.id})));list("K",db.collection("memory"),s=>K=rows(s));list("F",db.collection("finds"),s=>F=rows(s).sort((a,b)=>(b.at||0)-(a.at||0)));
+ list("L",db.collection("log").orderBy("at","desc").limit(200),s=>L=s.docs.map(d=>d.data()));list("C",db.collection("chat").orderBy("at","desc").limit(150),s=>{C=rows(s).reverse();chat();unread();news()});
+ one("G","settings/main");one("S","settings/leads");one("me","me/main");
+ cm=await claude.use("comments").catch(()=>null);chat();if(!cm)hint(WHY.off);as=await claude.use("assets").catch(()=>null);got.as=1;render()}
+$("tx").value=ls("draft");$("dt").value=ls("do");if(NAME[ls("to")])to=ls("to");
+aim();route();chat();setInterval(()=>{render();if(C.some(m=>m.from==="user"&&m.sent==null))chat()},3e4);start();
+}
+</script>
+</body>
+</html>
