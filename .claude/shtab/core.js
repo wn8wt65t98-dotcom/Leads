@@ -77,6 +77,7 @@ function topIdeas(l,g){
 }
 function analyze(l){
   const r=Object.assign(blank(),clone(l)); r.niche=nicheOf(r);
+  if(!l||l.added==null) r.added=0; /* дату не выдумываем */
   r.gaps=gapsOf(r); r.score=scoreOf(r,r.gaps); r.ideas=topIdeas(r,r.gaps);
   return r;
 }
@@ -126,7 +127,7 @@ function setStatus(lead,st,S0,now){
   if(!STATUSES.includes(st)) return {lead:l,S};
   l.status=st; l.stAt=l.stAt||{};
   if(!l.stAt[st]||st==="ответили") l.stAt[st]=now; /* каждый новый ответ клиента снова ждёт реакции */
-  if(was==="оплачено"&&st!=="оплачено") dropAuto(l);
+  if(was==="оплачено"&&st!=="оплачено"){ dropAuto(l); delete l.stAt["оплачено"] }
   if(st==="отказ"&&was!=="отказ"){ /* прошлый отказ остаётся в истории, причина и шаг начинаются заново */
     const old=when(l.stAt[st]); if(old&&old!==now) l.ev=arr(l.ev).concat({at:old,t:"other",x:refuseText(l)}).slice(-200);
     l.stAt[st]=now; delete l.why; delete l.next;
@@ -242,7 +243,8 @@ function messages(l,S0,me){
     {t:"Сайт нам не нужен, есть Instagram",x:"Instagram оставляйте, сайт его не заменяет. Ссылку на сайт ставят в профиль: там сразу видны услуги, цены и адрес, не нужно листать публикации. Если клиентам и так всё понятно, сайт может и не понадобиться. О чём вас чаще всего спрашивают в директе?"},
     {t:"Я подумаю",x:`Конечно, спешить некуда. Черновик будет открываться ещё две недели: ${demo}\nЕсли появятся вопросы, напишите сюда. Сам напоминать не буду.`}
   ];
-  return {ask,first,follow,interest,call:callScript(l,S,me,{start,full}),objections};
+  const show=`Вот черновик сайта для ${n}: ${demo}\n\nУслуги и цены в нём для примера, заменю на ваши. ${trial} Что бы вы поменяли?\n${who}`;
+  return {ask,first,show,follow,interest,call:callScript(l,S,me,{start,full}),objections};
 }
 function callScript(l,S,me,x){
   const n=quo(l.name), m=tplOf(l).m, area=m==="order"?"заказы":m==="stay"?"бронь":m==="req"?"заявки":"запись", src=str(l.source,40);
@@ -300,7 +302,7 @@ const allowed=l=>l.consent===true&&isEarly(l)&&!sentDemo(l);
 function next(l,now){
   l=l||{}; now=now||Date.now(); const st=l.status||STATUSES[0];
   if(l.stop||st==="отказ"||st==="оплачено") return null;
-  const step=(what,at,own)=>{ at=when(at)||null; return {what,at,late:!!at&&at<now,own:!!own} };
+  const step=(what,at,own)=>{ at=when(at)||null; return {what,at,late:!!at&&at<(what==="Перезвонить"&&!own?now:new Date(now).setHours(0,0,0,0)),own:!!own} };
   const mine=isObj(l.next)?str(l.next.what,200):""; if(mine) return step(mine,l.next.at,true);
   if(st==="в работе"){ const d=deal(l), due=when(l.deal&&l.deal.due); return d.paid<d.pre&&!(due&&due<now)?step("Получить предоплату"):step("Сдать сайт",due) }
   if(l.callBackAt) return step("Перезвонить",l.callBackAt);
@@ -337,7 +339,7 @@ function queue(leads,S,now){
   const dueT=l=>new Date(l.deal.due+"T23:59").getTime();
   const waits=l=>unanswered(l)||allowed(l);
   /* свой просроченный шаг важнее даты звонка */
-  const mine=l=>{ const x=next(l,now); return x&&x.late&&(x.own||x.what==="Узнать решение")?x:null }, callT=l=>(mine(l)||{at:l.callBackAt}).at;
+  const mine=l=>{ const x=next(l,now); return x&&x.at&&x.at<=today&&(x.own||x.what==="Узнать решение")?x:null }, callT=l=>(mine(l)||{at:l.callBackAt}).at;
   const add=(id,title,items,reason)=>{ items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
   add("call","Перезвонить",list.filter(l=>mine(l)||(l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l)))).sort((a,b)=>callT(a)-callT(b)),
     l=>mine(l)?mine(l).what:`Договаривались на ${fmtDate(l.callBackAt)}`);
