@@ -35,13 +35,15 @@ function select(els,{city,skip=[],limit=30}){
   for(const el of els) if(el&&el.tags&&el.tags.name) all.set(el.type+el.id,el);
   n.found=all.size;
   for(const el of all.values()){ const k=norm(el.tags.name); count.set(k,(count.get(k)||0)+1) }
-  const ids=new Set(skip.map(l=>l.oldId||l.id)), names=new Set(skip.map(l=>norm(l.name))), ph=new Set(skip.flatMap(phones)), pass=[];
+  const ids=new Set(skip.map(l=>l.oldId||l.id)), pass=[];
+  /* на карте часто нет адреса: тогда совпадения названия достаточно */
+  const known=l=>ids.has(l.id)||!!Core.twin(l,skip)||skip.some(x=>norm(x.name)===norm(l.name)&&(!x.address||!l.address));
   for(const el of all.values()){
     const l=toLead(el,city), key=norm(l.name);
     if(l.website){ n.site++; continue }
     if(!phones(l).length){ n.contact++; continue }
     if(!key||count.get(key)>=CHAIN||el.tags["brand:wikidata"]||el.tags["operator:wikidata"]){ n.chain++; continue }
-    if(ids.has(l.id)||names.has(key)||phones(l).some(p=>ph.has(p))){ n.known++; continue }
+    if(known(l)){ n.known++; continue }
     pass.push(Core.analyze(l));
   }
   pass.sort((a,b)=>b.score-a.score||(a.id<b.id?-1:1));

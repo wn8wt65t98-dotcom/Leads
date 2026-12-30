@@ -127,6 +127,10 @@ function setStatus(lead,st,S0,now){
   l.status=st; l.stAt=l.stAt||{};
   if(!l.stAt[st]||st==="ответили") l.stAt[st]=now; /* каждый новый ответ клиента снова ждёт реакции */
   if(was==="оплачено"&&st!=="оплачено") dropAuto(l);
+  if(st==="отказ"&&was!=="отказ"){ /* прошлый отказ остаётся в истории, причина и шаг начинаются заново */
+    const old=when(l.stAt[st]); if(old&&old!==now) l.ev=arr(l.ev).concat({at:old,t:"other",x:refuseText(l)}).slice(-200);
+    l.stAt[st]=now; delete l.why; delete l.next;
+  }
   if(st==="написал"){
     if(!l.wroteAt&&(!l.askedAt||l.consent===true)) l.wroteAt=now;
     if(was===STATUSES[0]){ const d=Object.assign({},S.daily), k=dayKey(now); d[k]=(d[k]||0)+1;
@@ -188,19 +192,31 @@ function quote(l,S){ S=conf(S);
   const total=on.reduce((s,x)=>s+x.price,0), days=on.reduce((s,x)=>s+x.days,0), pp=ppOf(l);
   const url=link(l,S,{...common(l,S),g:gapCode(l),e:DEMO.today()+DEMO.TTL,q:on.map(x=>[x.k,x.price]),pp:pp===50?0:pp});
   const card=on.find(x=>x.k==="site_card"), full=priceNum(S.site_card), cut=card&&S.start&&card.price===priceNum(S.start)&&full>card.price?`\nЦена сайта-визитки для первых трёх компаний: ${fmtT(card.price)} вместо ${fmtT(full)}.`:"";
-  const text=on.length?`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.${cut}\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
-  return {items,total,days,text,url};
+  const text=on.length?`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.${cut}\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. ${editsTxt(editsOf(l))} Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
+  return {items,total,days,edits:editsOf(l),text,url};
 }
 function deal(l){ const sum=Math.max(0,+(l.deal&&l.deal.sum)||0), paid=paidOf(l); return {sum,paid,left:Math.max(0,sum-paid),pre:preOf(l,sum)} }
+/* круги правок в цене: целое от 0 до 20, по умолчанию 2 */
+function editsOf(l){ const v=l.quote&&l.quote.edits, n=Math.trunc(+v); return v==null||v===""||!Number.isFinite(n)||n<0?2:Math.min(20,n) }
+const editsTxt=n=>n?`В цену ${plural(n,"входит","входят","входят")} ${n} ${plural(n,"круг","круга","кругов")} правок.`:"Правки после показа готового сайта в цену не входят.";
+/* расчёт ушёл клиенту: версия с ценами закрепляется; двойное нажатие вторую версию не создаёт */
+function sendQuote(lead,S,now){
+  now=now||Date.now(); const l=clone(lead)||{}, q=quote(l,S), on=q.items.filter(x=>x.on); if(!on.length) return l;
+  const was=isObj(l.quote)?l.quote:{}, sent=arr(was.sent), v={total:q.total,items:on.map(({k,t,price})=>({k,t,price})),edits:q.edits,days:q.days,pp:ppOf(l)};
+  const {at,...last}=sent.at(-1)||{}, repeat=at&&now-at<6e4&&JSON.stringify(Object.keys(v).map(k=>last[k]))===JSON.stringify(Object.values(v));
+  l.quote={...was,sel:on.map(x=>x.k),pr:{...(isObj(was.pr)?was.pr:{}),...Object.fromEntries(on.map(x=>[x.k,x.price]))},pp:v.pp,edits:v.edits,sentAt:repeat?at:now,sent:repeat?sent:sent.concat({at:now,...v}).slice(-50)};
+  return l;
+}
 function docs(l,S){ S=conf(S);
   const d=l.deal||{}, q=l.quote?quote(l,S):null, on=q?q.items.filter(x=>x.on):[];
   const sum=l.deal?deal(l).sum:q?q.total:0, paid=paidOf(l), pre=preOf(l,sum), pay=paid<pre?pre-paid:Math.max(0,sum-paid), pp=ppOf(l);
   const it=on.length&&q.total===sum?on.map(x=>[x.t,x.price]):[[on.length?"Работы: "+on.map(x=>x.t).join(", "):"Создание сайта",sum]];
   const url=kind=>link(l,S,{doc:kind,...common(l,S),e:DEMO.today()+60,lg:S.legal,iin:S.iin,kp:S.kaspi,bk:S.bank,cl:d.client,it,sum,pp:pp===50?0:pp,days:on.length?q.days:10,no:d.no||(+S.docNo||0)+1,dt:DEMO.today(),pay:kind==="i"?pay:0});
-  const c=url("c"), i=url("i"), miss=[!sum&&"сумма сделки",!S.legal&&"ФИО или ИП",!(S.kaspi||S.bank)&&"Kaspi или счёт в банке"].filter(Boolean);
+  const c=url("c"), i=url("i"), miss=[!sum&&"сумма сделки",!S.legal&&"ФИО или ИП",!(S.kaspi||S.bank)&&"Kaspi или счёт в банке",
+    /* страница договора всегда пишет 2 круга */ editsOf(l)!==2&&`верное число правок в договоре: там 2 круга, а в расчёте ${editsOf(l)}`].filter(Boolean);
   return {miss,
-    contract:{url:c,text:`Добрый день! Отправляю договор на сайт для ${quo(l.name)}:\n${c}\n\nПрочитайте, пожалуйста. Если что-то непонятно, спросите. Договор можно сохранить в PDF или распечатать.`},
-    invoice:{url:i,text:sum&&!pay?`Добрый день! Оплата за сайт для ${quo(l.name)} получена полностью, спасибо.`:`Добрый день! Счёт на ${paid<pre?"предоплату":"оплату остатка"}, ${fmtT(pay)}:\n${i}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`}};
+    contract:{url:c,text:`Добрый день! Отправляю договор на сайт для ${quo(l.name)}:\n${c}\n\n${editsTxt(editsOf(l))} Прочитайте, пожалуйста. Если что-то непонятно, спросите. Договор можно сохранить в PDF или распечатать.`},
+    invoice:{url:i,text:sum&&!pay?`Добрый день! Оплата за сайт для ${quo(l.name)} получена полностью, спасибо.`:`Добрый день! Счёт на ${paid<pre?"предоплату":"оплату остатка"}, ${fmtT(pay)}:\n${i}\n\n${editsTxt(editsOf(l))}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`}};
 }
 function brief(l,S){ S=conf(S); const url=link(l,S,{...common(l,S),...contactsOf(l),b:1,e:DEMO.today()+30});
   return {url,text:`Добрый день! Чтобы собрать сайт для ${quo(l.name)}, заполните, пожалуйста, короткую анкету: услуги, цены, часы работы и куда присылать заявки.\n${url}\n\nФото и логотип можно прислать сюда.`} }
@@ -242,20 +258,89 @@ function callScript(l,S,me,x){
   ];
 }
 
+/* ---------- история, следующий шаг, причины ---------- */
+const REFUSE=[{id:"price",t:"Дорого"},{id:"has",t:"Есть сайт"},{id:"need",t:"Не нужен сайт"},{id:"insta",t:"Хватает Instagram"},{id:"time",t:"Нет времени"},{id:"silent",t:"Не ответил"},{id:"other",t:"Другое"}];
+const NOTES=["talk","promise","price","doc","other"];
+const arr=v=>Array.isArray(v)?v.filter(isObj):[];
+/* отметка времени в мс; из даты «2026-06-15» берём конец дня; нет или мусор: 0 */
+function when(v){ if(typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)) v=new Date(v+"T23:59").getTime(); v=+v; return Number.isFinite(v)&&v>0?v:0 }
+const whyOf=l=>isObj(l.why)?REFUSE.find(x=>x.id===l.why.id):null;
+function refuseText(l){ const w=whyOf(l), x=w?str(l.why.text,300):""; return "Отказ"+(w?": "+w.t.toLowerCase().replace("instagram","Instagram"):"")+(x?". "+x:"") }
+function refuse(lead,id,text,S,now){
+  const r=setStatus(lead,"отказ",S,now); r.lead.why={id:REFUSE.some(x=>x.id===id)?id:"other",text:str(text,300)}; return r;
+}
+function note(lead,t,x,now){
+  const l=clone(lead)||{}, text=str(x,500); if(!text) return l;
+  l.ev=arr(l.ev).concat({at:now||Date.now(),t:NOTES.includes(t)?t:"other",x:text}).slice(-200); return l;
+}
+function history(l){
+  l=l||{}; const out=[], put=(at,t,x)=>{ at=when(at); if(at&&x) out.push({at,t,x}) }, st=isObj(l.stAt)?l.stAt:{}, q=isObj(l.quote)?l.quote:{}, sent=arr(q.sent);
+  /* этап ставится тем же нажатием, что и отправка: вторую строку не пишем */
+  const same=at=>[l.askedAt,l.wroteAt].some(x=>when(x)&&Math.abs(when(x)-when(at))<6e4);
+  put(l.added,"found","Найден"+(str(l.source,40)?", источник: "+str(l.source,40):""));
+  put(l.askedAt,"ask","Спросил, можно ли прислать черновик");
+  put(l.consentAt,"consent","Клиент разрешил прислать черновик");
+  put(l.wroteAt,"draft","Отправил черновик"); put(l.followedAt,"remind","Напомнил о черновике");
+  put(l.openedAt,"open","Клиент открыл демо"); put(l.repliedAt,"reply","Ответил клиенту");
+  arr(l.calls).forEach(c=>put(c.at,"call","Звонок"+(str(c.r)?": "+str(c.r):"")));
+  if(sent.length) sent.forEach((v,i)=>put(v.at,"price",`Отправил расчёт${sent.length>1?", версия "+(i+1):""}: ${fmtT(+v.total)}`)); else put(q.sentAt,"price","Отправил расчёт");
+  arr(l.deal&&l.deal.pay).forEach(p=>put(p.at,"pay","Оплата "+fmtT(+p.a)));
+  if(!same(st["написал"])) put(st["написал"],"status","Этап: написал");
+  if(!same(st["демо"])) put(st["демо"],"status","Этап: демо");
+  put(st["ответили"],"status","Клиент ответил"); put(st["в работе"],"status","Договорились, взял в работу"); put(st["оплачено"],"status","Оплачено полностью");
+  put(st["отказ"],"status",l.status==="отказ"?refuseText(l):"Отказ");
+  arr(l.ev).forEach(e=>put(e.at,str(e.t,20)||"other",str(e.x,500)));
+  return out.map((e,i)=>[e,i]).sort((a,b)=>b[0].at-a[0].at||b[1]-a[1]).map(x=>x[0]);
+}
+/* ответ клиента ждёт, пока repliedAt не новее его */
+const isEarly=l=>["не связывались","написал","демо"].includes(l.status||STATUSES[0]);
+const wants=l=>!!l.acceptAt&&l.acceptAt>=(l.repliedAt||0)&&(isEarly(l)||l.status==="ответили");
+const unanswered=l=>wants(l)||(l.status==="ответили"&&!((l.repliedAt||0)>((l.stAt&&l.stAt["ответили"])||0)));
+const allowed=l=>l.consent===true&&isEarly(l)&&!sentDemo(l);
+function next(l,now){
+  l=l||{}; now=now||Date.now(); const st=l.status||STATUSES[0];
+  if(l.stop||st==="отказ"||st==="оплачено") return null;
+  const step=(what,at,own)=>{ at=when(at)||null; return {what,at,late:!!at&&at<now,own:!!own} };
+  const mine=isObj(l.next)?str(l.next.what,200):""; if(mine) return step(mine,l.next.at,true);
+  if(st==="в работе"){ const d=deal(l), due=when(l.deal&&l.deal.due); return d.paid<d.pre&&!(due&&due<now)?step("Получить предоплату"):step("Сдать сайт",due) }
+  if(l.callBackAt) return step("Перезвонить",l.callBackAt);
+  if(allowed(l)&&!wants(l)) return step("Прислать черновик");
+  const q=isObj(l.quote)?l.quote:{}, sent=when((arr(q.sent).at(-1)||{}).at)||when(q.sentAt);
+  if(unanswered(l)&&!(sent>Math.max(when(l.acceptAt),when(l.stAt&&l.stAt["ответили"])))) return step("Ответить");
+  if(sent) return step("Узнать решение",sent+2*DAY);
+  if(st==="демо"||st==="ответили") return step(sentDemo(l)||st==="демо"?"Прислать расчёт":"Прислать черновик");
+  if(sentDemo(l)&&!l.followedAt) return step("Напомнить",l.wroteAt+3*DAY);
+  return step(wasWritten(l)?"Больше не писать, ждать ответа":"Спросить, можно ли прислать черновик");
+}
+
+/* ---------- повторы ---------- */
+const FORMS=["ип","тоо","ооо","ао","чп","кх","llp","ltd"], ROAD=["ул","улица","пр","просп","проспект","д","дом","г","город"];
+const words=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/пр-т/g,"пр").split(/[^\p{L}\d]+/u).filter(Boolean);
+const nameKey=n=>words(n).filter(w=>!FORMS.includes(w)).join("");
+const addrKey=l=>words(l.address).filter(w=>!ROAD.includes(w)&&w!==words(l.city).join("")).join("");
+const phoneKeys=l=>[l.phone,l.whatsapp].flatMap(v=>String(v??"").split(/[;,/]/)).flatMap(p=>{ const d=p.replace(/\D/g,""); return d.length>=22&&d.length%11===0?d.match(/.{11}/g):[d] }).filter(d=>d.length>=10&&d.length<=15).map(d=>d.slice(-10));
+function siteKey(v){ const u=String(v??"").trim().toLowerCase().replace(/^[a-z]+:\/\//,"").replace(/^www\./,"").replace(/[?#].*$/,"").replace(/\/+$/,""), host=u.split("/")[0];
+  return !host.includes(".")?"":/(^|\.)(instagram\.com|facebook\.com|vk\.com|tiktok\.com|t\.me|wa\.me|2gis\.(kz|ru)|taplink\.(cc|ws|at)|linktr\.ee|sites\.google\.com)$/.test(host)?(u===host?"":u):host }
+function twin(l,leads){
+  if(!l) return null; const list=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(x=>x&&x!==l&&!(l.id&&x.id===l.id));
+  const ph=new Set(phoneKeys(l)), site=siteKey(l.website), name=nameKey(l.name), addr=addrKey(l), city=words(l.city).join("");
+  return (ph.size&&list.find(x=>phoneKeys(x).some(p=>ph.has(p))))||(site&&list.find(x=>siteKey(x.website)===site))
+    ||(name&&addr&&list.find(x=>nameKey(x.name)===name&&addrKey(x)===addr&&(!city||!x.city||words(x.city).join("")===city)))||null;
+}
+
 /* ---------- план дня и итоги ---------- */
 function queue(leads,S,now){
   S=conf(S); now=now||Date.now(); const used=new Set(), today=eod(now), out=[];
   const list=(Array.isArray(leads)?leads:Object.values(leads||{})).filter(l=>l&&!l.stop&&l.status!=="отказ");
-  const st=l=>l.status||STATUSES[0], early=l=>["не связывались","написал","демо"].includes(st(l));
+  const st=l=>l.status||STATUSES[0], early=isEarly;
   const seen=l=>Math.max(l.openedAt||0,l.quoteOpenedAt||0,l.formAt||0);
   const dueT=l=>new Date(l.deal.due+"T23:59").getTime();
-  const allowed=l=>l.consent===true&&early(l)&&!sentDemo(l);
-  /* ответ клиента ждёт, пока repliedAt не новее его */
-  const wants=l=>!!l.acceptAt&&l.acceptAt>=(l.repliedAt||0)&&(early(l)||st(l)==="ответили");
-  const waits=l=>wants(l)||(st(l)==="ответили"&&!((l.repliedAt||0)>((l.stAt&&l.stAt["ответили"])||0)))||allowed(l);
+  const waits=l=>unanswered(l)||allowed(l);
+  /* свой просроченный шаг важнее даты звонка */
+  const mine=l=>{ const x=next(l,now); return x&&x.late&&(x.own||x.what==="Узнать решение")?x:null }, callT=l=>(mine(l)||{at:l.callBackAt}).at;
   const add=(id,title,items,reason)=>{ items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
-  add("call","Перезвонить",list.filter(l=>l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l))).sort((a,b)=>a.callBackAt-b.callBackAt),
-    l=>`Договаривались на ${fmtDate(l.callBackAt)}`);
+  add("call","Перезвонить",list.filter(l=>mine(l)||(l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l)))).sort((a,b)=>callT(a)-callT(b)),
+    l=>mine(l)?mine(l).what:`Договаривались на ${fmtDate(l.callBackAt)}`);
   add("answered","Ответили",list.filter(waits).sort((a,b)=>(b.acceptAt||0)-(a.acceptAt||0)||(b.score||0)-(a.score||0)),
     l=>wants(l)?"Хотят обсудить расчёт":allowed(l)?"Разрешили прислать черновик":"Ждут твоего ответа");
   add("opened","Открыли демо",list.filter(l=>early(l)&&seen(l)>(l.followedAt||0)).sort((a,b)=>seen(b)-seen(a)),
@@ -276,7 +361,18 @@ function stats(leads){
     return {wrote:w.length,replied:r,rate:w.length?Math.round(r/w.length*100):0,deals:d.length,paid:a.reduce((s,l)=>s+paidOf(l),0)} };
   const byNiche=Object.keys(NICHES).map(k=>({niche:k,name:NICHES[k].name.split(",")[0],...count(list.filter(l=>nicheOf(l)===k))}))
     .filter(x=>x.wrote).sort((a,b)=>(b.wrote>=5)-(a.wrote>=5)||b.rate-a.rate||b.wrote-a.wrote);
-  return {total:list.length,...count(list),opened:list.some(l=>l.openedAt)?list.filter(l=>l.openedAt).length:null,
+  const deals=list.filter(isDeal), sums=deals.map(l=>deal(l).sum).filter(Boolean), group=new Map(), why=new Map();
+  for(const l of list){
+    const k=str(l.source,40)||"Не указан"; group.set(k,(group.get(k)||[]).concat(l));
+    const w=l.status==="отказ"&&whyOf(l); if(w) why.set(w.t,(why.get(w.t)||0)+1);
+  }
+  const sources=[...group].map(([t,a])=>{ const {wrote,replied,deals}=count(a); return {t,wrote,replied,deals} }).filter(x=>x.wrote).sort((a,b)=>b.deals-a.deals||b.replied-a.replied||b.wrote-a.wrote);
+  const days=deals.map(l=>{ const a=[l.askedAt,l.wroteAt].map(when).filter(Boolean), z=isObj(l.stAt)?when(l.stAt["в работе"])||when(l.stAt["оплачено"]):0; return a.length&&z?(z-Math.min(...a))/DAY:-1 }).filter(d=>d>=0).sort((a,b)=>a-b), h=days.length>>1;
+  const extra={avg:sums.length?Math.round(sums.reduce((a,b)=>a+b,0)/sums.length):0,due:deals.reduce((s,l)=>s+deal(l).left,0),
+    offers:list.filter(l=>!isDeal(l)&&l.status!=="отказ"&&!l.stop).reduce((s,l)=>s+(+(arr(l.quote&&l.quote.sent).at(-1)||{}).total||0),0),
+    why:[...why].map(([t,n])=>({t,n})).sort((a,b)=>b.n-a.n),sources,
+    closeDays:days.length<3?null:Math.round(days.length%2?days[h]:(days[h-1]+days[h])/2)};
+  return {total:list.length,...count(list),...extra,opened:list.some(l=>l.openedAt)?list.filter(l=>l.openedAt).length:null,
     left:list.filter(l=>l.status!=="отказ").reduce((s,l)=>s+deal(l).left,0),byNiche};
 }
 
@@ -291,7 +387,7 @@ function importBackup(text){
   const map=new Map(), busy=new Map();
   for(const x of d.leads){
     if(!isObj(x)||!str(x.id)||!str(x.name)) continue;
-    const l=Object.assign(blank(),{added:Date.now()},clone(x)), raw=str(x.oldId||x.id,200);
+    const l=Object.assign(blank(),clone(x),{added:when(x.added)}), raw=str(x.oldId||x.id,200);
     for(const k of Object.keys(blank())) if(!["lat","lon","added"].includes(k)) l[k]=k==="notes"?String(l[k]??"").slice(0,5000):str(l[k],500);
     LETTERS.forEach(k=>delete l[k]); delete l.oldId;
     /* id идёт в хэш и путь базы: только латиница, цифры и дефис; исходный нужен «Лидам» и подписанным ссылкам */
@@ -299,8 +395,11 @@ function importBackup(text){
     while(busy.has(id)&&busy.get(id)!==raw) id=base+"-"+i++;
     busy.set(id,raw); l.id=id; if(id!==raw) l.oldId=raw;
     if(!own(NICHES,l.niche)) l.niche="general"; if(!STATUSES.includes(l.status)) l.status=STATUSES[0];
-    if(l.status==="написал"&&!l.wroteAt&&!l.askedAt) l.wroteAt=+l.added||Date.now();
+    if(l.status==="написал"&&!l.wroteAt&&!l.askedAt) l.wroteAt=l.added||null;
     if(l.deal!=null&&!isObj(l.deal)) delete l.deal; if(l.quote!=null&&!isObj(l.quote)) delete l.quote;
+    if(l.ev!=null) l.ev=arr(l.ev).slice(-200);
+    for(const k of ["next","why"]) if(l[k]!=null&&!isObj(l[k])) delete l[k];
+    if(l.quote&&l.quote.sent!=null) l.quote.sent=arr(l.quote.sent);
     map.set(id,analyze(l));
   }
   if(d.leads.length&&!map.size) throw new Error("В копии нет ни одной компании с названием.");
@@ -310,6 +409,7 @@ function exportBackup(leads,S){
   S=conf(S);
   return JSON.stringify({app:"leads",v:1,saved:new Date().toISOString(),settings:S,leads:(Array.isArray(leads)?leads:Object.values(leads||{})).filter(Boolean).map(l=>{
     const r=analyze(l), t=messages(l,S).first; if(r.oldId){ r.id=r.oldId; delete r.oldId }
+    if(isObj(r.quote)) r.quote={sel:selOf(l),pr:{},pp:50,...r.quote}; /* «Лиды» без этих полей не откроют расчёт */
     return Object.assign(r,{subject:"Сайт для "+quo(l.name),body:t,short:t}) })});
 }
 function exportCsv(leads){
@@ -354,6 +454,6 @@ function aboutBlocks(me,S){
   ].filter(b=>b.p);
 }
 
-const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo};
+const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);
