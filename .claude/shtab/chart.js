@@ -67,5 +67,6 @@ const css=`.cht{margin:0}.cht figcaption{display:flex;flex-wrap:wrap;gap:4px 16p
 .chb{list-style:none;margin:0;padding:0}.chr{display:grid;grid-template-columns:minmax(90px,34%) 1fr auto;gap:2px 12px;align-items:center;width:100%;min-height:36px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}button.chr:hover{background:var(--on)}.ctr{height:12px}.ctr i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--t2)}.chr b{font-variant-numeric:tabular-nums;font-weight:500}.cex{grid-column:2/-1;font-size:var(--f5)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:1199px){.chr{min-height:44px}.ctb summary{padding:12px 0}}`;
 document.head.append(Object.assign(document.createElement("style"),{textContent:css}));
-root.Chart={bars:o=>plot(o,false),line:o=>plot(o,true),auto:o=>plot(o,o.x.length>12),hbars};
+root.Chart={bars:o=>plot(o,false),line:o=>plot(o,true),/* суммы и количества за отрезок: столбцы. Линия соединяла бы дни без событий */
+auto:o=>plot(o,o.x.length>62),hbars};
 })(window);

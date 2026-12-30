@@ -54,6 +54,7 @@ m("wrote","crm","Написал впервые","n","up","Клиенты, кот
 m("replied","crm","Ответили","n","up","Клиенты, которые за период впервые ответили","clients",(f,r)=>cnt(f.L.filter(l=>within(repliedAt(l),r))));
 m("answerRate","crm","Доля ответов","pct","up","Из тех, кому ты впервые написал за период, сколько ответили к этому дню","clients",(f,r)=>{const w=f.L.filter(l=>within(wroteAt(l),r));return share(w.filter(replied),w,5,`Мало данных: написано ${w.length}, нужно хотя бы 5`)});
 m("conv","crm","Дошли до сделки","pct","up","Из тех, кому ты впервые написал за период, сколько стали сделкой к этому дню","clients",(f,r)=>{const w=f.L.filter(l=>within(wroteAt(l),r));return share(w.filter(isDeal),w,5,`Мало данных: написано ${w.length}, нужно хотя бы 5`)});
+m("opened","crm","Открыли демо","n","up","Клиенты, которые за период открыли присланный черновик. Считается, только если открытия измеряются","clients",(f,r)=>f.L.some(l=>t(l.openedAt))?cnt(f.L.filter(l=>within(t(l.openedAt),r))):no("Открытий пока не отмечено"));
 m("won","crm","Новые сделки","n","up","Клиенты, с которыми договорились за период","clients",(f,r)=>cnt(f.L.filter(l=>isDeal(l)&&within(dealAt(l),r))));
 m("lost","crm","Отказы","n","down","Клиенты, которые отказались за период","clients",(f,r)=>cnt(f.L.filter(l=>isLost(l)&&within(lostAt(l),r))));
 m("active","crm","Сделки в работе","n","up","Договорились, но оплачено ещё не всё","clients",f=>cnt(f.L.filter(l=>C.stageOf(l)===4)),NOW);

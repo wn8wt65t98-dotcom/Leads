@@ -6,7 +6,7 @@ const a=process.argv.slice(2),opt=n=>{const i=a.indexOf(n);return i<0?"":a.splic
 const shots=opt("--shots"),url=opt("--url"),W=(a[0]||"320,360,375,390,430,768,1024,1440").split(",").map(Number);
 const APP=path.join(__dirname,"../site-check-out/shtab/app");
 const TYPE={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".jpg":"image/jpeg"};
-const PAGES=["today","clients","clients-dem-auto","find","stats","projects","projects-*","tasks","files","agents","log","memo","cost","me","page","msg","prefs","more"];
+const PAGES=["today","clients","clients-dem-auto","todo","find","analytics","projects","projects-*","tasks","files","agents","agents-qa-engineer","feed","log","money","owed","spend","memo","cost","me","page","msg","prefs","more"];
 const look=min=>{
   const vw=innerWidth,bad=[],seen=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1&&e.checkVisibility({visibilityProperty:true,opacityProperty:true})};
   const name=e=>(e.getAttribute("aria-label")||e.innerText||e.id||e.className||e.tagName).toString().trim().replace(/\s+/g," ").slice(0,40);
@@ -25,14 +25,14 @@ const look=min=>{
 (async()=>{
   const srv=http.createServer((q,r)=>{const f=path.join(APP,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));if(!f.startsWith(APP)||!fs.existsSync(f))return r.writeHead(404).end();r.writeHead(200,{"content-type":TYPE[path.extname(f)]||"text/plain"});r.end(fs.readFileSync(f))}).listen(0);
   const base=url||`http://localhost:${srv.address().port}/`,b=await chromium.launch(),out=[];let n=0;if(shots)fs.mkdirSync(shots,{recursive:true});
-  const one=async w=>{const c=await b.newContext({viewport:{width:w,height:w<700?844:w<1200?1024:800},isMobile:w<700,hasTouch:w<1200}),p=await c.newPage();
-    p.on("pageerror",e=>out.push(`${w} ошибка: ${e.message}`));await p.goto(base);await p.waitForTimeout(1200);
+  const one=async(w,lt)=>{const c=await b.newContext({viewport:{width:w,height:w<700?844:w<1200?1024:800},isMobile:w<700,hasTouch:w<1200}),p=await c.newPage();
+    p.on("pageerror",e=>out.push(`${w} ошибка: ${e.message}`));await p.goto(base);await p.waitForTimeout(1200);if(lt)await p.evaluate(()=>{setUI({theme:"light",cview:"table",nav:"side"});render()});
     const pr=await p.evaluate(()=>{location.hash="projects";return new Promise(r=>setTimeout(()=>r([...document.querySelectorAll('a[href^="#projects-"]')].map(x=>x.getAttribute("href").slice(1)).filter(h=>/auto|sait|site|avto/i.test(h))[0]||(document.querySelector('a[href^="#projects-"]')?.getAttribute("href")||"").slice(1)),500))});
-    for(const h0 of PAGES){const h=h0==="projects-*"?pr:h0;if(!h){out.push(w+" нет ссылки на проект");continue}if(h==="more"&&w>=1200)continue;
+    for(const h0 of PAGES){const h=h0==="projects-*"?pr:h0;if(!h){out.push(w+" нет ссылки на проект");continue}if((h==="more"||h==="feed")&&w>=1200)continue;
       await p.evaluate(h=>{location.hash=h},h);await p.waitForTimeout(350);n++;
       if(!await p.evaluate(()=>document.querySelector("main").innerText.trim().length))out.push(`${w} ${h}: пусто`);
       for(const x of await p.evaluate(look,w<1200?44:0))out.push(`${w} ${h}: ${x}`);
-      if(shots)await p.screenshot({path:path.join(shots,`${w}-${h0.replace("-*","-one")}.png`)})}
+      if(shots)await p.screenshot({path:path.join(shots,`${w}${lt?"-light":""}-${h0.replace("-*","-one")}.png`)})}
     await c.close()};
-  const q=[...W];await Promise.all([1,2,3,4].map(async()=>{while(q.length)await one(q.shift())}));
+  /* второй проход: светлая тема, меню сбоку, клиенты таблицей */const q=[...W.map(w=>[w]),...W.filter(w=>[360,768,1440].includes(w)).map(w=>[w,1])];await Promise.all([1,2,3,4].map(async()=>{while(q.length)await one(...q.shift())}));
   await b.close();srv.close();console.log(out.length?[...new Set(out)].join("\n")+`\nНЕ ПРИНЯТО: замечаний ${new Set(out).size}, экранов ${n}`:`ПРИНЯТО: экранов ${n}, ширин ${W.length}`);process.exit(out.length?1:0)})();

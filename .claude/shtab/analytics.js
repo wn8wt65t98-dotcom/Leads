@@ -3,7 +3,7 @@
 const MT=window.Metrics,TABS=[["money","Деньги"],["crm","Клиенты"],["work","Проекты"],["ai","Агенты"]];
 const SETS={
   money:["revenue","spent","profit","due","pipeline","avg","perClient","forecast"],
-  crm:["newLeads","wrote","replied","answerRate","won","conv","lost","toFirst","toDeal","stale"],
+  crm:["newLeads","wrote","replied","answerRate","opened","won","conv","lost","toFirst","toDeal","stale"],
   work:["projects","projDone","projTime","onTime","overDeals","qaPass","rework","tasksDone"],
   ai:["runs","success","errors","retry","stepTime","wait","tokens","tokStep","human"]
 };
@@ -18,7 +18,7 @@ const cmp=()=>UI.compare!==false;
 /* одно число: название, значение, изменение, пояснение */
 function stat(id,F,R){
   const k=MT.kpi(id,F,R),d=cmp()?MT.dtext(k):"",has=k.rows&&k.rows.length,b=el(has?"button":"div","ast");if(has){b.type="button";b.onclick=()=>open(k)}
-  b.title=k.hint;b.append(el("span","t2",k.t+(k.now&&R.id!=="day"?", сейчас":"")),el("b",k.v===null?"t3 asn":"",k.v===null?"Нет данных":MT.fmt(k.v,k.unit)),el("span","t3",k.v===null?k.why:d?(d+(R.prev&&k.prev!==null?`, было ${MT.fmt(k.prev,k.unit)}`:"")):""));
+  b.title=k.hint;b.append(el("span","t2",k.t+(k.now&&R.id!=="day"?", сейчас":"")),el("b",k.v===null?"t3 asn":"",k.v===null?"Нет данных":MT.fmt(k.v,k.unit)),el("span","t3",k.v===null?k.why:d?(d+(R.prev&&k.prev?`, было ${MT.fmt(k.prev,k.unit)}`:"")):""));
   b.setAttribute("aria-label",`${k.t}: ${MT.fmt(k.v,k.unit)}. ${k.v===null?k.why:d}. ${k.hint}`);return b;
 }
 const line=t=>el("p","t2 aln",t);
@@ -28,7 +28,7 @@ function trend(title,list,unit,F,R){
   const s=MT.series(list.map(x=>x[0]),F,R),used=s.filter(b=>list.some(x=>b.v[x[0]]>0)).length,tot=list.map(([id,t])=>[t,s.reduce((a,b)=>a+b.v[id],0)]);
   if(used<3){const z=tot.filter(x=>x[1]>0);return box(title,line(z.length?z.map(([t,v])=>t+": "+MT.fmt(v,unit)).join(". ")+". График появится, когда наберётся хотя бы три даты с данными":"За период записей нет"))}
   const ser=list.map(([id,t])=>({t,v:s.map(b=>b.v[id])}));
-  if(cmp()&&R.prev&&list.length===1){const p=MT.series([list[0][0]],F,{...R.prev,id:"prev"});if(p.length===s.length&&p.some(b=>b.v[list[0][0]]>0))ser.push({t:"Прошлый период",v:p.map(b=>b.v[list[0][0]]),dash:s.length>12,color:"var(--t3)"})}
+  if(cmp()&&R.prev&&list.length===1){const p=MT.series([list[0][0]],F,{...R.prev,id:"prev"});if(p.length===s.length&&p.some(b=>b.v[list[0][0]]>0))ser.push({t:"Прошлый период",v:p.map(b=>b.v[list[0][0]]),dash:s.length>62,color:"var(--t3)"})}
   return el("section","abx",Chart.auto({title,unit,x:xs(s),full:xf(s),series:ser,onPick:i=>{const k=MT.kpi(list[0][0],F,{...s[i],id:"b",prev:null});if(k.rows.length)open(k,k.t+", "+xf(s)[i])}}));
 }
 const bars=(title,g,unit,o={})=>{const a=g.filter(x=>x.v>0||o.zero).slice(0,8);return a.some(x=>x.v>0)?el("section","abx",Chart.hbars({title,unit,x:a.map(x=>o.name?o.name(x.t):x.t),series:[{t:title,v:a.map(x=>x.v)}],extra:o.extra?a.map(o.extra):null,note:o.note,onPick:i=>openRows(o.kind||"lead",ids(a[i].rows),title+": "+(o.name?o.name(a[i].t):a[i].t))})):box(title,line(o.none||"За период записей нет"))};
@@ -66,7 +66,7 @@ function paint(root){
 }
 document.head.append(Object.assign(document.createElement("style"),{textContent:`.anw{padding:var(--pad);display:grid;gap:16px;max-width:1500px}.atb{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto}.atb button{border:0;background:none;padding:10px 12px;color:var(--t2);white-space:nowrap;border-bottom:2px solid transparent}.atb button[aria-pressed=true]{color:var(--tx);border-color:var(--ac,var(--tx))}
 .act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.act .seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;border:1px solid var(--ln);border-radius:6px;background:none;padding:0}.act .seg button{border:0;background:none;padding:0 12px;min-height:var(--ctl);white-space:nowrap;color:var(--t2);width:auto;flex:none;border-radius:0}.act .seg button[aria-pressed=true]{background:var(--on);color:var(--tx)}.adt{display:flex;gap:8px;align-items:center}.adt input{width:auto}.acm{display:flex;gap:8px;align-items:center}.acm input{width:16px;height:16px;accent-color:var(--ac,var(--tx))}
-.asg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ln)}.ast{display:grid;gap:2px;align-content:start;text-align:left;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;font:inherit;padding:12px 16px 12px 0;min-height:88px}.ast+.ast:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--ln)}button.ast:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}.ast b{font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.ast b.asn{font-size:var(--f3);font-weight:500}.ast span{font-size:var(--f5)}
+#anm{justify-self:start}.asg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ln)}.ast{display:grid;gap:2px;align-content:start;text-align:left;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;font:inherit;padding:12px 16px 12px 0;min-height:88px}.ast+.ast:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--ln)}button.ast:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}.ast b{font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.ast b.asn{font-size:var(--f3);font-weight:500}.ast span{font-size:var(--f5)}
 .agr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}.agr .wide{grid-column:1/-1}.abx{border-top:1px solid var(--ln);padding-top:14px}.abx h2{font-size:var(--f4);line-height:20px;margin-bottom:8px}.aln{max-width:62ch}
 @media(min-width:1500px){.agr{grid-template-columns:2fr 1fr}.agr .wide{grid-column:auto}}@media(max-width:1199px){.atb button,.act .seg button{min-height:48px}.acm{min-height:44px}.acm input{width:22px;height:22px}}@media(max-width:699px){.anw{padding:0 0 16px}.asg{grid-template-columns:1fr 1fr}.ast,.ast+.ast:not(:nth-child(4n+1)){border-left:0;padding:12px 10px 12px 0}.ast:nth-child(even),.ast+.ast:nth-child(even){padding-left:12px;border-left:1px solid var(--ln)}.agr{grid-template-columns:minmax(0,1fr)}.adt{width:100%}.adt input{flex:1}}`}));
 VIEW.analytics=()=>paint($("anx"));MV.analytics=()=>paint(slot($("mv"),"an"));

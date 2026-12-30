@@ -51,7 +51,7 @@ const inCity=c=>{ c=str(c,60); return !c?"":own(CITY,c)?" в "+CITY[c]:" в го
 function myName(S,me){ const a=str(((me||{}).answers||{}).name,200), s=str((S||{}).name,60); return a&&a.length<=40&&!/[.,!?]/.test(a)&&(!s||s===DEF.name)?a:s||DEF.name }
 
 /* ---------- анализ ---------- */
-function blank(){ return {id:"",name:"",niche:"general",category:"",address:"",city:"",phone:"",email:"",website:"",telegram:"",instagram:"",whatsapp:"",opening_hours:"",rating:"",reviews:"",source:"",lat:"",lon:"",status:STATUSES[0],notes:"",added:Date.now()} }
+function blank(){ return {id:"",name:"",niche:"general",category:"",address:"",city:"",phone:"",contact:"",email:"",website:"",telegram:"",instagram:"",whatsapp:"",opening_hours:"",rating:"",reviews:"",source:"",lat:"",lon:"",status:STATUSES[0],notes:"",prio:2,added:Date.now()} }
 function gapsOf(l){ const g=[]; if(!l.website) g.push("no_site"); if(!l.telegram) g.push("no_telegram"); if(l.instagram) g.push("has_instagram"); if(l.whatsapp) g.push("has_whatsapp"); if(!l.opening_hours) g.push("no_hours"); return g }
 function scoreOf(l,g){
   let s=0;
@@ -398,8 +398,8 @@ function importBackup(text){
   for(const x of d.leads){
     if(!isObj(x)||!str(x.id)||!str(x.name)) continue;
     const l=Object.assign(blank(),clone(x),{added:when(x.added)}), raw=str(x.oldId||x.id,200);
-    for(const k of Object.keys(blank())) if(!["lat","lon","added"].includes(k)) l[k]=k==="notes"?String(l[k]??"").slice(0,5000):str(l[k],500);
-    LETTERS.forEach(k=>delete l[k]); delete l.oldId;
+    for(const k of Object.keys(blank())) if(!["lat","lon","added","prio"].includes(k)) l[k]=k==="notes"?String(l[k]??"").slice(0,5000):str(l[k],500);
+    l.prio=[1,2,3].includes(+l.prio)?+l.prio:2; LETTERS.forEach(k=>delete l[k]); delete l.oldId;
     /* id идёт в хэш и путь базы: только латиница, цифры и дефис; исходный нужен «Лидам» и подписанным ссылкам */
     let id=raw.replace(/[^A-Za-z0-9-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100)||"lead", base=id, i=2;
     while(busy.has(id)&&busy.get(id)!==raw) id=base+"-"+i++;
@@ -423,7 +423,7 @@ function exportBackup(leads,S){
     return Object.assign(r,{subject:"Сайт для "+quo(l.name),body:t,short:t}) })});
 }
 function exportCsv(leads){
-  const cols=["score","status","name","category","address","city","phone","email","whatsapp","instagram","telegram","website","rating","reviews","notes","source"];
+  const cols=["score","status","name","category","address","city","contact","phone","email","prio","whatsapp","instagram","telegram","website","rating","reviews","notes","source"];
   const q=v=>{ v=String(v??""); if(/^[=+\-@\t]/.test(v)&&!/^\+[\d\s();,+-]+$/.test(v)) v="'"+v; return `"${v.replace(/"/g,'""')}"` };
   return "\uFEFF"+[cols.join(";"),...leads.map(l=>cols.map(c=>q(c==="category"?NICHES[nicheOf(l)].name:l[c])).join(";"))].join("\n");
 }

@@ -1,6 +1,6 @@
 /* Пульт агентов: команда, лента событий, карточка агента с указаниями. Состояния показывает только по отметкам в базе: их ставит Claude после настоящего действия */
 {
-const MT=window.Metrics,DR={},CF={},FL={a:"",p:"",t:"",lim:60},LIM={};let vw="team";
+const MT=window.Metrics,DR={},CF={},FL={a:"",p:"",t:"",lim:60},LIM={};
 const KIND={say:"Указание",after:"Задача после шага",status:"Вопрос о состоянии",pause:"Пауза",resume:"Продолжить",stop:"Остановить",retry:"Повторить шаг",assign:"Передать другому",prio:"Приоритет"};
 const OS={unsent:["er","Не отправлено"],sent:["","Отправлено"],seen:["","Прочитано"],work:["tx","Выполняется"],done:["ok","Готово"],refused:["er","Нельзя"],error:["er","Ошибка"]};
 const HOLD=n=>!!n.hold&&["planned","ready"].includes(n.status),NEW=n=>["planned","ready","waiting"].includes(n.status);
@@ -74,7 +74,7 @@ function paintPanel(r,id){
   const fe=MT.feed(F).filter(e=>e.agent===id&&e.type!=="order").slice(0,LIM["f"+id]||8);
   draw(slot(r,"l"),[fe.map(e=>[e.at,e.type])],()=>blk("Лента",fe.length?feedList(fe,1):el("p","t2","Записей пока нет"),fe.length>=(LIM["f"+id]||8)?bt("Показать раньше",()=>{LIM["f"+id]=(LIM["f"+id]||8)+20;render()},"b q"):null));
   const fs=F.steps.filter(n=>n.agent===id),out=arr(fs).filter(n=>n.out).sort((p,q)=>(q.t1||0)-(p.t1||0)).slice(0,5);
-  draw(slot(r,"s"),[ag,out.map(n=>[n.project,n.id,n.t1]),id],()=>[blk("За 30 дней",kvs([["Запусков",ag.runs||"Не было"],["Успешных",ag.ok===null?(ag.runs?"Мало данных":""):MT.fmt(ag.ok,"pct")],["Ошибок",ag.errors||""],["Среднее время",ag.ms===null?"":MT.fmt(ag.ms,"dur")],["Токены",ag.tokens===null?"":MT.fmt(ag.tokens,"tok")],["В очереди шагов",ag.queue||""]])),
+  draw(slot(r,"s"),[ag,out.map(n=>[n.project,n.id,n.t1]),id],()=>[blk("За 30 дней",kvs([["Закончено запусков",ag.runs||"Не было"],["Успешных",ag.ok===null?(ag.runs?"Мало данных":""):MT.fmt(ag.ok,"pct")],["Ошибок",ag.errors||""],["Среднее время",ag.ms===null?"":MT.fmt(ag.ms,"dur")],["Токены",ag.tokens===null?"":MT.fmt(ag.tokens,"tok")],["В очереди шагов",ag.queue||""]])),
     out.length?blk("Последние итоги",el("ul","fl",out.map(n=>{const k=lnk(n.title||n.id,"#projects-"+slug(n.project));k.onclick=()=>{goSel=n.id};return el("li","orr",el("p","hd",k,el("span","t3",when(n.t1))),el("p","t2 cut2",String(n.out)))}))):null,blk("Чем занимается",el("p","t2",ROLE[id]||""))]);
 }
 function confirm1(id,k,x){
@@ -87,9 +87,7 @@ function confirm1(id,k,x){
 function agentsView(){
   const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),run=ORD.filter(i=>["working","rework"].includes(state(i))),lost=ORD.filter(i=>state(i)==="lost"),ask=k("approve"),c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err=k("errors"),tok1=k("tokens");
   draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>el("dl","csm",[["Работают",run.length],["Ждут тебя",ask.v,ask.v?"my1":""],["Нет вестей",lost.length],["Шагов в очереди",q],["Ошибки за 7 дней",err.v,err.v?"er":""],["Токены за 7 дней",MT.fmt(tok1.v,"tok")]].map(([t,v,x])=>el("div","",el("dt","t2",t),el("dd",x||"",String(v))))));
-  draw(slot(root,"t"),vw,()=>at(el("div","atb",[["team","Команда"],["feed","Лента событий"]].map(([i,t])=>at(bt(t,()=>{vw=i;render()},"","cv"+i),{"aria-pressed":String(vw===i)}))),{role:"group","aria-label":"Вид"}));
-  const a=slot(root,"a"),b=slot(root,"b");a.hidden=vw!=="team";b.hidden=vw!=="feed";
-  if(vw==="feed")feedView(b);else teamTable(a,F,c);
+  teamTable(slot(root,"a"),F,c);
   $("ad").classList.toggle("cad",true);let w=slot($("ad"),"p","cpn");draw(slot(w,"tt"),[c,state(c)],()=>el("div","hd",el("h2","",NAME[c]),mst1(state(c))));const p=slot(w,"pp");paintPanel(p,c);
 }
 const ro=i=>["ask","blocked","lost","working","rework","done","idle"].indexOf(state(i));
@@ -99,12 +97,12 @@ function teamTable(r,F,c){
   Table(r,{id:"agents",key:x=>x.id,rows,state:"ready",href:x=>"#agents-"+x.id,current:c,cols:[
     {k:"name",t:"Агент",w:170,get:x=>x.name},{k:"st",t:"Состояние",w:120,get:x=>ro(x.id),cell:x=>mst1(x.st),filter:"set",opts:[...new Set(rows.map(x=>x.st))].map(s=>[ro(rows.find(x=>x.st===s).id),ST[s]]),csv:x=>ST[x.st]},
     {k:"task",t:"Задача",w:240,get:x=>x.task},{k:"proj",t:"Проект",w:170,hide:true,get:x=>x.proj},{k:"model",t:"Модель",w:90,hide:true,get:x=>x.model},{k:"queue",t:"В очереди",w:90,num:true,get:x=>x.queue},
-    {k:"runs",t:"Запусков",w:90,num:true,hint:"За 30 дней",get:x=>x.runs},{k:"ok",t:"Успешных",w:100,num:true,hint:"Доля запусков без ошибки за 30 дней, от трёх запусков",get:x=>x.ok,cell:x=>x.ok===null?(x.runs?"Мало данных":""):MT.fmt(x.ok,"pct")},{k:"errors",t:"Ошибок",w:80,num:true,get:x=>x.errors},
+    {k:"runs",t:"Запусков",w:90,num:true,hint:"Законченные за 30 дней, идущий сейчас не входит",get:x=>x.runs},{k:"ok",t:"Успешных",w:124,num:true,hint:"Доля запусков без ошибки за 30 дней, от трёх запусков",get:x=>x.ok,cell:x=>x.ok===null?(x.runs?"Мало данных":""):MT.fmt(x.ok,"pct")},{k:"errors",t:"Ошибок",w:80,num:true,get:x=>x.errors},
     {k:"ms",t:"Среднее время",w:120,num:true,get:x=>x.ms,cell:x=>ms(x.ms)},{k:"tokens",t:"Токены",w:100,num:true,hint:"За 30 дней. Подписка не сообщает цену в деньгах",get:x=>x.tokens,cell:x=>x.tokens===null?"":MT.fmt(x.tokens,"tok")},{k:"last",t:"Последний запуск",w:140,get:x=>x.last,cell:x=>when(x.last)}],
     views:[{id:"all",t:"Все"},{id:"busy",t:"Заняты",f:x=>["working","rework","ask","blocked","lost"].includes(x.st)},{id:"need",t:"Требуют внимания",f:x=>["ask","blocked","lost"].includes(x.st)||x.errors>0}],empty:"Агентов нет"});
 }
 document.head.append(Object.assign(document.createElement("style"),{textContent:`.csm{display:flex;flex-wrap:wrap;margin:0;padding:0 var(--pad);border-bottom:1px solid var(--ln)}.csm>div{padding:10px 20px 10px 0;margin-right:20px;border-right:1px solid var(--ln)}.csm>div:last-child{border:0}.csm dt{font-size:var(--f5)}.csm dd{margin:0;font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
-#al [data-s=t]{padding:0 var(--pad)}#al [data-s=a],#al [data-s=b]{padding:12px var(--pad)}.cpn{display:grid;gap:20px;align-content:start}.cst{display:grid;gap:4px}.my1{color:var(--my)}.crs{display:grid;gap:8px;margin-top:8px}.crs li{display:grid;gap:4px;justify-items:start}.cfm{border:1px solid var(--bd);border-radius:6px;padding:12px;display:grid;gap:10px}.b.bad{color:var(--er);border-color:var(--er)}
+#al [data-s=a]{padding:12px var(--pad)}.cpn{display:grid;gap:20px;align-content:start}.cst{display:grid;gap:4px}.my1{color:var(--my)}.crs{display:grid;gap:8px;margin-top:8px}.crs li{display:grid;gap:4px;justify-items:start}.cfm{border:1px solid var(--bd);border-radius:6px;padding:12px;display:grid;gap:10px}.b.bad{color:var(--er);border-color:var(--er)}
 .cseg{width:fit-content}.cif textarea{width:100%}.fl{margin:0;padding:0;list-style:none}.orr{padding:10px 0;border-top:1px solid var(--ln);display:grid;gap:6px}.orr:first-child{border-top:0;padding-top:0}.osg{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:240px}.osg i{height:3px;background:var(--ln)}.osg i.on{background:var(--t2)}.osg i.ok{background:var(--ok)}
 .fr{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--ln)}.fr time{font-variant-numeric:tabular-nums}.fd{padding:12px 0 6px}.fr .ok,.orr .ok{color:var(--ok)}
 @media(min-width:1200px){#agents.cols{grid-template-columns:minmax(0,1fr) 400px}#agents .ls{border-right:1px solid var(--ln)}}@media(min-width:1800px){#agents.cols{grid-template-columns:minmax(0,1fr) 460px}}`}));
