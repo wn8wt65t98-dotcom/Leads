@@ -340,7 +340,8 @@ function queue(leads,S,now){
   const waits=l=>unanswered(l)||allowed(l);
   /* свой просроченный шаг важнее даты звонка */
   const mine=l=>{ const x=next(l,now); return x&&x.at&&x.at<=today&&(x.own||x.what==="Узнать решение")?x:null }, callT=l=>(mine(l)||{at:l.callBackAt}).at;
-  const add=(id,title,items,reason)=>{ items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
+  /* у клиента два дела сразу: второе не пропадает, а дописывается к первому */
+  const add=(id,title,items,reason)=>{ for(const l of items) if(used.has(l)&&(id==="answered"||id==="due")){ const i=out.flatMap(g=>g.items).find(i=>i.lead===l), x=reason(l); if(i&&i.reason!==x) (i.also=i.also||[]).push(x) } items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
   add("call","Перезвонить",list.filter(l=>mine(l)||(l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l)))).sort((a,b)=>callT(a)-callT(b)),
     l=>mine(l)?mine(l).what:`Договаривались на ${fmtDate(l.callBackAt)}`);
   add("answered","Ответили",list.filter(waits).sort((a,b)=>(b.acceptAt||0)-(a.acceptAt||0)||(b.score||0)-(a.score||0)),
@@ -354,6 +355,13 @@ function queue(leads,S,now){
   const left=Math.max(0,(+S.goal||15)-((S.daily||{})[dayKey(now)]||0));
   add("write","Написать",list.filter(l=>st(l)===STATUSES[0]&&!wasWritten(l)&&!used.has(l)).sort((a,b)=>(b.fromMap||0)-(a.fromMap||0)||(b.score||0)-(a.score||0)).slice(0,left),
     l=>reasons(l)[0]||"Ещё не писали");
+  return out;
+}
+/* несделанные задачи по срокам. Даты сравниваем по дням: дело на сегодня не просрочено до конца дня */
+function todos(list,now){
+  now=now||Date.now(); const sod=new Date(now).setHours(0,0,0,0), today=eod(now), out={late:[],today:[],later:[],free:[]};
+  for(const t of (Array.isArray(list)?list:Object.values(list||{}))){ if(!isObj(t)||t.done||typeof t.text!=="string"||!t.text.trim()) continue; const at=+t.at||0; out[!at?"free":at<sod?"late":at<=today?"today":"later"].push(t) }
+  for(const k in out) out[k].sort((a,b)=>(+a.at||0)-(+b.at||0)||(+a.made||0)-(+b.made||0));
   return out;
 }
 function stats(leads){
@@ -456,6 +464,6 @@ function aboutBlocks(me,S){
   ].filter(b=>b.p);
 }
 
-const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
+const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);
