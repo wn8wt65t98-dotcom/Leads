@@ -340,7 +340,8 @@ function queue(leads,S,now){
   const waits=l=>unanswered(l)||allowed(l);
   /* свой просроченный шаг важнее даты звонка */
   const mine=l=>{ const x=next(l,now); return x&&x.at&&x.at<=today&&(x.own||x.what==="Узнать решение")?x:null }, callT=l=>(mine(l)||{at:l.callBackAt}).at;
-  const add=(id,title,items,reason)=>{ items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
+  /* у клиента два дела сразу: второе не пропадает, а дописывается к первому */
+  const add=(id,title,items,reason)=>{ for(const l of items) if(used.has(l)&&(id==="answered"||id==="due")){ const i=out.flatMap(g=>g.items).find(i=>i.lead===l), x=reason(l); if(i&&i.reason!==x) (i.also=i.also||[]).push(x) } items=items.filter(l=>!used.has(l)); items.forEach(l=>used.add(l)); if(items.length) out.push({id,title,items:items.map(lead=>({lead,reason:reason(lead)}))}) };
   add("call","Перезвонить",list.filter(l=>mine(l)||(l.callBackAt&&l.callBackAt<=today&&!["в работе","оплачено"].includes(st(l)))).sort((a,b)=>callT(a)-callT(b)),
     l=>mine(l)?mine(l).what:`Договаривались на ${fmtDate(l.callBackAt)}`);
   add("answered","Ответили",list.filter(waits).sort((a,b)=>(b.acceptAt||0)-(a.acceptAt||0)||(b.score||0)-(a.score||0)),
