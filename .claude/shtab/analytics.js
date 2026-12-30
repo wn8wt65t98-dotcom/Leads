@@ -1,0 +1,73 @@
+/* Раздел «Аналитика»: деньги, клиенты, проекты, агенты. Считает только metrics.js, здесь показ. Каждое число открывает свои строки */
+{
+const MT=window.Metrics,TABS=[["money","Деньги"],["crm","Клиенты"],["work","Проекты"],["ai","Агенты"]];
+const SETS={
+  money:["revenue","spent","profit","due","pipeline","avg","perClient","forecast"],
+  crm:["newLeads","wrote","replied","answerRate","won","conv","lost","toFirst","toDeal","stale"],
+  work:["projects","projDone","projTime","onTime","overDeals","qaPass","rework","tasksDone"],
+  ai:["runs","success","errors","retry","stepTime","wait","tokens","tokStep","human"]
+};
+let tab=(()=>{try{return localStorage.getItem("hq.an")||"money"}catch{return"money"}})(),more=false;if(!SETS[tab])tab="money";
+const MON=["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"],MF=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const dm=x=>{const d=new Date(x);return d.getDate()+" "+MON[d.getMonth()]},xs=b=>b.map(q=>q.by==="month"?MF[new Date(q.from).getMonth()].slice(0,3).toLowerCase():dm(q.from)),xf=b=>b.map(q=>q.by==="month"?MF[new Date(q.from).getMonth()]+" "+new Date(q.from).getFullYear():q.by==="week"?dm(q.from)+" – "+dm(q.to-1):dm(q.from));
+const iso=x=>{const d=new Date(x);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const ids=rows=>rows.map(r=>r.project&&r.id?r.project+"/"+r.id:r.lead&&r.sum?r.lead:r.id).filter(Boolean);
+const open=(k,t)=>openRows(k.kind||"lead",ids(k.rows),t||k.t);
+const cmp=()=>UI.compare!==false;
+
+/* одно число: название, значение, изменение, пояснение */
+function stat(id,F,R){
+  const k=MT.kpi(id,F,R),d=cmp()?MT.dtext(k):"",has=k.rows&&k.rows.length,b=el(has?"button":"div","ast");if(has){b.type="button";b.onclick=()=>open(k)}
+  b.title=k.hint;b.append(el("span","t2",k.t+(k.now&&R.id!=="day"?", сейчас":"")),el("b",k.v===null?"t3 asn":"",k.v===null?"Нет данных":MT.fmt(k.v,k.unit)),el("span","t3",k.v===null?k.why:d?(d+(R.prev&&k.prev!==null?`, было ${MT.fmt(k.prev,k.unit)}`:"")):""));
+  b.setAttribute("aria-label",`${k.t}: ${MT.fmt(k.v,k.unit)}. ${k.v===null?k.why:d}. ${k.hint}`);return b;
+}
+const line=t=>el("p","t2 aln",t);
+const box=(t,...k)=>el("section","abx",t?el("h2","",t):null,...k);
+/* график по времени или честная строка, если точек мало */
+function trend(title,list,unit,F,R){
+  const s=MT.series(list.map(x=>x[0]),F,R),used=s.filter(b=>list.some(x=>b.v[x[0]]>0)).length,tot=list.map(([id,t])=>[t,s.reduce((a,b)=>a+b.v[id],0)]);
+  if(used<3){const z=tot.filter(x=>x[1]>0);return box(title,line(z.length?z.map(([t,v])=>t+": "+MT.fmt(v,unit)).join(". ")+". График появится, когда наберётся хотя бы три даты с данными":"За период записей нет"))}
+  const ser=list.map(([id,t])=>({t,v:s.map(b=>b.v[id])}));
+  if(cmp()&&R.prev&&list.length===1){const p=MT.series([list[0][0]],F,{...R.prev,id:"prev"});if(p.length===s.length&&p.some(b=>b.v[list[0][0]]>0))ser.push({t:"Прошлый период",v:p.map(b=>b.v[list[0][0]]),dash:s.length>12,color:"var(--t3)"})}
+  return el("section","abx",Chart.auto({title,unit,x:xs(s),full:xf(s),series:ser,onPick:i=>{const k=MT.kpi(list[0][0],F,{...s[i],id:"b",prev:null});if(k.rows.length)open(k,k.t+", "+xf(s)[i])}}));
+}
+const bars=(title,g,unit,o={})=>{const a=g.filter(x=>x.v>0||o.zero).slice(0,8);return a.some(x=>x.v>0)?el("section","abx",Chart.hbars({title,unit,x:a.map(x=>o.name?o.name(x.t):x.t),series:[{t:title,v:a.map(x=>x.v)}],extra:o.extra?a.map(o.extra):null,note:o.note,onPick:i=>openRows(o.kind||"lead",ids(a[i].rows),title+": "+(o.name?o.name(a[i].t):a[i].t))})):box(title,line(o.none||"За период записей нет"))};
+
+const PST={new:"План готовится",planning:"План готовится",planned:"Запланирован",review:"План на проверку",running:"В работе",paused:"Пауза",needs:"Ждёт решения",done:"Готов",cancelled:"Остановлен",failed:"Не получился"};
+const BODY={
+  money:(F,R)=>[trend("Получено и расходы",F.K.length?[["revenue","Получено"],["spent","Расходы"]]:[["revenue","Получено"]],"money",F,R),
+    bars("Кто заплатил",MT.B.clients(F,R),"money",{kind:"lead",none:"Оплат за период нет"}),bars("На что ушли расходы",MT.B.costs(F,R),"money",{kind:"cost",none:"Расходы не внесены. Добавить можно в «Финансах»"}),
+    bars("Почему отказались",MT.B.why(F,R),"n",{none:"Отказов за период нет"})],
+  crm:(F,R)=>{const f=MT.B.funnel(F,R),z=f[0].v,src=MT.B.source(F,R);return[bars("Путь от первого сообщения до оплаты",f,"n",{zero:1,none:"За период новых сообщений нет",extra:x=>x===f[0]||z<10?"":Math.round(x.v/z*100)+"% от написанных",note:z&&z<10?`Написано ${z}: проценты появятся с десяти`:""}),
+    trend("Новые клиенты",[["newLeads","Новые клиенты"]],"n",F,R),bars("Откуда клиенты",src,"n",{extra:x=>`написал ${x.wrote}, ответили ${x.replied}, сделок ${x.deals}`}),
+    bars("Где клиенты сейчас",MT.B.stage(F),"n",{zero:1,extra:x=>x.sum?MT.fmt(x.sum,"money"):""})]},
+  work:(F,R)=>{const p=F.P.filter(x=>MT.doneP(x)>=R.from&&MT.doneP(x)<R.to&&MT.born(x)).map(x=>({t:pname(x),v:MT.doneP(x)-MT.born(x),rows:[x]})).sort((a,b)=>b.v-a.v),c=F.P.map(x=>[x,MT.project(F,x)]).filter(x=>x[1].paid||x[1].spent);
+    return[bars("Время готовых проектов",p,"dur",{kind:"project",none:"За период готовых проектов нет"}),bars("Состояние проектов",MT.B.projects(F),"n",{kind:"project",name:x=>PST[x]||x}),
+    box("Деньги по проектам",c.length?el("div","ctb",el("div","ctw",tbl(["Проект","Оплачено клиентом","Расходы"],c.map(([x,m])=>[lnk(pname(x),"#projects-"+slug(x.id)),MT.fmt(m.paid,"money")+(m.shared?" на все проекты":""),m.spent===null?"Не внесены":MT.fmt(m.spent,"money")])))):line("Свяжи проект с клиентом или внеси расход, и здесь появится сравнение"))]},
+  ai:(F,R)=>{const g=MT.B.agents(F,R);return[bars("Токены по агентам",g.map(x=>({...x,v:x.tokens||0})).sort((a,b)=>b.v-a.v),"tok",{kind:"step",name:x=>NAME[x]||x,extra:x=>`запусков ${x.runs}, ошибок ${x.errors}`+(x.ms?", в среднем "+MT.fmt(x.ms,"dur"):""),none:"Расход за период неизвестен",note:"Подписка не сообщает цену запуска, поэтому расход показан в токенах"}),
+    trend("Запуски агентов",[["runs","Запуски"]],"n",F,R),bars("Ошибки по агентам",MT.B.errors(F,R),"n",{kind:"step",name:x=>NAME[x]||x,none:"Ошибок за период нет"})]}
+};
+function tbl(hd,rows){const t=el("table"),r=(c,x)=>el("tr","",...x.map(y=>el(c,"",y)));t.append(el("thead","",r("th",hd)),el("tbody","",...rows.map(x=>r("td",x))));return t}
+
+function controls(R){
+  const per=el("div","seg",...MT.PERIODS.map(([id,t])=>at(bt(t,()=>{if(id==="own")setPeriod("own",iso(R.from||Date.now()-30*864e5),iso(R.to-1));else setPeriod(id);render()},"","anp"+id),{"aria-pressed":String(R.id===id)})));at(per,{role:"group","aria-label":"Период"});
+  const dt=(id,v,l)=>{const i=at(el("input"),{type:"date",id,value:v,"aria-label":l,max:iso(Date.now())});i.value=v;i.onchange=()=>{const a=$("ana").value,b=$("anb").value;if(a&&b){setPeriod("own",a,b);render()}};return i};
+  const c=at(el("input"),{type:"checkbox",id:"ancmp"});c.checked=cmp();c.disabled=!R.prev;c.onchange=()=>{setUI({compare:c.checked});render()};
+  return el("div","act",per,R.id==="own"?el("div","adt",dt("ana",iso(R.from),"С"),el("span","t3","по"),dt("anb",iso(R.to-1),"По")):null,el("label","t2 acm",c,"Сравнить с прошлым"),bt("Выгрузить",()=>exp(R),"b q"));
+}
+function exp(R){const F=facts();saveFile("analitika-"+tab+"-"+iso(Date.now())+".csv",MT.csv(["Показатель","Значение","Единица","Прошлый период","Пояснение"],SETS[tab].map(id=>{const k=MT.kpi(id,F,R);return[k.t,k.v===null?"":Math.round(k.v*100)/100,{money:"₸",pct:"%",days:"дней",dur:"мс",tok:"токенов",x:"раз"}[k.unit]||"шт.",k.prev===null?"":Math.round(k.prev*100)/100,k.v===null?k.why:k.hint]})))}
+function paint(root){
+  const F=facts(),R=rng();
+  draw(root,[tab,more,R,cmp(),F.rev||0,innerWidth<700,UI.theme],()=>{
+    const seg=el("div","atb",...TABS.map(([id,t])=>at(bt(t,()=>{tab=id;more=false;try{localStorage.setItem("hq.an",id)}catch{}render()},"","ant"+id),{"aria-pressed":String(tab===id)})));at(seg,{role:"group","aria-label":"Вид аналитики"});
+    const all=SETS[tab],n=more?all.length:4,part=(arr0,lim,t)=>arr0>=lim?el("p","t3",t):null;
+    return[el("div","anw",seg,controls(R),el("div","asg",...all.slice(0,n).map(id=>stat(id,F,R))),
+      bt(more?"Свернуть":"Ещё показатели, "+(all.length-4),()=>{more=!more;render()},"b q","anm"),el("div","agr",...BODY[tab](F,R).map((x,i)=>{if(!i)x.classList.add("wide");return x})),part(F.P.length,100,"Посчитано по последним 100 проектам: более старые не загружаются"))]});
+}
+document.head.append(Object.assign(document.createElement("style"),{textContent:`.anw{padding:var(--pad);display:grid;gap:16px;max-width:1500px}.atb{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto}.atb button{border:0;background:none;padding:10px 12px;color:var(--t2);white-space:nowrap;border-bottom:2px solid transparent}.atb button[aria-pressed=true]{color:var(--tx);border-color:var(--ac,var(--tx))}
+.act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.act .seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;border:1px solid var(--ln);border-radius:6px;background:none;padding:0}.act .seg button{border:0;background:none;padding:0 12px;min-height:var(--ctl);white-space:nowrap;color:var(--t2);width:auto;flex:none;border-radius:0}.act .seg button[aria-pressed=true]{background:var(--on);color:var(--tx)}.adt{display:flex;gap:8px;align-items:center}.adt input{width:auto}.acm{display:flex;gap:8px;align-items:center}.acm input{width:16px;height:16px;accent-color:var(--ac,var(--tx))}
+.asg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ln)}.ast{display:grid;gap:2px;align-content:start;text-align:left;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;font:inherit;padding:12px 16px 12px 0;min-height:88px}.ast+.ast:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--ln)}button.ast:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}.ast b{font-size:var(--f2);line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.ast b.asn{font-size:var(--f3);font-weight:500}.ast span{font-size:var(--f5)}
+.agr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}.agr .wide{grid-column:1/-1}.abx{border-top:1px solid var(--ln);padding-top:14px}.abx h2{font-size:var(--f4);line-height:20px;margin-bottom:8px}.aln{max-width:62ch}
+@media(min-width:1500px){.agr{grid-template-columns:2fr 1fr}.agr .wide{grid-column:auto}}@media(max-width:1199px){.atb button,.act .seg button{min-height:48px}.acm{min-height:44px}.acm input{width:22px;height:22px}}@media(max-width:699px){.anw{padding:0 0 16px}.asg{grid-template-columns:1fr 1fr}.ast,.ast+.ast:not(:nth-child(4n+1)){border-left:0;padding:12px 10px 12px 0}.ast:nth-child(even),.ast+.ast:nth-child(even){padding-left:12px;border-left:1px solid var(--ln)}.agr{grid-template-columns:minmax(0,1fr)}.adt{width:100%}.adt input{flex:1}}`}));
+VIEW.analytics=()=>paint($("anx"));MV.analytics=()=>paint(slot($("mv"),"an"));
+}
