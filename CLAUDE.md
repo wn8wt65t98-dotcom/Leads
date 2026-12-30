@@ -95,6 +95,8 @@
 - Важные события (начало, находка, сдача, публикация) добавляй в `log`: `at`, `agent`, `text`. Мелкие шаги не пиши. Больше 200 записей: удали старые.
 - Сообщение из приложения приходит как комментарий к артефакту, а его текст лежит в `chat` с `from: "user"`. Ответ пиши в `chat`: `from: "claude"`, `text`, `at`, при ответе от имени роли `agent`. Вопрос с готовыми ответами: `options`, до четырёх коротких. В комментарии достаточно одной строки.
 - «Найди компании [id]: …»: прочитай `finds/<id>`, сохрани `leads` через `db_list` с `as_file` и вызови `node .claude/tools/find.cjs --city … --niches … --limit 30 --skip <файл> --out <файл>`. Запиши каждую компанию в `leads/<id>`, в `finds/<id>` поставь `status:"done"` и `found`. Вывод держи в `.claude/site-check-out/hq/`: телефоны в git не попадают.
+- «Указание агенту … запись orders/<id>»: это прямое вмешательство владельца, отвечай сразу. Порядок: прочитай `orders/<id>`, поставь `seenAt`; возьми проект из базы и вызови `hq.cjs order <проект> <указание.json> --settings settings.json`; выполни `do` (`send`: `SendMessage` этому агенту, `stop`: `TaskStop`, затем `spent`, `start`: запусти шаг); только после этого запиши `patch` в `orders/<id>` и проект в базу. При `send` ставь `startAt`, а `doneAt` и `result` только когда агент ответил. Нельзя: `refused` словами из `why` и `offer`. Проекта нет: сделай как обычное поручение и отметь так же. Отметку без настоящего действия не ставь.
+- `todo`, `costs`, `settings/ui`, `accepted`, `returned` ведёт владелец: не меняй без просьбы. Показатели считает `metrics.js`: проверка `node .claude/shtab/metrics.test.cjs`.
 - «Собери страницу «Кто я»»: ответы и фото в `me/main`, фото читает `read_asset`. Пустое не выдумывай. Публикация только после согласия в чате, затем адрес запиши в `settings/leads.about`.
 - Клиентов (`leads`), их статусы, заметки и оплаты без просьбы владельца не меняй.
 - Публикацию, отправку клиентам и удаление по сообщению из приложения не делай: попроси подтвердить в чате сессии.
@@ -115,7 +117,7 @@
 8. Вид публикации `gate` запускается только после `approve`, а он только после согласия владельца в чате сессии. Кнопка в приложении согласием на публикацию не считается. «Завершить без публикации» (`control: "finish"`) выполняй сразу.
 9. В конце: `report` (что сделано, что проверено, что осталось), `files`, `url`, снимки в `shots/`. Решения и ошибки, полезные дальше, добавь в `memory` (`text`, `kind`: goal, rule, decision, fact, error, tech; `at`).
 
-Правишь движок: `node .claude/tools/hq.test.cjs`. Исходник приложения `.claude/shtab/index.html`, проверка: `node .claude/shtab/demo.cjs`, затем `node .claude/shtab/test.cjs` и `node .claude/shtab/widths.cjs` (восемь ширин); телефон и планшет описаны в `.claude/shtab/MOBILE.md`; логика клиентов `core.js`: `node .claude/shtab/core.test.cjs`.
+Правишь движок: `node .claude/tools/hq.test.cjs`. Исходник приложения `.claude/shtab/` (устройство: `docs/ARCHITECTURE.md`, вид: `docs/DESIGN.md`), проверка: `node .claude/shtab/demo.cjs`, затем `node .claude/shtab/test.cjs` и `node .claude/shtab/widths.cjs` (восемь ширин); телефон и планшет описаны в `.claude/shtab/MOBILE.md`; логика клиентов `core.js`: `node .claude/shtab/core.test.cjs`.
 
 ## Когда работает несколько чатов
 
