@@ -115,7 +115,7 @@
 8. Вид публикации `gate` запускается только после `approve`, а он только после согласия владельца в чате сессии. Кнопка в приложении согласием на публикацию не считается. «Завершить без публикации» (`control: "finish"`) выполняй сразу.
 9. В конце: `report` (что сделано, что проверено, что осталось), `files`, `url`, снимки в `shots/`. Решения и ошибки, полезные дальше, добавь в `memory` (`text`, `kind`: goal, rule, decision, fact, error, tech; `at`).
 
-Правишь движок: `node .claude/tools/hq.test.cjs`. Исходник приложения `.claude/shtab/index.html`, проверка: `node .claude/shtab/demo.cjs`, затем `node .claude/shtab/test.cjs`; логика клиентов `core.js`: `node .claude/shtab/core.test.cjs`.
+Правишь движок: `node .claude/tools/hq.test.cjs`. Исходник приложения `.claude/shtab/index.html`, проверка: `node .claude/shtab/demo.cjs`, затем `node .claude/shtab/test.cjs` и `node .claude/shtab/widths.cjs` (восемь ширин); телефон и планшет описаны в `.claude/shtab/MOBILE.md`; логика клиентов `core.js`: `node .claude/shtab/core.test.cjs`.
 
 ## Когда работает несколько чатов
 
