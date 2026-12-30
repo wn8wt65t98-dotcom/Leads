@@ -1,7 +1,7 @@
 ---
 name: creative-director
 description: Разрабатывает визуальную концепцию и дизайн-ТЗ для разработчика - идея, цвет, типографика, фотографии, композиция секций, логотип или монограмма. Вызывай для нового сайта, редизайна и нового крупного блока. Не нужен для точечных правок. Код не пишет.
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Skill
+tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Skill, mcp__claude-artifacts__db_write
 model: opus
 color: pink
 hooks:

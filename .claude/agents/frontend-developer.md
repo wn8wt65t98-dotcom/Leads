@@ -1,7 +1,7 @@
 ---
 name: frontend-developer
 description: Реализует страницы, компоненты, адаптивность, функциональность и исправления по утверждённому ТЗ или списку замечаний. Вызывай для любых заметных правок кода сайта. Концепцию не придумывает, сложные анимации оставляет animation-specialist.
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill
+tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, mcp__claude-artifacts__db_write
 model: opus
 color: blue
 ---

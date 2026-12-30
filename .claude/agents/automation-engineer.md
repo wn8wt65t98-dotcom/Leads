@@ -1,7 +1,7 @@
 ---
 name: automation-engineer
 description: Делает ботов и путь заявки - обработчик notify на Cloudflare Workers, Telegram, запись, напоминания, ответы ИИ клиентам, сводки владельцу. Вызывай для всего, что происходит после нажатия кнопки «Отправить». Вид страниц и форм делает frontend-developer.
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill
+tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, mcp__claude-artifacts__db_write
 model: opus
 color: orange
 ---

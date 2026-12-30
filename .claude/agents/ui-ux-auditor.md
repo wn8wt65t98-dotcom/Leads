@@ -1,7 +1,7 @@
 ---
 name: ui-ux-auditor
 description: Независимый аудит дизайна и UX по реальным снимкам экрана - иерархия, композиция, типографика, цвет, отступы, адаптивность, навигация, признаки шаблона. Вызывай до редизайна и после каждой правки, которую видно на экране. Работу кнопок проверяет qa-engineer, тексты и соответствие просьбе independent-reviewer.
-tools: Read, Grep, Glob, Bash, Skill
+tools: Read, Grep, Glob, Bash, Skill, mcp__claude-artifacts__db_write
 model: opus
 color: purple
 hooks:

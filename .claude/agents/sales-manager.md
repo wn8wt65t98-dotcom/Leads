@@ -1,7 +1,7 @@
 ---
 name: sales-manager
 description: Готовит продажу сайтов - разбирает сайт и карточку компании, находит её потери, пишет первое сообщение, предложение и ответы на возражения. Вызывай, когда нужен клиент, предложение, цена для клиента или ответ на его сомнение. Ничего никому не отправляет.
-tools: Read, Grep, Glob, WebSearch, WebFetch
+tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__claude-artifacts__db_write
 model: sonnet
 color: green
 ---

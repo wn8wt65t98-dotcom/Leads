@@ -1,7 +1,7 @@
 ---
 name: copywriter
 description: Пишет и правит тексты сайтов на русском и казахском - заголовки, кнопки, описания услуг, подсказки форм, сообщения об ошибках, тексты бота. Вызывай для новой страницы, переписывания блока и казахской версии. Цены и обещания сверяет independent-reviewer.
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill
+tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, mcp__claude-artifacts__db_write
 model: opus
 color: yellow
 ---

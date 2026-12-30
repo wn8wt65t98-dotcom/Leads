@@ -1,7 +1,7 @@
 ---
 name: qa-engineer
 description: Тестирует готовую реализацию в браузере - кнопки, формы, навигация, ссылки, ошибки JavaScript, телефон, планшет, компьютер. Возвращает баги с шагами воспроизведения. Вызывай после каждой заметной правки сайта. Вид оценивает ui-ux-auditor, тексты и обещания independent-reviewer.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, mcp__claude-artifacts__db_write
 model: sonnet
 color: green
 hooks:
