@@ -70,8 +70,9 @@ m("profit","money","Прибыль","money","up","Получено минус в
 const AI="ИИ и подписки";
 m("margin","money","Рентабельность проектов","pct","up","Прибыль от оплат по проектам, где внесены и оплата клиента, и расходы. Проекты без расходов не входят","projects",(f,r)=>{
   const a=f.P.filter(p=>p.lead&&f.K.some(k=>k.project===p.id)).map(p=>({p,x:project(f,p)})).filter(z=>z.x.paid>0&&!z.x.shared&&f.pay.some(y=>y.lead===z.p.lead&&(r.id==="all"||within(y.at,r))));
+  const pd=new Set(f.P.filter(p=>p.lead&&f.pay.some(y=>y.lead===p.lead&&(r.id==="all"||within(y.at,r)))).map(p=>p.id));
   if(!a.length)return{...no("Нужен проект, где есть оплата клиента и записан расход"),kind:"project"};
-  const i=sum(a,z=>z.x.paid),o=sum(a,z=>z.x.spent);return{v:(i-o)/i*100,rows:a.map(z=>z.p),kind:"project",whole:true}});
+  const i=sum(a,z=>z.x.paid),o=sum(a,z=>z.x.spent);return{v:(i-o)/i*100,rows:a.map(z=>z.p),kind:"project",whole:true,note:`по ${a.length} из ${pd.size} проектов с оплатой`}});
 m("aiCost","money","Расходы на ИИ","money","down","Сколько ты внёс в «Расходы» с видом «ИИ и подписки». Цену отдельного запуска подписка не сообщает","money",(f,r)=>{const all=f.K.filter(k=>k.kind===AI);if(!all.length)return{...no("Внеси подписку в «Расходы», вид «ИИ и подписки»"),kind:"cost"};const a=all.filter(k=>within(t(k.at),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
 m("due","money","Ждём оплат","money","","Остаток по сделкам в работе","clients",f=>{if(!f.L.some(isDeal))return no("Сделок ещё не было");const a=f.L.filter(l=>isDeal(l)&&C.deal(l).left>0);return{v:sum(a,l=>C.deal(l).left),rows:a}},NOW);
 m("pipeline","money","Сумма предложений","money","up","Последние отправленные расчёты клиентам, с которыми ещё не договорились","clients",f=>{const a=f.L.filter(l=>!isDeal(l)&&!isLost(l)&&!l.stop&&offer(l)>0);return a.length?{v:sum(a,offer),rows:a}:no("Отправленных расчётов без ответа нет")},NOW);
@@ -113,7 +114,7 @@ function kpi(id,f,r,now=Date.now()){
   const few=k.unit==="pct"&&x.v!==null&&!x.whole&&x.n<10,zf=k.unit==="pct"&&z&&z.v!==null&&z.n<10;
   let delta=null,dir=0;
   if(z&&z.v!==null&&x.v!==null&&!few&&!zf){dir=Math.sign(x.v-z.v);delta=k.unit==="pct"?x.v-z.v:z.v?(x.v-z.v)/Math.abs(z.v)*100:null}
-  return{id,txt:few?x.a+" из "+x.n:fmt(x.v,k.unit),prevTxt:!z||z.v===null?"":zf?z.a+" из "+z.n:fmt(z.v,k.unit),few:few||!!zf,t:k.t,g:k.g,unit:k.unit,hint:k.hint,href:k.href,now:!!k.now,v:x.v,why:x.why||"",rows:x.rows,kind:x.kind||"lead",prev:z?z.v:null,delta,dir,good:!dir||!k.good?0:(dir>0)===(k.good==="up")?1:-1};
+  return{id,txt:few?x.a+" из "+x.n:fmt(x.v,k.unit),prevTxt:!z||z.v===null?"":zf?z.a+" из "+z.n:fmt(z.v,k.unit),few:few||!!zf,t:k.t,g:k.g,unit:k.unit,hint:k.hint,note:x.note||"",href:k.href,now:!!k.now,v:x.v,why:x.why||"",rows:x.rows,kind:x.kind||"lead",prev:z?z.v:null,delta,dir,good:!dir||!k.good?0:(dir>0)===(k.good==="up")?1:-1};
 }
 /* ---------- ряды ---------- */
 function buckets(r,f,now=Date.now(),want){
@@ -148,6 +149,8 @@ function project(f,p){const l=f.L.find(x=>x.id===p.lead),k=f.K.filter(x=>x.proje
 
 /* движение денег: приход, расход и остаток нарастающим итогом с начала периода. Не остаток на счёте: его приложение не знает */
 function cash(f,r,now){let s=0;return buckets(r,f,now).map(b=>{const i=sum(f.pay.filter(p=>within(p.at,b)),p=>p.sum),o=sum(f.K.filter(k=>within(t(k.at),b)),k=>k.sum);s+=i-o;return{...b,in:i,out:o,sum:s}})}
+/* пройдено шагов и сколько всего. Одна функция на все экраны: отменённые не входят */
+const count=p=>{const n=nodes(p).filter(x=>x.status!=="cancelled");return[n.filter(x=>["done","reused"].includes(x.status)).length,n.length]};
 /* сводка проекта: только из записанного */
 function overview(f,p,now=Date.now()){
   const n=nodes(p),l=f.L.find(x=>x.id===p.lead)||null,run=n.filter(x=>x.status==="running"),bad=n.filter(x=>x.status==="failed"),fix=n.filter(x=>x.kind==="check"&&x.verdict==="fix"&&!n.some(y=>y.prev===x.id)),
@@ -159,7 +162,7 @@ function overview(f,p,now=Date.now()){
   over(sum(n,x=>x.tokens),num(lim.tokens),"Токены");over(num(u.calls),num(lim.calls),"Запуски");
   if(live(p)&&t(p.at)&&now-t(p.at)>2*DAY)risk.push({lv:2,t:"Нет движения "+Math.floor((now-t(p.at))/DAY)+" дн."});
   if(d&&p.status==="done"&&d.left>0)risk.push({lv:2,t:"Клиент ещё не доплатил "+sp(d.left)+" ₸"});
-  return{done:n.filter(okN).length,all:n.filter(x=>x.status!=="cancelled").length,run,next:ready[0]||null,block,fix,due,risk:risk.sort((a,b)=>b.lv-a.lv),lead:l,paid:m.paid,sum:m.sum,left:d?d.left:null,spent:m.spent,profit:m.paid!==null&&m.spent!==null&&!m.shared?m.paid-m.spent:null,shared:m.shared,tokens:m.tokens,ms:m.ms,qa:n.filter(x=>x.kind==="check"&&x.verdict)};
+  return{done:count(p)[0],all:count(p)[1],run,next:ready[0]||null,block,fix,due,risk:risk.sort((a,b)=>b.lv-a.lv),lead:l,paid:m.paid,sum:m.sum,left:d?d.left:null,spent:m.spent,profit:m.paid!==null&&m.spent!==null&&!m.shared?m.paid-m.spent:null,shared:m.shared,tokens:m.tokens,ms:m.ms,qa:n.filter(x=>x.kind==="check"&&x.verdict)};
 }
 /* ---------- предупреждения ---------- */
 function alerts(f,now=Date.now()){
@@ -179,10 +182,11 @@ function alerts(f,now=Date.now()){
 const risk=(f,now)=>{const m={};for(const a of alerts(f,now))if(a.kind==="lead"&&!(m[a.id]>=a.lv))m[a.id]=a.lv;return m};
 
 /* ---------- лента: только то, что записано ---------- */
-const TYPES={start:"Начал шаг",done:"Закончил",ok:"Принял",fix:"Есть замечания",error:"Ошибка",again:"Повтор",allow:"Разрешено",stop:"Остановлено",order:"Твоё указание",note:"Запись"};
+const TYPES={start:"Начал шаг",done:"Закончил",ok:"Принял",fix:"Есть замечания",error:"Ошибка",again:"Повтор",allow:"Разрешено",stop:"Остановлено",order:"Твоё указание",act:"Действие",acterr:"Ошибка в действии",note:"Запись"};
 const kindOf=x=>/^Запуск, попытка/.test(x)?"again":/^Запуск/.test(x)?"start":/^Готово:|^Взят готовый/.test(x)?"done":/^Принято:/.test(x)?"ok":/^Есть замечания:/.test(x)?"fix":/^Ошибка:|^Прервано/.test(x)?"error":/^Владелец разрешил/.test(x)?"allow":/^Отменено|^Отчёт после отмены|^Остановл/.test(x)?"stop":"note";
-function feed(f){
+function feed(f,all){
   const o=[];
+  if(all)for(const a of acts(f)){const p=f.P.find(x=>x.id===a.project),n=p&&nodes(p).find(x=>x.id===a.step);o.push({at:a.to,agent:a.agent,project:a.project,pt:p?p.title||"":"",step:a.step,st:n?n.title||"":"",type:a.err?"acterr":"act",text:DO[a.t][0]+(a.n>1?", раз: "+a.n:"")+(a.files.length?": "+a.files.slice(0,5).map(x=>x.split("/").pop()).join(", ")+(a.files.length>5?" и ещё "+(a.files.length-5):""):"")})}
   for(const p of f.P)for(const n of nodes(p))for(const j of arr(n.log)){const x=String(ob(j).text||"");if(x&&t(j.t))o.push({at:t(j.t),agent:n.agent||"",project:p.id,pt:p.title||"",step:n.id,st:n.title||"",type:kindOf(x),text:x.replace(/^(Готово|Принято|Есть замечания|Ошибка): /,"")})}
   for(const j of f.log)if(j&&t(j.at))o.push({at:t(j.at),agent:j.agent||"",project:j.project||"",pt:"",step:"",st:"",type:"note",text:String(j.text||"")});
   for(const x of f.O)if(t(x.at))o.push({at:t(x.at),agent:x.to||"",project:x.project||"",pt:"",step:x.step||"",st:"",type:"order",text:String(x.text||x.kind||""),order:x.id});
@@ -211,10 +215,10 @@ function fmt(v,u){
   if(u==="tok")return v<1e3?String(Math.round(v)):v<1e6?sp(v/1e3)+" тыс.":String(Math.round(v/1e5)/10).replace(".",",")+" млн";
   return sp(v);
 }
-const dtext=k=>k.v===null||k.prev===null||k.few?"":k.unit==="n"&&k.dir&&k.prev>0&&k.prev<10?(k.dir>0?"+":"−")+Math.abs(k.v-k.prev):Math.abs(k.delta)>999?(k.dir>0?"намного больше":"намного меньше"):k.unit==="pct"?(k.dir?(k.dir>0?"выше":"ниже")+", было "+k.prevTxt:"без изменений"):k.dir===0?"без изменений":k.delta===null?"раньше было 0":(k.dir>0?"+":"−")+Math.round(Math.abs(k.delta))+"%";
+const dtext=k=>k.note?k.note:k.v===null||k.prev===null||k.few?"":k.unit==="n"&&k.dir&&k.prev>0&&k.prev<10?(k.dir>0?"+":"−")+Math.abs(k.v-k.prev):Math.abs(k.delta)>999?(k.dir>0?"намного больше":"намного меньше"):k.unit==="pct"?(k.dir?(k.dir>0?"выше":"ниже")+", было "+k.prevTxt:"без изменений"):k.dir===0?"без изменений":k.delta===null?"раньше было 0":(k.dir>0?"+":"−")+Math.round(Math.abs(k.delta))+"%";
 /* таблица в CSV: Excel понимает «;» и метку в начале, формулы обезврежены */
 const csv=(head,rows)=>"\ufeff"+[head,...rows].map(r=>r.map(x=>{let s=String(x??"");if(/^[=+\-@\t\r]/.test(s)&&!/^[+-]?[\d\s()-]+$/.test(s))s="'"+s;return/[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(";")).join("\r\n");
 
-const api={PERIODS,range,facts,M,kpi,series,buckets,B,agent,project,alerts,risk,feed,TYPES,acts,DO,cash,overview,AI,orderState,fmt,dtext,csv,wroteAt,repliedAt,dealAt,lastTouch,offer,born,doneP,stale};
+const api={PERIODS,range,facts,M,kpi,series,buckets,B,agent,project,alerts,risk,feed,TYPES,acts,DO,cash,count,overview,AI,orderState,fmt,dtext,csv,wroteAt,repliedAt,dealAt,lastTouch,offer,born,doneP,stale};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.Metrics=api;
 })(typeof window==="undefined"?globalThis:window);

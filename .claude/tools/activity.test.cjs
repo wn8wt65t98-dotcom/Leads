@@ -8,6 +8,7 @@ t("события по порядку, ошибка и длительность"
 t("секреты не попадают", () => A(!/Authorization|секрет|KEY|\.env|701/.test(JSON.stringify(doc(log)))));
 t("повторная выгрузка пишет в тот же документ", () => A.equal(doc(log, { agent: "x" }).id, doc(log + "\n" + use("9", "Grep", {}, 5), { agent: "x" }).id));
 t("только новые", () => A.equal(doc(log, { since: Date.parse("2026-12-31T06:00:04Z") }).data.items.length, 1));
+t("имена чужих и скрытых файлов не показаны", () => { const f = x => doc(use("1", "Read", { file_path: x }, 0)).data.items[0].f; A.equal(f(R + "/.claude/site-check-out/hq/find.json"), undefined); A.equal(f("/tmp/+77010000000.txt"), undefined); A.equal(f(R + "/token.txt"), undefined); A.equal(f(R + "/CLAUDE.md"), "CLAUDE.md"); });
 t("пусто", () => A.equal(doc(""), null));
 t("вид команды", () => { for (const [c, k] of [["node .claude/shtab/test.cjs", "test"], ["cd /x && git log", "git"], ["grep -n a b", "find"], ["cat a", "read"], ["node .claude/tools/site-check.cjs first a", "look"], ["python3 x.py", "run"]]) A.equal(bash(c), k, c); });
 t("у каждого вида есть слово", () => { for (const k of ["read", "edit", "find", "test", "look", "run", "git", "web", "skill", "say", "other"]) A(KIND[k]); });

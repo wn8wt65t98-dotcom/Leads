@@ -52,8 +52,7 @@ function cash(F,R){const c=MT.cash(F,R),u=c.filter(b=>b.in||b.out).length;if(!F.
   return el("section","abx",Chart.line({title:"Движение денег: осталось с начала периода",unit:"money",h:200,x:xs(c),full:c.map((b,i)=>xf(c)[i]+`: пришло ${MT.fmt(b.in,"money")}, ушло ${MT.fmt(b.out,"money")}`),series:[{t:"Осталось",v:c.map(b=>b.sum)}],note:"Оплаты минус расходы, которые внесены здесь. Это не остаток на счёте"}))}
 const BODY={
   money:(F,R)=>[trend("Получено и расходы",F.K.length?[["revenue","Получено"],["spent","Расходы"]]:[["revenue","Получено"]],"money",F,R),
-    bars("Кто заплатил",MT.B.clients(F,R),"money",{kind:"pay",none:"Оплат за период нет"}),bars("На что ушли расходы",MT.B.costs(F,R),"money",{kind:"cost",none:"Расходы не внесены. Добавить можно в «Финансах»"}),
-    cash(F,R)],
+    el("div","stk",bars("Кто заплатил",MT.B.clients(F,R),"money",{kind:"pay",none:"Оплат за период нет"}),cash(F,R)),bars("На что ушли расходы",MT.B.costs(F,R),"money",{kind:"cost",none:"Расходы не внесены. Добавить можно в «Финансах»"})],
   crm:(F,R)=>{const f=MT.B.funnel(F,R),z=f[0].v,src=MT.B.source(F,R);return[bars("Путь от первого сообщения до оплаты",f,"n",{zero:1,none:"За период новых сообщений нет",extra:x=>x===f[0]||z<10?"":Math.round(x.v/z*100)+"% от написанных",note:z&&z<10?`Написано ${z}: проценты появятся с десяти`:""}),
     trend("Новые клиенты",[["newLeads","Новые клиенты"]],"n",F,R),bars("Почему отказались",MT.B.why(F,R),"n",{none:"Отказов за период нет"}),bars("Откуда клиенты",src,"n",{extra:x=>`написал ${x.wrote}, ответили ${x.replied}, сделок ${x.deals}`}),
     bars("Где клиенты сейчас",MT.B.stage(F),"n",{zero:1,extra:x=>x.sum?MT.fmt(x.sum,"money"):""})]},
@@ -74,7 +73,7 @@ function controls(R,F0){
   const c=at(el("input"),{type:"checkbox",id:"ancmp"});c.checked=cmp();c.disabled=!R.prev;c.onchange=()=>{setUI({compare:c.checked});render()};
   return el("div","act",per,R.id==="own"?el("div","adt",dt("ana",iso(R.from),"С"),el("span","t3","по"),dt("anb",iso(R.to-1),"По")):null,pf&&pf.length>2?pickOf(pf,FQ[tab],v=>{FQ[tab]=v;render()},{"aria-label":"Отбор",class:"afq"}):null,el("label","t2 acm",c,"Сравнить с прошлым"),bt("Выгрузить",()=>exp(R),"b q"));
 }
-function exp(R){const F=cutF(facts());saveFile("analitika-"+tab+"-"+iso(Date.now())+".csv",MT.csv(["Показатель","Значение","Единица","Прошлый период","Пояснение"],SETS[tab].map(id=>{const k=MT.kpi(id,F,R);return[k.t,k.v===null?"":Math.round(k.v*100)/100,{money:"₸",pct:"%",days:"дней",dur:"мс",tok:"токенов",x:"раз"}[k.unit]||"шт.",k.prev===null?"":Math.round(k.prev*100)/100,k.v===null?k.why:k.hint]})))}
+function exp(R){const F=cutF(facts());saveFile("analitika-"+tab+"-"+iso(Date.now())+".csv",MT.csv(["Показатель","Значение","Единица","Прошлый период","Пояснение"],SETS[tab].map(id=>{const k=MT.kpi(id,F,R);const few=k.few&&k.v!==null&&/из/.test(k.txt);return[k.t,k.v===null?"":few?k.txt:Math.round(k.v*100)/100,few?"запусков":{money:"₸",pct:"%",days:"дней",dur:"мс",tok:"токенов",x:"раз"}[k.unit]||"шт.",k.prev===null?"":/из/.test(k.prevTxt)?k.prevTxt:Math.round(k.prev*100)/100,k.v===null?k.why:k.hint]})))}
 function paint(root){
   const F0=facts(),R=rng();/* раздел мог открыться по ссылке «Расход» */
   let z="";try{z=localStorage.getItem("hq.an")}catch{}if(z&&SETS[z]&&z!==tab){tab=z;more=false}const F=cutF(F0);

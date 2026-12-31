@@ -15,6 +15,7 @@
 - `settings/leads`: имя, телефон, цены, реквизиты, `goal`, `daily`, `port`, `about` (адрес страницы «Кто я», заменяет портфолио в сообщениях), `start` (стартовая цена). `settings/main`: глубина, лимиты, модели агентов.
 - `me/main`: анкета: `answers:{<id>:текст}`, `photos:{portrait,work,city:id файла}`.
 - `finds/<id>`: `{city, niches:[], note, status:new|done, found, at}`.
+- `activity/<id>`: настоящие действия агента за один запуск: `{agent, project, step, from, at, n:{вид:число}, total, items:[{at,t,f,ms,err}]}`. Делает `node .claude/tools/activity.cjs` из записи Claude Code. `t`: read, edit, find, test, look, run, git, web, skill, say, other; `f` только имя файла проекта. Текстов команд и содержимого файлов нет. Страница берёт последние 30.
 - Как раньше: `projects` (плюс `lead`: id клиента), `agents`, `chat`, `log`, `memory`.
 
 ## core.js

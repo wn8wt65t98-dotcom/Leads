@@ -6,7 +6,10 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const ROOT = path.resolve(__dirname, "..", ".."), MAX = 400;
 const KIND = { read: "Прочитал", edit: "Изменил", find: "Искал по файлам", test: "Запустил проверку", look: "Открыл страницу в браузере", run: "Запустил команду", git: "Посмотрел историю изменений", web: "Искал в интернете", skill: "Взял инструкцию", say: "Сдал отчёт", other: "Другое действие" };
 const file = p => { const s = String(p || ""); if (!s) return ""; const r = path.relative(ROOT, s); return r.startsWith("..") || path.isAbsolute(r) ? path.basename(s) : r; };
-const own = p => !/(^|\/)\.env|secret|credential|\.pem$|\.key$/i.test(p);
+/* имя файла показываем, только если файл виден git: рабочие выгрузки с клиентами в .gitignore */
+let KNOWN = null;
+const known = () => KNOWN || (KNOWN = new Set(require("child_process").execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0")));
+const own = p => !/(^|\/)\.(env|dev\.vars)|secret|credential|token|\.pem$|\.key$/i.test(p) && known().has(p);
 function bash(c) {
   c = String(c || "");
   /* снимок разделов страницы тоже проверка, но другая: сначала смотрим на инструмент */
