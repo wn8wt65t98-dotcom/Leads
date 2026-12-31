@@ -3,7 +3,7 @@ const{chromium}=require('playwright'),path=require('path'),SHOTS=path.join(__dir
 /* внешняя сеть закрыта: ни одна проверка не откроет настоящий WhatsApp и не разбудит уведомления */
 const open=async(w,h,hash='',q='')=>{const c=await b.newContext({viewport:{width:w,height:h}});await c.route(/^https?:/,r=>/fonts\.g/.test(r.request().url())?r.continue():r.abort());const p=await c.newPage();p.setDefaultTimeout(6000);p.on('pageerror',e=>res.push('ОШИБКА '+e.message));p.on('console',m=>m.type()==='error'&&!/ERR_|Failed to load/.test(m.text())&&res.push('КОНСОЛЬ '+m.text()));await p.goto('file://'+SHOTS+'/app/index.html'+q+hash,{waitUntil:'domcontentloaded'});await p.waitForTimeout(450);return p};
 const go=async(p,h)=>{await p.evaluate(x=>location.hash=x,h);await p.waitForTimeout(150)},W=p=>p.waitForTimeout(250);
-const run=async(n,f)=>{try{await f()}catch(e){res.push('СБОЙ '+n+': '+e.message.split('\n').slice(0,3).join(' '))}};
+/* test.cjs слово: только блоки с этим словом в названии */const only=process.argv[2]||'',run=async(n,f)=>{if(!n.includes(only))return;try{await f()}catch(e){res.push('СБОЙ '+n+': '+e.message.split('\n').slice(0,3).join(' '))}};
 const wa=async(p,t)=>{const[x]=await Promise.all([p.context().waitForEvent('page'),p.click('.now .wa')]);const u=x.url();await x.close().catch(()=>{});await p.waitForTimeout(450);return u};
 await Promise.all([
 /* ---------- четвёртый этап: связь разделов, меню строк, ссылки ---------- */
