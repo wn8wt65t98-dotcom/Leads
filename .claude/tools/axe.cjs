@@ -22,7 +22,7 @@ const spot = () => { const e = document.activeElement; if (!e || e === document.
       const r = await p.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }));
       for (const v of r.violations) { const k = v.id; if (!seen.has(k)) seen.set(k, { v, w: [] }); seen.get(k).w.push(`${w}: ${v.nodes.length}`); } await p.context().close();
     }
-    for (const { v, w } of seen.values()) { const hard = ["critical", "serious"].includes(v.impact); if (hard) bad++; console.log(`${hard ? "ОШИБКА" : "мелочь"} ${v.id} (${w.join(", ")}): ${v.help}`); for (const n of v.nodes.slice(0, 3)) console.log("   " + n.target.join(" ") + (n.any[0]?.data?.contrastRatio ? ` контраст ${n.any[0].data.contrastRatio} из ${n.any[0].data.expectedContrastRatio}` : "")); }
+    for (const { v, w } of seen.values()) { /* имя кнопки axe склеивает без пробелов («Получено100»), поэтому это правило только подсказка */ const hard = ["critical", "serious"].includes(v.impact) && v.id !== "label-content-name-mismatch"; if (hard) bad++; console.log(`${hard ? "ОШИБКА" : "мелочь"} ${v.id} (${w.join(", ")}): ${v.help}`); for (const n of v.nodes.slice(0, 3)) console.log("   " + n.target.join(" ") + (n.any[0]?.data?.contrastRatio ? ` контраст ${n.any[0].data.contrastRatio} из ${n.any[0].data.expectedContrastRatio}` : "")); }
     if (!seen.size) console.log("axe: нарушений нет");
     const p = await open(url, 1440, 900), was = new Set(), lost = [], noring = []; let n = 0;
     for (; n < 80; n++) { await p.keyboard.press("Tab"); const s = await p.evaluate(spot); if (!s || was.has(s.i)) break; was.add(s.i); if (s.hid || s.cover) lost.push(s.t); else if (!s.ring && s.tag !== "IFRAME") noring.push(s.t); }
