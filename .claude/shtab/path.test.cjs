@@ -20,6 +20,7 @@ t("проект по состояниям",()=>{is(R({status:"new"},{sent:"way"}
  is(R({status:"failed",err:"нет сети"}),"again",/нет сети/);is(R({status:"cancelled"}),"again",/остановил/)});
 t("принимать вслепую не предлагаем",()=>{is(R({status:"done"}),"show",/нечего/);is(R({status:"done",files:[{path:"a"}]}),"accept",/Работа готова/);is(R({status:"done",type:"audit"}),"accept",/Работа готова/)});
 t("принят и возвращён",()=>{is(R({status:"done",accepted:1}),null,/Принято/);is(R({status:"done",returned:1,back:"Поднять цену"},{next:"z"}),"next",/Поднять цену/)});
+t("шаги на паузе: названы и снимаются главной кнопкой",()=>{is(R({status:"needs",why:"hold",ask:"На паузе",nodes:[{title:"Вёрстка",status:"planned",hold:true}]}),"give",/шаги на паузе: «Вёрстка»/)});
 t("команда уже отдана, начат заново, показать попросили",()=>{is(R({status:"running",at:N,control:"pause"}),null,/^Пауза начнётся/);is(R({status:"needs",why:"calls",control:"cancel"}),null,/Остановится/);is(R({status:"needs",why:"gate",control:"finish"}),null,/без публикации/);
  is(R({status:"cancelled",again:1},{next:"z"}),"next",/заново/);is(R({status:"failed",again:1}),null,/заново/);const s=R({status:"done"},{shown:1});is(s,null,/передана/);A.ok(s.blind&&!s.mine)});
 t("порядок дня",()=>A.deepEqual(P.day([{type:"write"},{type:"agent",id:1},{type:"reply"},{type:"task",at:5},{type:"task",at:2},{type:"call"}]).map(x=>x.type+(x.at||"")),["call","reply","agent","task2","task5","write"]));

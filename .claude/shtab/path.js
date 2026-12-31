@@ -64,6 +64,7 @@ function project(p,x){
   if(st==="needs"){
     if(p.control==="finish") return R(3,"Завершаем без публикации. Делать ничего не нужно");
     if(p.why==="gate") return R(3,"Разреши публикацию в чате Claude Code. Кнопки здесь для этого нет",null,"",{mine:true});
+    if(p.why==="hold"){const h=nodes.filter(n=>n.hold&&n.status!=="done").map(n=>"«"+n.title+"»").join(", ");return R(begun?2:1,"Остались только шаги на паузе"+(h?": "+cut(h,90):""),A("give",x.give||"Снять паузу с шагов"),"Работа пойдёт дальше, готовые шаги не повторятся")}
     const bad=["fail","rework"].includes(p.why);
     return R(begun?2:1,cut(p.ask,160)||"Нужно твоё решение",A("give",x.give||"Продолжить"),x.give?"Агенты продолжат с того же места":"",{bad});
   }
