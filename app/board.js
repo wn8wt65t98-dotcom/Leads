@@ -13,7 +13,7 @@ function board(root,list){
 }
 function card(l,r){
   const n=nextOf(l),m=money(l),a=lnk(l.name,"#clients-"+slug(l.id),"brn"),s=at(bt("Этап",e=>pop(e.currentTarget,"Перенести: "+l.name,(re,end)=>C0.STAGES.map((t,i)=>at(bt(t,()=>{end();const x=lead(l.id);if(x&&stg(x)!==i)toStage(x,i)},"mr","bst"+i),{disabled:i===stg(l)?"":null}))),"b q bstg"),{"aria-label":"Сменить этап: "+l.name}),
-    e=el("article","brk"+(r>=2?" hot":""),a,m?el("b","n",MT.fmt(m,"money")):null,n?el("p","t2",n.what,n.at?el("span",n.late?"my1":"t3",", "+(n.late?"просрочено, ":"")+(day(n.at)?"сегодня":dm(n.at))):null):null,l.prio===1?el("p","t3","Высокий приоритет"):null,s);
+    e=el("article","brk"+(r>=2?" hot":""),a,m?el("b","n",MT.fmt(m,"money")):null,n?el("p","t2",n.what,n.at?el("span",n.late?"er":"t3",", "+(n.late?"просрочено, ":"")+(day(n.at)?"сегодня":dm(n.at))):null):null,l.prio===1?el("p","t3","Высокий приоритет"):null,s);
   a.draggable=false;e.draggable=true;e.ondragstart=x=>{from=l.id;x.dataTransfer.effectAllowed="move";x.dataTransfer.setData("text/plain",l.id);e.classList.add("mv")};e.ondragend=()=>{from="";e.classList.remove("mv")};return e;
 }
 document.head.append(Object.assign(document.createElement("style"),{textContent:`.brd{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:0;overflow-x:auto;height:100%;min-height:420px}.brc{display:flex;flex-direction:column;border-right:1px solid var(--ln);min-width:0}.brc:last-child{border:0}.brc.on{background:var(--sf)}.brh{display:flex;gap:8px;align-items:baseline;padding:12px;border-bottom:1px solid var(--ln);font-size:var(--f5)}.brh h2{font-size:var(--f4);line-height:20px}.brh .t2{margin-left:auto}.brl{overflow-y:auto;padding:8px;display:grid;gap:8px;align-content:start;flex:1}.bre{padding:8px 4px}
