@@ -10,7 +10,8 @@ const HELP = `node .claude/tools/hq.cjs <команда> <файл проект�
   start <шаг>...       отметить запуск; откажет при паузе, отмене и превышении лимитов
   finish <шаг>         --out "итог" [--tokens N --tools N --ms N --file путь=что --shot shots/x.jpg]
                        у проверки обязателен --verdict ok или fix
-  fail <шаг>           --err "что случилось"
+                       --find "замечание" (можно несколько): из него владелец сделает задачу одной кнопкой
+  fail <шаг>           --err "что случилось" [--kind net|limit|access|tool|bad]
   log <шаг>            --text "что происходит": строка в журнал шага, хранятся последние 20
   approve <шаг>        владелец разрешил (только из чата сессии)
   pause | cancel       остановить: новые шаги не запускаются, идущие можно сдать
@@ -73,8 +74,16 @@ const PLANS = {
   text: [S("text", "Написать тексты", "copywriter", [], "Готовые тексты"), S("client", "Прочитать глазами клиента", "independent-reviewer", ["text"], "Принято или замечания", "check"), ...FIN(["client"], 1)],
   bot: [S("bot", "Сделать путь заявки", "automation-engineer", [], "Рабочий обработчик и проверка"), S("qa", "Проверить заявки и сбои", "qa-engineer", ["bot"], "Принято или баги", "check"), ...FIN(["qa"], 1)],
   client: [S("market", "Собрать факты о рынке", "web-researcher", [], "Факты со ссылками", "work", "deep"), S("sales", "Разобрать компанию и написать предложение", "sales-manager", ["market"], "Сообщение и предложение"), S("client", "Проверить обещания и цены", "independent-reviewer", ["sales"], "Принято или замечания", "check", "standard"), ...FIN(["client", "sales"])],
+  /* проверка готового без правок: итог это список замечаний, поэтому шаги обычные, а не приёмка */
+  audit: [S("look", "Проверить вид на телефоне и компьютере", "ui-ux-auditor", [], "Список замечаний по важности со снимками"), S("qa", "Проверить кнопки, формы и ссылки", "qa-engineer", [], "Список ошибок с шагами"), S("client", "Прочитать глазами клиента", "independent-reviewer", [], "Замечания к текстам, ценам и обещаниям", "work", "standard"), S("speed", "Измерить скорость и поиск", "performance-seo-specialist", ["look", "qa", "client"], "Числа и правки", "work", "deep"), S("report", "Собрать список замечаний", "lead", ["speed", "look", "qa", "client"], "Один список по важности, без повторов")],
   research: [S("research", "Найти факты", "web-researcher", [], "Ответ со ссылками"), S("client", "Проверить выводы", "independent-reviewer", ["research"], "Принято или замечания", "check", "standard"), ...FIN(["client", "research"])]
 };
+/* критерии завершения по виду задачи: by это шаг, который их подтверждает. Отметку считает приложение по вердикту этого шага */
+const CRIT = { auto: "Автопроверка прошла без ошибок", look: "Вид принят на телефоне и компьютере", qa: "Кнопки, формы и сбои проверены", client: "Тексты, цены и обещания верны", speed: "Скорость и поиск проверены" };
+const crit = p => p.nodes.filter(n => n.kind === "check" && CRIT[n.id]).map(n => ({ t: CRIT[n.id], by: n.id }));
+/* отчего сорвался запуск */
+const FAILS = { net: "Связь или сервис", limit: "Лимит", access: "Нет доступа", tool: "Инструмент не сработал", bad: "Ответ не по делу", cut: "Прервано", other: "Другое" };
+const why = (k, t) => FAILS[k] ? k : /лимит|limit|quota/i.test(t) ? "limit" : /сеть|связ|timeout|тайм-?аут|network|50\d|overload/i.test(t) ? "net" : /доступ|разреш|denied|permission|40[13]/i.test(t) ? "access" : "other";
 const has = (t, r) => r.test(t);
 /* \b не знает кириллицу, поэтому границы слов заданы явно */
 const L = "[а-яёa-z0-9]", W = x => new RegExp(`(?<!${L})(?:${x})(?!${L})`), B = x => new RegExp(`(?<!${L})(?:${x})`);
@@ -85,7 +94,10 @@ const NEWSITE = [new RegExp(`(?<!${L})(?:${MAKE})${L}*(?![^.!?]*?(?<!${L})(?:ч�
   B("(?:разработк|создани)[а-я]* (?:[а-яё-]+ )?(?:сайт|лендинг|интернет-магазин)"), /^(новый )?(сайт|лендинг|интернет-магазин) (для|под|с) /];
 function classify(goal) {
   const t = String(goal).toLowerCase().trim();
-  const type = has(t, B("найди[^.!?]{0,40}клиент|разбери (?:сайт )?компани|возражен")) || has(t, /^(напиши|составь|подготовь)[^.!?]{0,30}(предложени|кп(?![а-я]))/) ? "client"
+  /* «ничего не меняй» не просьба изменить */
+  const act = t.replace(/(?:ничего\s+)?не\s+(?:надо\s+|нужно\s+)?(?:меня|прав|исправ|трога|дела)[а-яё]*(?:\s+ничего)?/g, " ");
+  const type = has(t, /^(?:пожалуйста,?\s+)?(?:провер[ьи]|протестируй|посмотри,? (?:как|что|работа)|оцени|проведи (?:аудит|проверку)|сделай (?:аудит|проверку)|аудит|проверка)(?![а-яё])/) && !has(act, B("исправ|почин|помен|замен|измен|добав|перепи|передела|обнов|улучш|сделай (?!аудит|проверку)")) ? "audit"
+    : has(t, B("найди[^.!?]{0,40}клиент|разбери (?:сайт )?компани|возражен")) || has(t, /^(напиши|составь|подготовь)[^.!?]{0,30}(предложени|кп(?![а-я]))/) ? "client"
     : has(t, /^(узнай|сравни|исследуй|сколько )/) && !has(t, B("сделай|создай|разработай")) ? "research"
     : NEWSITE.some(x => has(t, x)) ? "website"
     : has(t, B("исправ|почин|ошибк|слома|слишком|поправ|(?:помен|замен|измен)(?![^.!?]*дизайн)|обнов[а-я]* [^.!?]{0,20}(?:цен|телефон|номер|адрес|график|прайс|меню|фото)|не (?:работа|нажима|откры|отправля|груз|загруж|видн|видно|показыва|помеща|влеза)|съехал|пропал")) ? "fix"
@@ -124,7 +136,7 @@ function plan(p, set = {}) {
   for (const n of p.nodes) n.deps = n.deps.filter(d => !n.deps.some(o => o !== d && reach(p, o, d)));
   const own = Object.fromEntries(Object.entries(set.limits || {}).filter(([, v]) => v > 0));
   p.limits = { ...LIMITS[p.mode], ...own, ...(p.limits || {}) };
-  p.route = ROUTES.includes(set.route) ? set.route : "balanced"; p.rounds = 0; p.files = p.files || []; p.approve = p.approve ?? set.approve ?? true;
+  p.route = ROUTES.includes(set.route) ? set.route : "balanced"; p.rounds = 0; p.crit = [...crit(p), ...arr(p.crit).filter(x => x.t && !x.by)]; hist(p, `План составлен, шагов: ${p.nodes.length}`); p.files = p.files || []; p.approve = p.approve ?? set.approve ?? true;
   p.status = p.approve ? "review" : "running"; p.control = ""; p.ask = ""; p.why = "";
   return touch(p);
 }
@@ -151,7 +163,7 @@ function norm(p) {
   for (const n of p.nodes) n.prio = Number.isFinite(n.prio) ? Math.max(1, n.prio + zero) : ++max;
   return p;
 }
-const note = (n, text) => { n.log = [...(Array.isArray(n.log) ? n.log : []), { t: now(), text: String(text).replace(/\s+/g, " ").slice(0, 200) }].slice(-20); };
+const note = (n, text) => { n.log = [...(Array.isArray(n.log) ? n.log : []), { t: now(), text: String(text).replace(/\s+/g, " ").replace(/^(.{0,280})(?:\s.*)?$/, "$1").slice(0, 280) + (String(text).replace(/\s+/g, " ").length > 280 ? "…" : "") }].slice(-20); };
 const ok = n => n.status === "done" || n.status === "cancelled";
 const used = p => ({ calls: p.nodes.reduce((s, n) => s + (n.agent === "lead" ? 0 : n.runs || 0), 0), tokens: p.nodes.reduce((s, n) => s + (n.tokens || 0), 0) });
 const isFix = n => /^fix\d+$/.test(n.id), gate = n => n.kind === "gate" || n.gate === true;
@@ -177,19 +189,19 @@ function touch(p) {
     n.input = n.deps.map(d => p.nodes.find(x => x.id === d)).filter(d => d && d.status === "done").map(d => d.title);
   }
   if (p.status === "running" && p.nodes.length) {
-    if (p.nodes.every(ok)) { p.status = "done"; p.ask = p.why = ""; }
+    if (p.nodes.every(ok)) { p.status = "done"; p.doneAt = now(); p.ask = p.why = ""; hist(p, "Все шаги закончены, проект ждёт приёмки"); }
     else if (!held(p).length && p.nodes.some(n => n.status === "approval") && !p.nodes.some(n => ["running", "ready"].includes(n.status))) stop(p, "Готово. Разрешите публикацию в чате Claude Code или завершите без неё", "gate");
     else if (!p.nodes.some(n => ["running", "ready"].includes(n.status)) && held(p).length) stop(p, `На паузе: ${held(p).map(n => "«" + n.title + "»").join(", ")}. Больше запускать нечего. Продолжить?`, "hold");
   }
   p.used = used(p); p.at = now(); return p;
 }
 const held = p => p.nodes.filter(n => n.hold && !ok(n));
-const stop = (p, ask, why) => { p.status = "needs"; p.ask = ask; p.why = why; return []; };
+const stop = (p, ask, why) => { if (p.status !== "needs" || p.ask !== ask) hist(p, "Нужно решение: " + ask); p.status = "needs"; p.ask = ask; p.why = why; return []; };
 /* владелец решил не публиковать: шаги публикации отменяются, остальное доделывается */
 function noPublish(p) {
   p.control = ""; norm(p);
   for (const n of p.nodes) if (gate(n) && !ok(n) && n.status !== "running") { n.status = "cancelled"; note(n, "Завершено без публикации"); }
-  if (p.nodes.length && p.nodes.every(ok) && p.status !== "cancelled") { p.status = "done"; p.ask = p.why = ""; }
+  if (p.nodes.length && p.nodes.every(ok) && p.status !== "cancelled") { if (p.status !== "done") { p.doneAt = now(); hist(p, "Завершён без публикации", "user"); } p.status = "done"; p.ask = p.why = ""; }
   else if (p.status === "needs" && ["gate", "hold"].includes(p.why)) { p.status = "running"; p.ask = p.why = ""; }
   return touch(p);
 }
@@ -198,7 +210,7 @@ const over = (p, k) => k === "tokens" ? `Лимит токенов исчерп�
 function next(p) {
   norm(p);
   if (p.control === "cancel") { cancel(p); return []; }
-  if (p.control === "pause") { if (["running", "needs", "paused"].includes(p.status)) p.status = "paused"; else p.control = ""; return []; }
+  if (p.control === "pause") { if (["running", "needs", "paused"].includes(p.status)) { if (p.status !== "paused") hist(p, "Проект на паузе", "user"); p.status = "paused"; } else p.control = ""; return []; }
   if (p.control === "finish") noPublish(p);
   if (p.status !== "running") return [];
   const e = check(p); if (e.length) return stop(p, "План с ошибкой: " + e[0], "plan");
@@ -210,14 +222,19 @@ function next(p) {
   if (help.length && left <= 0 && !own.length && !p.nodes.some(n => n.status === "running")) return stop(p, over(p, "calls"), "calls");
   return [...own, ...help.slice(0, Math.max(0, Math.min(left, p.limits.parallel - run)))];
 }
+/* история проекта: только то, что случилось. who: user, если решил владелец */
+function hist(p, text, who = "") { p.hist = [...arr(p.hist), { at: now(), t: String(text).replace(/\s+/g, " ").slice(0, 300), ...(who ? { who } : {}) }].slice(-80); }
 const texts = v => Array.isArray(v) ? v.filter(x => x && x.text) : [];
 const words = s => new Set(String(s).toLowerCase().match(/[а-яёa-z0-9]{4,}/g)?.map(w => w.slice(0, 6)) || []);
 function brief(p, id, memory = [], o = {}) {
   norm(p);
   const list = v => [].concat(v || []).flatMap(x => String(x).split(",")).map(x => x.trim()).filter(Boolean), write = list(o.write), commit = String([].concat(o.commit || "").pop()).trim();
+  const base = p.base && typeof p.base === "object" ? p.base : null;
   const n = by(p, id), old = n.prev && typeof n.prev === "object" ? n.prev : null, from = old ? old.id : n.prev, was = from && p.nodes.find(x => x.id === from), w = words(p.goal + " " + n.title + " " + n.desc);
   const mem = memory.map(m => m.data || m).map(m => [m, [...words(m.text)].filter(x => w.has(x)).length + (m.kind === "rule" ? 9 : 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).filter((x, i, l) => x[0].kind === "rule" || i < 6 + l.filter(y => y[0].kind === "rule").length);
-  return [`Проект: ${p.title || p.goal.slice(0, 80)}`, `Просьба владельца дословно: ${p.goal}`, `Твой шаг: ${n.title}`, n.desc && `Уточнение: ${n.desc}`, texts(n.orders).length && "Указания владельца, новое важнее старого:\n" + texts(n.orders).map(x => "- " + x.text).join("\n"), `Вернуть: ${n.want}`,
+  return [`Проект: ${p.title || p.goal.slice(0, 80)}`, `Просьба владельца дословно: ${p.goal}`,
+    base && `Это доработка проекта «${base.title || ""}». ${base.goal ? "Первая просьба: " + String(base.goal).slice(0, 600) + ". " : ""}${base.report ? "Прошлый итог: " + String(base.report).slice(0, 1200) : ""}`, base && base.why && `Почему владелец вернул: ${String(base.why).slice(0, 1200)}`,
+    arr(p.crit).length && (n.kind === "check" || n.id === "report" || n.deps.length === 0) && "Критерии завершения: " + arr(p.crit).filter(x => x.t).map(x => x.t).join("; "), `Твой шаг: ${n.title}`, n.desc && `Уточнение: ${n.desc}`, texts(n.orders).length && "Указания владельца, новое важнее старого:\n" + texts(n.orders).map(x => "- " + x.text).join("\n"), `Вернуть: ${n.want}`,
     commit && `Коммит: ${commit}${n.kind === "check" ? ". Проверяй его, а не рабочую папку" : ""}`, write.length && `Менять можно только эти файлы: ${write.join(", ")}`,
     old && (old.out || old.err) && `Шаг уже запускали, прошлый итог: ${String(old.out || "ошибка: " + old.err).slice(0, 1200)}`,
     was && `Твои прошлые замечания, проверь каждое: ${was.out}`, was && p.nodes.filter(x => isFix(x) && x.deps.includes(was.id) && x.out).map(x => `Что исправлено: ${x.out}`).join("\n"),
@@ -250,6 +267,8 @@ function usage(p, n, o) {
   n.tokens += +o.tokens || 0; n.tools += +o.tools || 0; n.ms += +o.ms || (n.t0 && now() - n.t0) || 0; n.t1 = now();
   for (const f of [].concat(o.file || [])) { const [path, ...w] = f.split("="); if (!p.files.some(x => x.path === path)) p.files.push({ path, what: w.join("=") }); }
   n.shots.push(...[].concat(o.shot || []));
+  /* замечания отдельными строками: из каждого владелец может сделать задачу */
+  const f = [].concat(o.find || []).map(x => String(x).trim().slice(0, 400)).filter(Boolean); if (f.length) n.finds = [...arr(n.finds), ...f.map(t => ({ t }))].slice(-40);
 }
 /* отменён во время работы: отчёт ещё не приходил */
 const late = n => n.status === "cancelled" && n.t0 && !n.t1;
@@ -269,6 +288,7 @@ function repair(p, n) {
   if (sib.some(x => !ok(x))) return;
   const bad = sib.filter(x => x.status === "done" && x.verdict === "fix"); if (!bad.length) return;
   if (p.rounds >= p.limits.rework) { for (const x of bad) x.status = "failed"; stop(p, `После ${p.rounds} ${p.rounds % 10 === 1 && p.rounds % 100 !== 11 ? "круга" : "кругов"} исправлений не приняли: ${bad.map(x => x.title).join(", ")}. Что делать?`, "rework"); return; }
+  hist(p, `Круг исправлений ${p.rounds + 1}: не приняли ${bad.map(x => "«" + x.title + "»").join(", ")}`);
   const k = ++p.rounds, fid = "fix" + k, aid = "auto-" + k, base = x => x.id.replace(/-\d+$/, ""), swap = (a, b) => { for (const y of p.nodes) if (y.id !== fid && y.deps.includes(a)) y.deps = y.deps.map(d => d === a ? b : d); };
   p.nodes.push({ ...author(p), ...blank(), id: fid, title: "Исправить замечания, круг " + k, desc: "Исправь все замечания проверяющих разом.", kind: "work", deps: bad.map(x => x.id), want: "Что исправлено по каждому замечанию", prio: n.prio });
   /* предложения и исследования страниц не меняют, автопроверка им не нужна */
@@ -291,7 +311,7 @@ function author(p) {
 }
 function fail(p, id, o = {}) {
   norm(p); const n = by(p, id), dead = late(n); if (n.status !== "running" && !dead) throw Error(`Шаг ${id} не запущен: ${n.status}`);
-  usage(p, n, o); n.err = String(o.err || "Без объяснения").slice(0, 600); note(n, "Ошибка: " + n.err);
+  usage(p, n, o); n.err = String(o.err || "Без объяснения").slice(0, 600); n.fails = [...arr(n.fails), { at: now(), kind: why(o.kind, n.err), text: n.err.slice(0, 200) }].slice(-20); note(n, "Ошибка: " + n.err);
   if (dead) return touch(p);
   if (++n.tries < 2) n.status = "ready"; else { n.status = "failed"; stop(p, `Шаг «${n.title}» не получился дважды: ${n.err.slice(0, 200)}`, "fail"); }
   return touch(p);
@@ -309,17 +329,21 @@ function resume(p, o = {}) {
   if (["done", "cancelled"].includes(p.status)) return p;
   if (+o.ms > 0) p.limits.ms = +o.ms;
   if (p.status === "needs" && p.why === "hold") for (const n of held(p)) { n.hold = false; note(n, "Пауза снята"); }
+  const lim = { ...p.limits }, from = p.status;
   for (const k of ["calls", "tokens", "rework"]) { if (+o[k] > 0) p.limits[k] = +o[k]; if (+g[k] > 0 && Number.isFinite(+g[k])) p.limits[k] += Math.floor(+g[k]); }
   /* непринятая проверка не запускается заново: touch создаст исправление, а без свободного круга снова остановит */
   for (const n of p.nodes) if (n.status === "failed") { if (n.kind === "check" && n.verdict === "fix") n.status = "done"; else { n.status = "ready"; n.tries = 0; } }
+  const up = [["calls", "запусков"], ["tokens", "токенов"], ["rework", "кругов исправлений"]].filter(([k]) => p.limits[k] !== lim[k]).map(([k, t]) => `${t} ${lim[k]} → ${p.limits[k]}`);
+  hist(p, (from === "review" ? "План запущен" : "Работа продолжена") + (up.length ? ". Лимит: " + up.join(", ") : ""), "user");
   p.status = "running"; p.ask = p.why = ""; touch(p); next(p); return p;
 }
 function cancel(p) {
   norm(p); p.control = ""; delete p.grant; if (p.status === "done") return p;
   for (const n of p.nodes) if (!ok(n)) { if (n.status === "running") note(n, "Отменено во время работы"); n.status = "cancelled"; }
+  if (p.status !== "cancelled") hist(p, "Проект остановлен", "user");
   p.status = "cancelled"; p.ask = p.why = ""; p.used = used(p); p.at = now(); return p;
 }
-function recover(p) { norm(p); let k = 0; for (const n of p.nodes) if (n.status === "running") { n.status = "ready"; n.err = "Прервано, запускается снова"; note(n, n.err); k++; } touch(p); return k; }
+function recover(p) { norm(p); let k = 0; for (const n of p.nodes) if (n.status === "running") { n.status = "ready"; n.err = "Прервано, запускается снова"; n.fails = [...arr(n.fails), { at: now(), kind: "cut", text: n.err }].slice(-20); note(n, n.err); k++; } touch(p); return k; }
 /* расход остановленного шага приходит позже остановки; время уже посчитано */
 function spent(p, id, o = {}) {
   norm(p); const n = by(p, id), { ms, t1 } = n, out = String(o.out || "").trim();
@@ -360,7 +384,7 @@ function wake(p) {
   if (p.control) return;
   if (p.status === "done" || p.status === "needs" && (["gate", "hold"].includes(p.why) || ["fail", ""].includes(p.why) && !p.nodes.some(dead))) { p.status = "running"; p.ask = p.why = ""; }
 }
-const can = (p, n) => { const u = used(p); return p.status === "running" && !p.control && n.status === "ready" && u.tokens < p.limits.tokens && (n.agent === "lead" || u.calls < p.limits.calls && busy(p) < p.limits.parallel); };
+const can = (p, n) => { const u = used(p); return p.status === "running" && !p.control && n.status === "ready" && u.tokens < p.limits.tokens && (n.agent === "lead" || p.nodes.filter(x => x.status === "ready" && x.agent !== "lead" && (x === n || x.prio < n.prio || x.prio === n.prio && p.nodes.indexOf(x) < p.nodes.indexOf(n))).length <= Math.min(p.limits.calls - u.calls, p.limits.parallel - busy(p))); };
 function queued(p, n, text) {
   const go = can(p, n), w = n.deps.map(d => by(p, d)).filter(d => !ok(d)), pre = p.control === "pause" || p.status === "paused" ? "Начнётся, когда снимешь проект с паузы" : p.status === "review" ? "Начнётся, когда запустишь план" : p.status === "needs" ? "Проект ждёт ответа: " + p.ask : n.status === "approval" ? "Ждёт разрешения в чате" : w.length ? "Начнётся после: " + names(w) : go ? "Можно запускать" : "Ждёт очереди: свободных запусков сейчас нет";
   return yes(text + ". " + pre, { do: go ? "start" : "none" });
@@ -458,17 +482,18 @@ function order(p, o, set = {}, id = p.id) {
   const step = String(o.step ?? "").trim(), k = [o.at, o.kind, step].join("|"), was = arr(p.applied).find(x => x.k === k);
   if (was) return { ok: true, do: "none", patch: was.patch, why: "", offer: [], again: true, was: was.do };
   const q = norm(JSON.parse(JSON.stringify(p))), bad = check(q).length, r = seal(apply(q, o, step, set)); if (!r.ok) return r;
-  if (o.kind !== "status") touch(q);
+  if (o.kind !== "status") { const n = q.nodes.find(x => x.id === (r.step || step)); hist(q, `${WORD[o.kind]}${n ? " «" + n.title + "»" : ""}${o.text ? ": " + String(o.text).slice(0, 200) : o.kind === "assign" || o.kind === "prio" ? ": " + o.value : ""}`, "user"); if (n) n.touched = (+n.touched || 0) + 1; touch(q); }
   const e = check(q); if (e.length && !bad) return seal(no("Указание сломало бы план: " + e[0]));
   q.applied = [...arr(q.applied), { k, do: r.do, patch: r.patch }].slice(-100);
   for (const x of Object.keys(p)) delete p[x]; Object.assign(p, q); return r.step || !step ? r : { ...r, step };
 }
-const arr = v => Array.isArray(v) ? v.filter(Boolean) : [];
+const WORD = { say: "Указание к шагу", after: "Новая задача", pause: "Пауза шага", resume: "Снята пауза с шага", stop: "Остановлен шаг", retry: "Повтор шага", assign: "Другой агент у шага", prio: "Приоритет шага" };
+function arr(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
 /* только предупреждаем: останавливает владелец */
 const slow = p => +p.limits?.ms > 0 ? p.nodes.filter(n => n.status === "running" && n.t0 && now() - n.t0 > +p.limits.ms) : [];
 const warn = p => [...slow(p).map(n => `ВНИМАНИЕ: шаг ${n.id} «${n.title}» идёт ${min(now() - n.t0)} мин, лимит ${min(+p.limits.ms)} мин`), ...(held(p).length ? ["На паузе по указанию владельца: " + held(p).map(n => n.id).join(", ")] : [])];
 const line = p => { const d = p.nodes.filter(ok).length, u = used(p); return `${p.status} | ${p.type}/${p.mode} | ${d}/${p.nodes.length} шагов | запусков ${u.calls}/${p.limits.calls}, токенов ${u.tokens}/${p.limits.tokens}, кругов ${p.rounds}/${p.limits.rework}${p.ask ? " | ЖДЁТ: " + p.ask : ""}`; };
-module.exports = { classify, plan, check, next, brief, start, finish, fail, approve, resume, cancel, recover, log, noPublish, order, spent, slow, pick, used, touch, PLANS, LIMITS };
+module.exports = { classify, plan, check, next, brief, start, finish, fail, approve, resume, cancel, recover, log, noPublish, order, spent, slow, pick, used, touch, hist, PLANS, LIMITS, FAILS };
 
 if (require.main === module) {
   const [cmd, file, ...rest] = process.argv.slice(2), o = {}, a = [];
@@ -486,7 +511,7 @@ if (require.main === module) {
     else if (cmd === "next") { const r = next(p); out = r.map(n => `${n.id}: ${n.title} [${n.agent}${n.model ? " " + n.model : ""}]`).join("\n") || "Запускать нечего"; const u = used(p); if (u.tokens > p.limits.tokens * .8 || u.calls > p.limits.calls * .8) out += "\nВНИМАНИЕ: израсходовано больше 80% лимита"; out = [out, ...warn(p)].join("\n"); }
     else if (cmd === "brief") out = brief(p, a[0], mem, o);
     else if (cmd === "start") start(p, a);
-    else if (cmd === "finish") finish(p, a[0], o);
+    else if (cmd === "finish") { finish(p, a[0], o); const n = by(p, a[0]); if (["ui-ux-auditor", "qa-engineer"].includes(n.agent) && !n.shots.length) out = "Снимков в итоге нет. Есть у агента: положи в shots/ и передай --shot"; }
     else if (cmd === "fail") fail(p, a[0], o);
     else if (cmd === "spent") spent(p, a[0], o);
     else if (cmd === "status") out = warn(p).join("\n");
