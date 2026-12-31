@@ -45,6 +45,8 @@ function quo(n){
   if(m) n=(m[1]??m[2]??m[3]??m[4]).trim();
   return n?"«"+n.replace(/[«“]/g,"„").replace(/[»”]/g,"“").replace(/(^|[\s(„-])"(?=\S)/g,"$1„").replace(/"/g,"“")+"»":"вашей компании";
 }
+/* имя с кавычками внутри («Пекарня „Корочка“») в сообщении читается плохо: обращаемся к самому клиенту */
+const toWho=n=>{ const q=quo(n); return q.includes("„")?"вас ("+str(n,80)+")":q };
 const CITY={"Астана":"Астане","Шымкент":"Шымкенте","Караганда":"Караганде","Тараз":"Таразе","Павлодар":"Павлодаре","Костанай":"Костанае","Уральск":"Уральске","Семей":"Семее","Усть-Каменогорск":"Усть-Каменогорске","Кызылорда":"Кызылорде","Петропавловск":"Петропавловске","Талдыкорган":"Талдыкоргане","Туркестан":"Туркестане","Кокшетау":"Кокшетау","Алматы":"Алматы","Актобе":"Актобе","Атырау":"Атырау","Актау":"Актау","Каскелен":"Каскелене","Талгар":"Талгаре","Конаев":"Конаеве"};
 const inCity=c=>{ c=str(c,60); return !c?"":own(CITY,c)?" в "+CITY[c]:" в городе "+c };
 /* имя из анкеты берём, если в настройках его не меняли и в ответе только имя */
@@ -121,17 +123,27 @@ function undoPay(lead){
   l.deal.pay.pop(); if(!l.deal.pay.length&&l.stAt) delete l.stAt["оплата"];
   return l.status==="оплачено"&&deal(l).left>0?setStatus(l,"в работе",{}).lead:l;
 }
+/* этап до отказа: записан при отказе, а если нет, выводим из дат */
+function before(l){
+  const t=l.stAt||{};
+  if(l.prev&&l.prev!=="отказ"&&STATUSES.includes(l.prev)) return l.prev;
+  if(t["в работе"]) return "в работе";
+  if(t["демо"]) return "демо";
+  if(t["ответили"]||l.repliedAt||l.consent===true) return "ответили";
+  if(l.wroteAt||l.askedAt||t["написал"]) return "написал";
+  return STATUSES[0];
+}
 /* напоминание одно: черновик ушёл три дня назад или раньше, клиент молчит */
 const remindable=(l,now)=>!!l&&!l.stop&&["написал","демо"].includes(l.status)&&sentDemo(l)&&!l.followedAt&&(now||Date.now())-l.wroteAt>=3*DAY;
 function setStatus(lead,st,S0,now){
   now=now||Date.now(); const l=clone(lead), S=clone(S0)||{}, was=l.status||STATUSES[0];
   if(!STATUSES.includes(st)) return {lead:l,S};
   l.status=st; l.stAt=l.stAt||{};
-  if(!l.stAt[st]||st==="ответили") l.stAt[st]=now; /* каждый новый ответ клиента снова ждёт реакции */
+  if(!l.stAt[st]||st==="ответили"&&was!=="отказ") l.stAt[st]=now; /* каждый новый ответ клиента снова ждёт реакции */
   if(was==="оплачено"&&st!=="оплачено"){ dropAuto(l); delete l.stAt["оплачено"] }
   if(st==="отказ"&&was!=="отказ"){ /* прошлый отказ остаётся в истории, причина и шаг начинаются заново */
     const old=when(l.stAt[st]); if(old&&old!==now) l.ev=arr(l.ev).concat({at:old,t:"other",x:refuseText(l)}).slice(-200);
-    l.stAt[st]=now; delete l.why; delete l.next;
+    l.stAt[st]=now; delete l.why; delete l.next; l.prev=was; /* куда вернуть */
   }
   if(st==="написал"){
     if(!l.wroteAt&&(!l.askedAt||l.consent===true)) l.wroteAt=now;
@@ -194,7 +206,7 @@ function quote(l,S){ S=conf(S);
   const total=on.reduce((s,x)=>s+x.price,0), days=on.reduce((s,x)=>s+x.days,0), pp=ppOf(l);
   const url=link(l,S,{...common(l,S),g:gapCode(l),e:DEMO.today()+DEMO.TTL,q:on.map(x=>[x.k,x.price]),pp:pp===50?0:pp});
   const card=on.find(x=>x.k==="site_card"), full=priceNum(S.site_card), cut=card&&S.start&&card.price===priceNum(S.start)&&full>card.price?`\nЦена сайта-визитки для первых трёх компаний: ${fmtT(card.price)} вместо ${fmtT(full)}.`:"";
-  const text=on.length?`Добрый день! Подготовил расчёт для ${quo(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.${cut}\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. ${editsTxt(editsOf(l))} Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
+  const text=on.length?`Добрый день! Подготовил расчёт для ${toWho(l.name)}: ${on.map(x=>/^Telegram/.test(x.t)?x.t:x.t[0].toLowerCase()+x.t.slice(1)).join(" + ")}, ${fmtT(total)}, срок ${dTxt(days)}.${cut}\nВсё по пунктам здесь, лишнее можно снять галочкой, сумма пересчитается:\n${url}\n\nПредоплата ${pp}%, остальное после запуска. ${editsTxt(editsOf(l))} Домен и хостинг отдельно. Есть вопросы по пунктам?`:"";
   return {items,total,days,edits:editsOf(l),text,url};
 }
 function deal(l){ const sum=Math.max(0,+(l.deal&&l.deal.sum)||0), paid=paidOf(l); return {sum,paid,left:Math.max(0,sum-paid),pre:preOf(l,sum)} }
@@ -219,15 +231,15 @@ function docs(l,S){ S=conf(S);
   const c=url("c"), i=url("i"), miss=[!sum&&"сумма сделки",!S.legal&&"ФИО или ИП",!(S.kaspi||S.bank)&&"Kaspi или счёт в банке",
     /* страница договора всегда пишет 2 круга */ editsOf(l)!==2&&`верное число правок в договоре: там 2 круга, а в расчёте ${editsOf(l)}`].filter(Boolean);
   return {miss,
-    contract:{url:c,text:`Добрый день! Отправляю договор на сайт для ${quo(l.name)}:\n${c}\n\n${editsTxt(editsOf(l))} Прочитайте, пожалуйста. Если что-то непонятно, спросите. Договор можно сохранить в PDF или распечатать.`},
-    invoice:{url:i,text:sum&&!pay?`Добрый день! Оплата за сайт для ${quo(l.name)} получена полностью, спасибо.`:`Добрый день! Счёт на ${paid<pre?"предоплату":"оплату остатка"}, ${fmtT(pay)}:\n${i}\n\n${editsTxt(editsOf(l))}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`}};
+    contract:{url:c,text:`Добрый день! Отправляю договор на сайт для ${toWho(l.name)}:\n${c}\n\n${editsTxt(editsOf(l))} Прочитайте, пожалуйста. Если что-то непонятно, спросите. Договор можно сохранить в PDF или распечатать.`},
+    invoice:{url:i,text:sum&&!pay?`Добрый день! Оплата за сайт для ${toWho(l.name)} получена полностью, спасибо.`:`Добрый день! Счёт на ${paid<pre?"предоплату":"оплату остатка"}, ${fmtT(pay)}:\n${i}\n\n${editsTxt(editsOf(l))}${S.kaspi?`\n\nОплатить можно переводом на Kaspi по номеру ${S.kaspi}.`:""}`}};
 }
 function brief(l,S){ S=conf(S); const url=link(l,S,{...common(l,S),...contactsOf(l),b:1,e:DEMO.today()+30});
-  return {url,text:`Добрый день! Чтобы собрать сайт для ${quo(l.name)}, заполните, пожалуйста, короткую анкету: услуги, цены, часы работы и куда присылать заявки.\n${url}\n\nФото и логотип можно прислать сюда.`} }
+  return {url,text:`Добрый день! Чтобы собрать сайт для ${toWho(l.name)}, заполните, пожалуйста, короткую анкету: услуги, цены, часы работы и куда присылать заявки.\n${url}\n\nФото и логотип можно прислать сюда.`} }
 
 /* ---------- сообщения ---------- */
 function messages(l,S0,me){
-  const S=conf(S0), n=quo(l.name), hi=`Здравствуйте! Я ${myName(S,me)}, делаю сайты${inCity(S.city)}.`, demo=demoUrl(l,S), port=portUrl(l,S);
+  const S=conf(S0), n=toWho(l.name), hi=`Здравствуйте! Я ${myName(S,me)}, делаю сайты${inCity(S.city)}.`, demo=demoUrl(l,S), port=portUrl(l,S);
   const start=money(S.start), full=money(S.site_card||DEF.site_card), site=l.checked===true&&!l.website;
   const who=`Обо мне и примеры сайтов: ${port}`;
   /* без ключа уведомлений демо никуда не отправляет заявку, обещать обратное нельзя */
@@ -305,7 +317,7 @@ function history(l){
 const isEarly=l=>["не связывались","написал","демо"].includes(l.status||STATUSES[0]);
 const wants=l=>!!l.acceptAt&&l.acceptAt>=(l.repliedAt||0)&&(isEarly(l)||l.status==="ответили");
 const unanswered=l=>wants(l)||(l.status==="ответили"&&!((l.repliedAt||0)>((l.stAt&&l.stAt["ответили"])||0)));
-const allowed=l=>l.consent===true&&isEarly(l)&&!sentDemo(l);
+const allowed=l=>l.consent===true&&(isEarly(l)||l.status==="ответили")&&!sentDemo(l);
 function next(l,now){
   l=l||{}; now=now||Date.now(); const st=l.status||STATUSES[0];
   if(l.stop||st==="отказ"||st==="оплачено") return null;
@@ -471,6 +483,6 @@ function aboutBlocks(me,S){
   ].filter(b=>b.p);
 }
 
-const Core={priceIn,NICHES,STATUSES,wants,allowed,unanswered,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
+const Core={before,priceIn,NICHES,STATUSES,wants,allowed,unanswered,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);

@@ -10,7 +10,12 @@ const seenAt=l=>Math.max(+l.openedAt||0,+l.quoteOpenedAt||0,+l.formAt||0);
 /* клиент. x: {now, plan:false (без своих шагов и звонков), project: последний проект клиента, active: он ещё идёт, accepted: результат принят}
    kind: ask, demo, reply, remind, look (смотрел черновик), decide (узнать решение по расчёту)
    act.k: msg (открыть сообщение, kind вид), answered, win, sum, hire, close (перевести в «Оплачено»), project, paid, call, done */
-function lead(l,x){
+/* «Написал» и «Черновик»: ждём клиента. Если главная кнопка другая, рядом стоит «Клиент ответил» (also) */
+function lead(l,x){const r=turnOf(l,x),s=C.stageOf(l);
+  if(!r.closed&&(s===1||s===3)&&r.act&&r.act.k!=="answered"&&r.kind!=="reply"&&r.kind!=="demo") r.also=true;
+  return r;
+}
+function turnOf(l,x){
   x=x||{};const now=x.now||Date.now(),s=C.stageOf(l),of=C.STAGES.length;
   const R=(say,act,after,o)=>({step:s,of,stage:C.STAGES[s]||"",next:C.STAGES[s+1]||"",say,act:act||null,after:after||"",mine:!!act,...o});
   if(l.stop) return R("Клиент просил не писать. Делать ничего не нужно",null,"",{closed:true});
@@ -39,7 +44,7 @@ function lead(l,x){
   if(s===0) return R("Компания о тебе ещё не знает. Напиши первым",A("msg","Написать клиенту"),w,{kind:"ask"});
   if(C.remindable(l,now)) return R("Ответа нет. Можно напомнить один раз",A("msg","Напомнить"),w,{kind:"remind"});
   /* отметка ответа твоего хода не ждёт: это на случай, когда клиент написал */
-  const wait=t=>R(t,A("answered","Отметить ответ"),"Выберешь, что ответил клиент",{mine:false}), seen=seenAt(l);
+  const wait=t=>R(t,A("answered","Клиент ответил"),"Выберешь, что ответил клиент",{mine:false}), seen=seenAt(l);
   if(s!==2&&seen>Math.max(+l.wroteAt||0,+l.followedAt||0,+l.repliedAt||0)&&!l.followedAt) return R(l.formAt?"Клиент попробовал форму в черновике. Спроси, что поменять":"Клиент открыл черновик. Спроси, что поменять",A("msg","Написать клиенту"),w,{kind:"look"});
   if(s===1) return wait(l.wroteAt&&(!l.askedAt||l.wroteAt>l.askedAt)?"Черновик отправлен. Ждём ответа в WhatsApp":"Ждём ответа. Он придёт в WhatsApp");
   const sent=l.quote&&(l.quote.sentAt||(l.quote.sent||[]).length);
@@ -57,7 +62,7 @@ function project(p,x){
   const cut=(t,n)=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t};
   const nodes=Array.isArray(p.nodes)?p.nodes:[],begun=nodes.some(n=>n.status==="done"||n.runs>0);
   if(p.returned&&st==="done") return R(2,"Возвращено на доработку"+(p.back?": "+cut(p.back,90):""),x.next?A("next","Открыть доработку"):null);
-  if(p.accepted) return R(4,"Принято. На сайт само не выйдет");
+  if(p.accepted) return R(4,"Принято. Сайт ещё не опубликован");
   if(p.again&&(st==="failed"||st==="cancelled")) return R(2,"Начато заново новым проектом",x.next?A("next","Открыть новый проект"):null,"",{mine:false});
   if(p.control==="cancel"&&["new","review","running","paused","needs"].includes(st)) return R(begun?2:0,"Остановится после текущего шага. Делать ничего не нужно");
   if(st==="new"){
@@ -82,8 +87,8 @@ function project(p,x){
   if(st==="done"){
     const seen=!!p.url||(p.files||[]).length>0||(p.shots||[]).length>0||nodes.some(n=>(n.shots||[]).length);
     if(!seen&&x.shown) return R(3,"Просьба показать передана. Ждём страницу или снимки",null,"",{blind:true});
-    if(!seen&&!["audit","text","client","research","bot"].includes(p.type)&&p.type) return R(3,"Готово, но показать нечего: ни страницы, ни снимков",A("show","Попросить показать"),"Принять можно и так",{blind:true});
-    return R(3,"Работа готова. Посмотри и реши",A("accept","Принять"),"Проект уйдёт из дел. На сайт само не выйдет");
+    if(!seen&&!["audit","text","client","research","bot"].includes(p.type)&&p.type) return R(3,"Агенты закончили, но не приложили ни страницы, ни снимков",A("show","Попросить показать"),"Принять можно и так",{blind:true});
+    return R(3,"Работа готова. Посмотри и реши",A("accept","Принять"),"Проект уйдёт из дел. Сайт сам не опубликуется");
   }
   if(st==="failed") return R(2,"Работа остановилась с ошибкой"+(x.err||p.err?": "+cut(x.err||p.err,120):""),A("again","Начать заново"),"Откроется то же задание",{bad:true});
   if(st==="cancelled") return R(2,"Ты остановил проект",A("again","Начать заново"),"Откроется то же задание",{mine:false});
