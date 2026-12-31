@@ -18,6 +18,8 @@ function range(id,now=Date.now(),a,b){
   return{id,from,to,days,prev:{from:shift(from,-days),to:from}};
 }
 const within=(x,r)=>x>0&&x>=r.from&&x<r.to;
+/* расход без даты, как и оплата, виден только за всё время */
+const kin=(k,r)=>inn(t(k.at),r);
 /* запись без даты видна только за всё время */
 const inn=(x,r,ok=true)=>x?within(x,r):r.id==="all"&&!!ok;
 
@@ -33,13 +35,17 @@ const nodes=p=>arr(p.nodes).length||Array.isArray(p.nodes)?arr(p.nodes):Object.v
 const okN=n=>n.status==="done"&&n.verdict!=="fix"||n.status==="reused";
 const ACT=["new","planning","planned","review","running","paused","needs"], live=p=>ACT.includes(p.status), born=p=>first(p.created,...nodes(p).map(n=>n.t0));
 const doneP=p=>p.status==="done"?t(p.doneAt)||Math.max(0,...nodes(p).map(n=>t(n.t1)))||t(p.at):0;
+/* сбои шага: с причиной, а в старых записях только из журнала */
+const fails=n=>arr(n.fails).length?arr(n.fails).filter(x=>x&&x.kind!=="cut"):arr(n.log).filter(x=>/^Ошибка:/.test(String(x&&x.text))).map(x=>({at:x.t,kind:"other",text:x.text}));
+/* доработка продолжает тот же проект: деньги и расходы у них общие */
+const rootOf=(P,p)=>{const m=new Set();while(p.from&&!m.has(p.id)){m.add(p.id);const q=P.find(x=>x.id===p.from);if(!q)break;p=q}return p.id};
 const paidOf=(l)=>sum(pays(l),p=>p.a);
 
 /* данные раскладываются один раз, показатели берут готовое */
 function facts(d){
   const L=arr(d.leads).filter(l=>l&&l.name),P=arr(d.projects).filter(Boolean),T=arr(d.todo).filter(Boolean),K=arr(d.costs).filter(x=>x&&num(x.sum)>0),O=arr(d.orders).filter(Boolean);
   const pay=L.flatMap(l=>pays(l).filter(p=>num(p.a)).map(p=>({at:t(p.at),sum:num(p.a),lead:l.id,name:l.name})));
-  const steps=P.flatMap(p=>nodes(p).filter(n=>n.agent&&n.agent!=="lead"&&(num(n.runs)||n.t0)).map(n=>({...n,project:p.id,pt:p.title||p.goal||"",err:arr(n.log).filter(x=>/^Ошибка:/.test(String(x&&x.text))).length,at:t(n.t0)})));
+  const steps=P.flatMap(p=>nodes(p).filter(n=>n.agent&&n.agent!=="lead"&&(num(n.runs)||n.t0)).map(n=>({...n,project:p.id,pt:p.title||p.goal||"",err:fails(n).length,stops:arr(n.log).filter(x=>/^Остановлен владельцем/.test(String(x&&x.text))).length,at:t(n.t0)})));
   const wait=(p,n)=>{const b=arr(n.deps).map(i=>nodes(p).find(x=>x.id===i)).filter(Boolean).map(x=>t(x.t1));const a=b.length?Math.max(...b):born(p);return a&&t(n.t0)>=a?t(n.t0)-a:null};
   const waits=P.flatMap(p=>nodes(p).filter(n=>n.agent!=="lead"&&n.t0&&num(n.runs)<=1).map(n=>({at:t(n.t0),ms:wait(p,n),id:n.id,project:p.id}))).filter(x=>x.ms!==null);
   return{L,P,T,K,O,pay,steps,waits,A:ob(d.agents),log:arr(d.log),V:arr(d.activity).filter(Boolean)};
@@ -65,16 +71,21 @@ m("toFirst","crm","До первого сообщения","days","down","Ско
 m("toDeal","crm","От сообщения до сделки","days","down","Дни от первого сообщения до договорённости: у половины сделок быстрее, у половины дольше","clients",(f,r)=>{const a=f.L.filter(l=>isDeal(l)&&within(dealAt(l),r)&&wroteAt(l)&&dealAt(l)>=wroteAt(l));return a.length<3?no(`Мало данных: сделок ${a.length}, нужно хотя бы 3`):{v:med(a.map(l=>(dealAt(l)-wroteAt(l))/DAY)),rows:a}});
 
 m("revenue","money","Получено","money","up","Сумма отмеченных оплат за период","money",(f,r)=>{if(!f.pay.length)return{...no("Оплат ещё не было"),kind:"pay"};const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at);return{v:sum(a,p=>p.sum),rows:a,kind:"pay"}});
-m("spent","money","Расходы","money","down","Сумма расходов, которые ты внёс за период","money",(f,r)=>{if(!f.K.length)return{...no("Расходы ещё не внесены"),kind:"cost"};const a=f.K.filter(k=>within(t(k.at),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
-m("profit","money","Прибыль","money","up","Получено минус внесённые расходы. Налоги и подписка входят, только если ты внёс их сам","money",(f,r)=>{if(!f.K.length)return no("Внеси хотя бы один расход, иначе прибыль равна выручке");const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),b=f.K.filter(k=>within(t(k.at),r));return{v:sum(a,p=>p.sum)-sum(b,k=>k.sum),rows:[...a,...b],kind:"cash"}});
+m("spent","money","Расходы","money","down","Сумма расходов, которые ты внёс за период","money",(f,r)=>{if(!f.K.length)return{...no("Расходы ещё не внесены"),kind:"cost"};const a=f.K.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
+m("profit","money","Прибыль","money","up","Получено минус внесённые расходы. Налоги и подписка входят, только если ты внёс их сам","money",(f,r)=>{if(!f.K.length)return no("Внеси хотя бы один расход, иначе прибыль равна выручке");const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),b=f.K.filter(k=>kin(k,r));return{v:sum(a,p=>p.sum)-sum(b,k=>k.sum),rows:[...a,...b],kind:"cash"}});
 const AI="ИИ и подписки";
 m("margin","money","Рентабельность проектов","pct","up","Прибыль от оплат по проектам, где внесены и оплата клиента, и расходы. Проекты без расходов не входят","projects",(f,r)=>{
-  const a=f.P.filter(p=>p.lead&&f.K.some(k=>k.project===p.id)).map(p=>({p,x:project(f,p)})).filter(z=>z.x.paid>0&&!z.x.shared&&f.pay.some(y=>y.lead===z.p.lead&&(r.id==="all"||within(y.at,r))));
-  const pd=new Set(f.P.filter(p=>p.lead&&f.pay.some(y=>y.lead===p.lead&&(r.id==="all"||within(y.at,r)))).map(p=>p.id));
+  const R0=f.P.filter(p=>rootOf(f.P,p)===p.id),a=R0.filter(p=>p.lead).map(p=>({p,x:project(f,p)})).filter(z=>z.x.spent!==null).filter(z=>z.x.paid>0&&!z.x.shared&&f.pay.some(y=>y.lead===z.p.lead&&(r.id==="all"||within(y.at,r))));
+  const pd=new Set(R0.filter(p=>p.lead&&f.pay.some(y=>y.lead===p.lead&&(r.id==="all"||within(y.at,r)))).map(p=>p.id));
   if(!a.length)return{...no("Нужен проект, где есть оплата клиента и записан расход"),kind:"project"};
   const i=sum(a,z=>z.x.paid),o=sum(a,z=>z.x.spent);return{v:(i-o)/i*100,rows:a.map(z=>z.p),kind:"project",whole:true,note:`посчитано по ${a.length} из ${pd.size} оплаченных`}});
-m("aiCost","money","Расходы на ИИ","money","down","Сколько ты внёс в «Расходы» с видом «ИИ и подписки». Цену отдельного запуска подписка не сообщает","money",(f,r)=>{const all=f.K.filter(k=>k.kind===AI);if(!all.length)return{...no("Внеси подписку в «Расходы», вид «ИИ и подписки»"),kind:"cost"};const a=all.filter(k=>within(t(k.at),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
-m("due","money","Ждём оплат","money","","Остаток по сделкам в работе","clients",f=>{if(!f.L.some(isDeal))return no("Сделок ещё не было");const a=f.L.filter(l=>isDeal(l)&&C.deal(l).left>0);return{v:sum(a,l=>C.deal(l).left),rows:a}},NOW);
+m("aiCost","money","Расходы на ИИ","money","down","Сколько ты внёс в «Расходы» с видом «ИИ и подписки». Цену отдельного запуска подписка не сообщает","money",(f,r)=>{const all=f.K.filter(k=>k.kind===AI);if(!all.length)return{...no("Внеси подписку в «Расходы», вид «ИИ и подписки»"),kind:"cost"};const a=all.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
+const costKind=k=>k.kind===AI?"ai":k.project?"proj":"oper",part=(id,t,hint)=>m(id,"money",t,"money","down",hint,"money",(f,r)=>{const all=f.K.filter(k=>costKind(k)===id.slice(4));if(!all.length)return{...no("Таких расходов ещё не внесено"),kind:"cost"};const a=all.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
+part("costproj","Расходы проектов","Расходы, записанные на конкретный проект, кроме «ИИ и подписки»");
+part("costoper","Общие расходы","Расходы без проекта, кроме «ИИ и подписки»: связь, реклама, сервисы");
+m("late","money","Просрочено к оплате","money","down","Остаток по сделкам, где срок сдачи прошёл или сделка уже закрыта как оплаченная. Входит в «Ждём оплат»","clients",(f,r,now)=>{if(!f.L.some(isDeal))return no("Сделок ещё не было");const a=f.L.filter(l=>isDeal(l)&&C.deal(l).left>0&&(overdue(l,now)||C.stageOf(l)===5));return{v:sum(a,l=>C.deal(l).left),rows:a}},NOW);
+m("expProfit","money","Ожидаемая прибыль","money","up","По сделкам в работе: вся сумма договорённости минус уже записанные расходы их проектов. Будущие расходы сюда не входят","clients",f=>{const a=f.L.filter(l=>C.stageOf(l)===4&&C.deal(l).sum>0);if(!a.length)return no("Сделок в работе с суммой нет");const s=new Set(a.map(l=>l.id)),pr=new Set(f.P.filter(p=>s.has(p.lead)).map(p=>p.id)),k=f.K.filter(x=>pr.has(x.project));return{v:sum(a,l=>Math.max(C.deal(l).sum,C.deal(l).paid))-sum(k,x=>x.sum),rows:a,note:k.length?"":"расходы по ним не внесены"}},NOW);
+m("due","money","Ждём оплат","money","","Весь остаток по договорённостям: просроченный и тот, чей срок ещё не пришёл","clients",f=>{if(!f.L.some(isDeal))return no("Сделок ещё не было");const a=f.L.filter(l=>isDeal(l)&&C.deal(l).left>0);return{v:sum(a,l=>C.deal(l).left),rows:a}},NOW);
 m("pipeline","money","Сумма предложений","money","up","Последние отправленные расчёты клиентам, с которыми ещё не договорились","clients",f=>{const a=f.L.filter(l=>!isDeal(l)&&!isLost(l)&&!l.stop&&offer(l)>0);return a.length?{v:sum(a,offer),rows:a}:no("Отправленных расчётов без ответа нет")},NOW);
 m("avg","money","Средняя сделка","money","up","Средняя сумма договорённостей за период","clients",(f,r)=>{const a=f.L.filter(l=>isDeal(l)&&within(dealAt(l),r)&&C.deal(l).sum>0);return a.length?{v:sum(a,l=>C.deal(l).sum)/a.length,rows:a}:no("За период сделок с суммой нет")});
 m("perClient","money","Получено с клиента","money","up","Сколько в среднем заплатил клиент, который платил в этом периоде","clients",(f,r)=>{const a=f.pay.filter(p=>within(p.at,r)),n=new Set(a.map(p=>p.lead)).size;return n?{v:sum(a,p=>p.sum)/n,rows:a,kind:"pay"}:no("Оплат за период нет")});
@@ -95,6 +106,15 @@ m("runs","ai","Запуски агентов","n","","Сколько раз аг
 m("success","ai","Успешные запуски","pct","up","Доля запусков, которые закончились итогом, а не ошибкой. Замечания проверяющего ошибкой не считаются","steps",(f,r)=>{const a=f.steps.filter(n=>within(n.at,r)&&n.status!=="running"),n=sum(a,x=>Math.max(1,num(x.runs))),e=sum(a,x=>x.err);return n<5?{...no(`Мало данных: запусков ${n}, нужно хотя бы 5`),kind:"step"}:{v:Math.max(0,n-e)/n*100,rows:a,kind:"step",n,a:Math.max(0,n-e)}});
 m("errors","ai","Ошибки агентов","n","down","Запуски, которые закончились ошибкой","steps",(f,r)=>{const a=f.steps.filter(n=>n.err&&within(n.at,r));return{v:sum(a,n=>n.err),rows:a,kind:"step"}});
 m("retry","ai","Шаги с повтором","pct","down","Доля шагов, которые запускали больше одного раза","steps",(f,r)=>{const a=f.steps.filter(n=>within(n.at,r));return{...share(a.filter(n=>num(n.runs)>1),a,5,`Мало данных: шагов ${a.length}, нужно хотя бы 5`),kind:"step"}});
+m("deliver","ai","Результат получен","pct","up","Из начатых и закончившихся шагов работы: сколько сдали записанный итог. Остановленные и упавшие считаются без результата","steps",(f,r)=>{const a=f.steps.filter(n=>n.kind!=="check"&&within(n.at,r)&&(["done","failed"].includes(n.status)||n.status==="cancelled"));return{...share(a.filter(n=>n.status==="done"&&String(n.out||"").trim()),a,3,`Мало данных: шагов ${a.length}, нужно хотя бы 3`),kind:"step"}});
+/* решение владельца: принял или вернул. Непроверенные проекты не входят */
+const judged=(f,r)=>f.P.filter(p=>within(t(p.returned)||t(p.accepted),r));
+m("accept","ai","Принято тобой","pct","up","Из проектов, по которым ты за период решил: сколько принял, а не вернул на доработку","projects",(f,r)=>{const a=judged(f,r);return{...share(a.filter(p=>!p.returned),a,3,`Мало данных: решений ${a.length}, нужно хотя бы 3`),kind:"project"}});
+m("humanRate","ai","Шаги с твоим вмешательством","pct","","Доля шагов, по которым ты за период давал указания. Вопрос о состоянии вмешательством не считается","steps",(f,r)=>{const s=new Set(f.O.filter(o=>o.kind!=="status"&&o.step&&!o.refused).map(o=>o.project+"/"+o.step)),a=f.steps.filter(n=>within(n.at,r));return{...share(a.filter(n=>s.has(n.project+"/"+n.id)),a,5,`Мало данных: шагов ${a.length}, нужно хотя бы 5`),kind:"step"}});
+/* подписка не сообщает цену запуска. Честная оценка: внесённая сумма, поделённая на сделанное */
+const per=(id,t0,hint,what)=>m(id,"ai",t0,"money","down",hint,"money",(f,r)=>{const k=f.K.filter(x=>x.kind===AI&&within(t(x.at),r)),a=what(f,r);if(!k.length)return no("Внеси подписку за этот период в «Расходы», вид «ИИ и подписки»");return a.length?{v:sum(k,x=>x.sum)/a.length,rows:a,kind:id==="costTask"?"step":"project",note:`${sp(sum(k,x=>x.sum))} ₸ на ${a.length}`}:no("За период делить не на что")});
+per("costTask","ИИ на готовый шаг","Внесённые за период «ИИ и подписки», поделённые на готовые шаги агентов. Это оценка: цену отдельного запуска подписка не сообщает",(f,r)=>f.steps.filter(n=>n.status==="done"&&within(n.at,r)));
+per("costAcc","ИИ на принятый проект","Внесённые за период «ИИ и подписки», поделённые на принятые тобой проекты. Это оценка по тем же данным",(f,r)=>judged(f,r).filter(p=>!p.returned));
 m("human","ai","Твои вмешательства","n","","Указания агентам за период","agents",(f,r)=>({...cnt(f.O.filter(o=>within(t(o.at),r))),kind:"order"}));
 m("stepTime","ai","Время одного запуска","dur","down","Среднее по запускам, где время известно","steps",(f,r)=>{const a=f.steps.filter(n=>num(n.ms)>0&&within(n.at,r));return a.length?{v:sum(a,n=>n.ms)/sum(a,n=>Math.max(1,num(n.runs))),rows:a,kind:"step"}:no("Время запусков за период неизвестно")});
 m("tokens","ai","Токены","tok","","Сколько текста обработали агенты. Подписка не сообщает цену запуска в деньгах, поэтому денег здесь нет","steps",(f,r)=>{const a=f.steps.filter(n=>num(n.tokens)>0&&within(n.at,r));return a.length?{v:sum(a,n=>n.tokens),rows:a,kind:"step"}:no("Расход за период неизвестен")});
@@ -136,16 +156,41 @@ const B={
   projects:f=>group(f.P,p=>p.status),
   agents:(f,r)=>group(f.steps.filter(n=>within(n.at,r)),n=>n.agent,n=>Math.max(1,num(n.runs))).map(g=>({...g,...agent(f,g.t,r)})),
   errors:(f,r)=>group(f.steps.filter(n=>n.err&&within(n.at,r)),n=>n.agent,n=>n.err),
-  costs:(f,r)=>group(f.K.filter(k=>within(t(k.at),r)),k=>String(k.kind||"Другое"),k=>k.sum),
+  fails:(f,r)=>group(f.steps.flatMap(n=>fails(n).filter(x=>within(t(x.at)||n.at,r)).map(x=>({...n,why:FAIL[x.kind]||FAIL.other}))),n=>n.why),
+  costs:(f,r)=>group(f.K.filter(k=>kin(k,r)),k=>String(k.kind||"Другое"),k=>k.sum),
   clients:(f,r)=>group(f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),p=>p.name,p=>p.sum)
 };
+const FAIL={net:"Связь или сервис",limit:"Лимит",access:"Нет доступа",tool:"Инструмент не сработал",bad:"Ответ не по делу",cut:"Прервано",other:"Причина не указана"};
+/* путь работы четырьмя разными вопросами: одно не заменяет другое */
+const CHAIN=[["success","Запуск закончился"],["deliver","Результат получен"],["qaPass","Проверка принята сразу"],["accept","Принял ты"]];
+/* откуда берётся показатель: для справки «Как считается» */
+const SRCM={crm:"Карточки клиентов: отметки о сообщениях, ответах и этапах",money:"Оплаты в сделках и записи в «Финансах», которые внёс ты",work:"Проекты, сделки и задачи",ai:"Записи движка о каждом шаге и твои решения"};
+/* сверка денег: одно и то же число двумя путями и подозрительные записи */
+function money(f,now=Date.now()){
+  const all=sum(f.pay,p=>p.sum),byL=sum(f.L,paidOf),K=sum(f.K,k=>k.sum),c={proj:0,oper:0,ai:0};for(const k of f.K)c[costKind(k)]+=num(k.sum);
+  const bad=[],put=(lv,t,kind,rows)=>rows.length&&bad.push({lv,t,kind,rows}),dup=(a,key)=>{const m=new Map();for(const x of a){const k=key(x);m.set(k,[...(m.get(k)||[]),x])}return[...m.values()].filter(x=>x.length>1).flat()},ids=new Set(f.P.map(p=>p.id)),day=x=>x?day0(x):0,end=shift(day0(now),1);
+  put(3,"Похоже на одну оплату, записанную дважды","pay",dup(f.pay.filter(p=>p.at),p=>[p.lead,day(p.at),p.sum].join("|")));
+  put(3,"Похоже на один расход, записанный дважды","cost",dup(f.K.filter(k=>t(k.at)),k=>[k.project||"",day(t(k.at)),num(k.sum),String(k.text||"").trim().toLowerCase()].join("|")));
+  put(3,"Получено больше суммы сделки","lead",f.L.filter(l=>num(ob(l.deal).sum)>0&&paidOf(l)>num(l.deal.sum)));
+  put(2,"Есть оплата, но сделка не начата или отказ","lead",f.L.filter(l=>paidOf(l)>0&&C.stageOf(l)<4));
+  put(2,"Есть оплата, а сумма сделки не указана","lead",f.L.filter(l=>paidOf(l)>0&&!(num(ob(l.deal).sum)>0)));
+  put(2,"Оплата без даты: видна только за «Всё время»","pay",f.pay.filter(p=>!p.at));
+  put(2,"Расход без даты: виден только за «Всё время»","cost",f.K.filter(k=>!t(k.at)));
+  put(2,"Дата ещё не наступила","pay",f.pay.filter(p=>p.at>=end));put(2,"Расход с будущей датой","cost",f.K.filter(k=>t(k.at)>=end));
+  put(2,"Расход записан на удалённый проект","cost",f.K.filter(k=>k.project&&!ids.has(k.project)));
+  const near=(a,b)=>Math.abs(a-b)<1;
+  return{eq:[{t:"Получено",a:all,b:byL,how:"сумма оплат и сумма по клиентам",ok:near(all,byL)},{t:"Расходы",a:K,b:c.proj+c.oper+c.ai,how:"проекты, общие и ИИ вместе",ok:near(K,c.proj+c.oper+c.ai)},{t:"Прибыль",a:all-K,b:cashAll(f,now),how:"получено минус расходы и движение денег по датам",ok:near(all-K,cashAll(f,now))}],cost:c,bad:bad.sort((a,b)=>b.lv-a.lv)};
+}
+/* независимый путь: по датам, как на графике. Записи без даты и с будущей датой туда не попадают, поэтому расхождение настоящее */
+const cashAll=(f,now)=>{const a=cash(f,range("all",now),now);return a.length?a.at(-1).sum:0};
 function agent(f,id,r){
   const a=f.steps.filter(n=>n.agent===id&&within(n.at,r)),z=a.filter(n=>n.status!=="running"),runs=sum(z,n=>Math.max(1,num(n.runs))),err=sum(z,n=>n.err),tm=a.filter(n=>num(n.ms)>0),tk=a.filter(n=>num(n.tokens)>0);
   const queue=f.P.filter(live).flatMap(p=>nodes(p).filter(n=>n.agent===id&&["planned","ready"].includes(n.status))).length;
   return{runs,errors:err,okTxt:runs<3?(runs?"Мало данных":""):runs<10?Math.max(0,runs-err)+" из "+runs:fmt(Math.max(0,runs-err)/runs*100,"pct"),ok:runs>=3?Math.max(0,runs-err)/runs*100:null,ms:tm.length?sum(tm,n=>n.ms)/sum(tm,n=>Math.max(1,num(n.runs))):null,tokens:tk.length?sum(tk,n=>n.tokens):null,queue,last:Math.max(0,...f.steps.filter(n=>n.agent===id).map(n=>Math.max(t(n.t1),t(n.t0))))||null};
 }
 /* расчёт прибыли проекта: оплаты клиента минус расходы, записанные на проект */
-function project(f,p){const l=f.L.find(x=>x.id===p.lead),k=f.K.filter(x=>x.project===p.id),n=nodes(p);return{paid:l?paidOf(l):null,sum:l?C.deal(l).sum||null:null,spent:k.length?sum(k,x=>x.sum):null,tokens:sum(n,x=>x.tokens)||null,ms:sum(n,x=>x.ms)||null,shared:l?f.P.filter(x=>x.lead===l.id).length>1:false}}
+/* оплату можно отнести к проекту (pay.project). Не отнесена, а проектов у клиента несколько: по одному проекту прибыль не считается */
+function project(f,p){const l=f.L.find(x=>x.id===p.lead),root=rootOf(f.P,p),fam=new Set(f.P.filter(x=>x.id===p.id||rootOf(f.P,x)===root).map(x=>x.id)),k=f.K.filter(x=>fam.has(x.project)),n=nodes(p),many=l?f.P.some(x=>x.lead===l.id&&!fam.has(x.id)):false,py=l?pays(l):[],own=py.filter(x=>fam.has(x.project)),free=py.filter(x=>num(x.a)&&!f.P.some(y=>y.id===x.project&&y.lead===l.id)),split=many&&own.length>0&&!free.length;return{paid:l?(split?sum(own,x=>x.a):paidOf(l)):null,family:fam.size,sum:l?C.deal(l).sum||null:null,spent:k.length?sum(k,x=>x.sum):null,tokens:sum(n,x=>x.tokens)||null,ms:sum(n,x=>x.ms)||null,shared:many&&!split,split}}
 
 /* движение денег: приход, расход и остаток нарастающим итогом с начала периода. Не остаток на счёте: его приложение не знает */
 function cash(f,r,now){let s=0;return buckets(r,f,now).map(b=>{const i=sum(f.pay.filter(p=>within(p.at,b)),p=>p.sum),o=sum(f.K.filter(k=>within(t(k.at),b)),k=>k.sum);s+=i-o;return{...b,in:i,out:o,sum:s}})}
@@ -154,16 +199,26 @@ const count=p=>{const n=nodes(p).filter(x=>x.status!=="cancelled");return[n.filt
 /* сводка проекта: только из записанного */
 function overview(f,p,now=Date.now()){
   const n=nodes(p),l=f.L.find(x=>x.id===p.lead)||null,run=n.filter(x=>x.status==="running"),bad=n.filter(x=>x.status==="failed"),fix=n.filter(x=>x.kind==="check"&&x.verdict==="fix"&&!n.some(y=>y.prev===x.id)),
-    ready=n.filter(x=>["ready","planned"].includes(x.status)&&!x.hold&&arr(x.deps).every(i=>{const d=n.find(y=>y.id===i);return!d||okN(d)||d.status==="cancelled"})),block=n.filter(x=>x.status==="failed"||x.hold||x.status==="needs"),due=l?t(ob(l.deal).due):0,m=project(f,p),d=l?C.deal(l):null,risk=[];
+    ready=n.filter(x=>["ready","planned"].includes(x.status)&&!x.hold&&arr(x.deps).every(i=>{const d=n.find(y=>y.id===i);return!d||okN(d)||d.status==="cancelled"})),block=n.filter(x=>x.status==="failed"||x.hold||x.status==="needs"),due=t(p.due)||(l?t(ob(l.deal).due):0),m=project(f,p),d=l?C.deal(l):null,risk=[];
   const lim=ob(p.limits),u=ob(p.used),over=(a,b,w)=>{if(b>0&&a>=b*.8&&live(p))risk.push({lv:a>=b?3:2,t:`${w}: ${Math.round(a/b*100)}% лимита`})};
   if(due&&live(p)&&now>=shift(day0(due),1))risk.push({lv:3,t:"Срок сдачи прошёл"});else if(due&&live(p)&&due-now<3*DAY)risk.push({lv:2,t:"До сдачи меньше трёх дней"});
   if(bad.length)risk.push({lv:3,t:"Не получилось: "+bad.map(x=>x.title).join(", ")});
   if(num(p.rounds)>=2&&live(p))risk.push({lv:2,t:"Кругов исправлений: "+num(p.rounds)});
   over(sum(n,x=>x.tokens),num(lim.tokens),"Токены");over(num(u.calls),num(lim.calls),"Запуски");
   if(live(p)&&t(p.at)&&now-t(p.at)>2*DAY)risk.push({lv:2,t:"Нет движения "+Math.floor((now-t(p.at))/DAY)+" дн."});
+  const bud=num(p.budget),end=doneP(p),slip=due?(live(p)?Math.max(0,Math.round((day0(now)-day0(due))/DAY)):end?Math.round((day0(end)-day0(due))/DAY):null):null;
+  if(bud>0&&m.spent!==null&&m.spent>=bud*.8)risk.push({lv:m.spent>bud?3:2,t:m.spent>bud?"Бюджет превышен на "+sp(m.spent-bud)+" ₸":"Бюджет израсходован на "+Math.round(m.spent/bud*100)+"%"});
+  const last=id=>n.filter(x=>String(x.id).replace(/-\d+$/,"")===id).at(-1),crit=arr(p.crit).filter(x=>x&&x.t).map(x=>{const q=x.by&&last(x.by);return{...x,ok:x.by?!!q&&q.status==="done"&&q.verdict==="ok":!!x.ok,bad:!!q&&q.verdict==="fix"}});
+  const first=n.filter(x=>x.kind==="check"&&x.verdict&&!x.prev&&!/-\d+$/.test(x.id));
   if(d&&p.status==="done"&&d.left>0)risk.push({lv:2,t:"Клиент ещё не доплатил "+sp(d.left)+" ₸"});
-  return{done:count(p)[0],all:count(p)[1],run,next:ready[0]||null,block,fix,due,risk:risk.sort((a,b)=>b.lv-a.lv),lead:l,paid:m.paid,sum:m.sum,left:d?d.left:null,spent:m.spent,profit:m.paid!==null&&m.spent!==null&&!m.shared?m.paid-m.spent:null,shared:m.shared,tokens:m.tokens,ms:m.ms,qa:n.filter(x=>x.kind==="check"&&x.verdict)};
+  return{done:count(p)[0],all:count(p)[1],run,next:ready[0]||null,block,fix,due,risk:risk.sort((a,b)=>b.lv-a.lv),lead:l,paid:m.paid,sum:m.sum,left:d?d.left:null,spent:m.spent,profit:m.paid!==null&&m.spent!==null&&!m.shared?m.paid-m.spent:null,shared:m.shared,split:m.split,family:m.family,budget:bud||null,budgetLeft:bud&&m.spent!==null?bud-m.spent:null,slip,crit,first:first.length,firstOk:first.filter(x=>x.verdict==="ok").length,rounds:num(p.rounds),finds:finds(p),tokLim:num(lim.tokens),tokens:m.tokens,ms:m.ms,qa:n.filter(x=>x.kind==="check"&&x.verdict)};
 }
+/* замечания, из которых можно сделать задачу: записанные отдельно, а в старых итогах нумерованные строки отчёта */
+function finds(p){const a=nodes(p).flatMap(n=>arr(n.finds).filter(x=>x&&x.t).map(x=>({t:String(x.t),agent:n.agent||"",step:n.id})));if(a.length)return a;if(p.type&&p.type!=="audit")return[];return String(p.report||"").split("\n").map(x=>/^\s*\d+[.)]\s+(.{4,})/.exec(x)).filter(Boolean).map(x=>({t:x[1].trim(),agent:"",step:""}))}
+/* история проекта: записи движка и решения владельца. В старых проектах собирается из отметок времени */
+function history(f,p){const h=arr(p.hist).filter(x=>x&&x.t&&t(x.at)).map(x=>({at:t(x.at),t:String(x.t),who:x.who||""})),add=(at,x,who)=>{if(t(at)&&!h.some(y=>y.t===x&&Math.abs(y.at-t(at))<6e4))h.push({at:t(at),t:x,who})};
+  add(p.created,"Просьба передана","user");add(p.accepted,"Результат принят","user");add(p.returned,p.back?"Возвращено на доработку: "+p.back:"Возвращено на доработку","user");
+  return h.sort((a,b)=>b.at-a.at)}
 /* ---------- предупреждения ---------- */
 function alerts(f,now=Date.now()){
   const o=[],put=(lv,kind,id,name,text)=>o.push({lv,kind,id,name,text});
@@ -219,6 +274,6 @@ const dtext=k=>k.note?k.note:k.v===null||k.prev===null||k.few?"":k.unit==="n"&&k
 /* таблица в CSV: Excel понимает «;» и метку в начале, формулы обезврежены */
 const csv=(head,rows)=>"\ufeff"+[head,...rows].map(r=>r.map(x=>{let s=String(x??"");if(/^[=+\-@\t\r]/.test(s)&&!/^[+-]?[\d\s()-]+$/.test(s))s="'"+s;return/[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(";")).join("\r\n");
 
-const api={PERIODS,range,facts,M,kpi,series,buckets,B,agent,project,alerts,risk,feed,TYPES,acts,DO,cash,count,overview,AI,orderState,fmt,dtext,csv,wroteAt,repliedAt,dealAt,lastTouch,offer,born,doneP,stale};
+const api={CHAIN,SRCM,FAIL,fails,money,finds,history,rootOf,costKind,PERIODS,range,facts,M,kpi,series,buckets,B,agent,project,alerts,risk,feed,TYPES,acts,DO,cash,count,overview,AI,orderState,fmt,dtext,csv,wroteAt,repliedAt,dealAt,lastTouch,offer,born,doneP,stale};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.Metrics=api;
 })(typeof window==="undefined"?globalThis:window);

@@ -35,7 +35,7 @@ const numRow=(l,c="")=>el("div","kst "+c,el("div","kin",l.map(([t,v,x,f,h])=>{co
 function kpiRow(root,l,set){
   const F=facts(),R=rng();
   draw(root,[l,R,F.rev||0,phone1(),new Date().getHours(),!!set],()=>l.length?el("div","kst",el("div","kin",l.map(id=>{const k=MT.kpi(id,F,R),has=k.rows.length>0,d=MT.dtext(k),b=el(has?"button":"div","kp");if(has){b.type="button";b.onclick=()=>openK(k)}b.title=k.hint;
-    b.append(el("span","t2 cut",k.t),el("span","kv1",el("b",k.v===null?"asn t3":"",k.v===null?"Нет данных":k.txt),d||k.v===null?el("span","t3 cut",k.v===null?k.why:d):null));b.setAttribute("aria-label",`${k.t}: ${k.txt}. ${k.v===null?k.why+". ":d?d+" к прошлому периоду. ":""}${k.hint}`);return b})),
+    b.append(el("span","t2 cut",k.t),el("span","kv1",el("b",k.v===null?"asn t3":"",k.v===null?"Нет данных":k.txt),d||k.v===null?el("span","t3 cut",k.v===null?k.why:d):null));b.setAttribute("aria-label",`${k.t} ${k.txt}. ${k.v===null?k.why+". ":d?d+" к прошлому периоду. ":""}${k.hint}`);return b})),
     pickOf(MT.PERIODS.filter(x=>x[0]!=="own"||R.id==="own"),R.id,v=>{setPeriod(v);render()},{"aria-label":"Период показателей",class:"kper"}),set?bt("Настроить",start,"b q kset","dkset"):null):null,"kpi");
 }
 /* ---------- настройка ---------- */
