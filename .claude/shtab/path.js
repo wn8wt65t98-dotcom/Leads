@@ -1,0 +1,88 @@
+/* «Что сейчас и что нажать»: одна фраза и одна главная кнопка для клиента и проекта.
+   Телефон и компьютер берут их отсюда, чтобы не расходились. Без экрана и без записи данных. */
+(function(root){
+"use strict";
+const C=typeof module==="object"&&module.exports?require("./core.js"):root.Core;
+const DAY=864e5, tg=n=>Math.round(n).toLocaleString("ru-RU").replace(/\u00a0|\u202f/g," ")+" ₸";
+const A=(k,t)=>({k,t});
+/* клиент. x: {now, project: последний проект клиента, active: он ещё идёт, accepted: результат принят}
+   act.k: msg (открыть сообщение, kind вид), answered, win, sum, hire, project, paid, call, done */
+function lead(l,x){
+  x=x||{};const now=x.now||Date.now(),s=C.stageOf(l),of=C.STAGES.length;
+  const R=(say,act,after,o)=>({step:s,of,stage:C.STAGES[s]||"",next:C.STAGES[s+1]||"",say,act:act||null,after:after||"",mine:!!act,...o});
+  if(l.stop) return R("Клиент просил не писать. Делать ничего не нужно",null,"",{closed:true});
+  if(s<0) return R("Клиент отказался. Делать ничего не нужно",null,"",{closed:true});
+  if(s===5) return R("Всё оплачено. Делать ничего не нужно");
+  const n=C.next(l,now)||{};
+  if(n.at&&n.at<=now+DAY&&(n.own||n.what==="Перезвонить")&&(n.late||new Date(n.at).toDateString()===new Date(now).toDateString())){
+    const call=/звон/i.test(n.what);
+    return R(`По плану: ${n.what.charAt(0).toLowerCase()+n.what.slice(1)}`,call?A("call","Позвонить"):A("done","Сделано"),call?"Потом отметишь, чем закончился разговор":"Дело уйдёт из плана",{late:n.late,at:n.at});
+  }
+  if(s===4){
+    const d=C.deal(l),p=x.project;
+    if(!d.sum) return R("Договорились. Впиши сумму",A("sum","Указать сумму"),"Откроется «Сделка»: сумма, предоплата, срок");
+    if(x.accepted||p&&p.accepted) return d.left>0?R(`Сайт готов. Осталось получить ${tg(d.left)}`,A("paid","Деньги получены"),"Спросим подтверждение и запишем оплату"):R("Сайт готов и оплачен");
+    if(d.paid<d.pre) return R(`Получи предоплату ${tg(d.pre-d.paid)}, потом начинай`,A("paid","Деньги получены"),"Спросим подтверждение и запишем оплату");
+    if(!p) return R("Предоплата есть. Можно начинать сайт",A("hire","Поручить агентам"),"Откроется задание с данными клиента");
+    return R(x.active===false?"Работа агентов остановилась. Посмотри, почему":"Агенты делают сайт",A("project","Открыть проект"),"Увидишь ход работы");
+  }
+  const w="Сначала увидишь текст, потом откроется WhatsApp";
+  if(C.unanswered(l)) return R(C.wants(l)?"Клиент хочет обсудить расчёт. Ответь":"Клиент ждёт твоего ответа",A("msg","Ответить клиенту"),w,{kind:"reply"});
+  if(C.allowed(l)) return R("Клиент согласен посмотреть черновик",A("msg","Отправить черновик"),w,{kind:"demo"});
+  if(s===0) return R("Компания о тебе ещё не знает. Напиши первым",A("msg","Написать клиенту"),w,{kind:"ask"});
+  if(C.remindable(l,now)) return R("Ответа нет. Можно напомнить один раз",A("msg","Напомнить"),w,{kind:"remind"});
+  if(s===1) return R("Ждём ответа. Он придёт в WhatsApp",A("answered","Отметить ответ"),"Выберешь, что ответил клиент",{mine:false});
+  const sent=l.quote&&(l.quote.sentAt||(l.quote.sent||[]).length);
+  if(sent) return R("Расчёт у клиента. Ждём решения",A("win","Договорились"),"Клиент перейдёт в «В работе»",{mine:false});
+  return R(s===3?"Черновик у клиента. Узнай, что он думает":"Ответ отправлен. Ждём клиента",s===3?A("msg","Написать клиенту"):A("answered","Отметить ответ"),s===3?w:"Выберешь, что ответил клиент",{mine:s===3});
+}
+/* проект. x: {now, sent: "way"|"not"|"lost" (для new), agent: имя, step: название шага, err}
+   act.k: send, run, resume, give, accept, fix, again, ask, next */
+const PSTEPS=["Поручил","План","Работа","Результат","Принято"], QUIET=20*6e4;
+function project(p,x){
+  x=x||{};const now=x.now||Date.now(),st=p.status;
+  const R=(step,say,act,after,o)=>({step,of:5,stage:PSTEPS[step],next:PSTEPS[step+1]||"",say,act:act||null,after:after||"",mine:!!act,...o});
+  const cut=(t,n)=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t};
+  const nodes=Array.isArray(p.nodes)?p.nodes:[],begun=nodes.some(n=>n.status==="done"||n.runs>0);
+  if(p.returned&&st==="done") return R(2,"Возвращено на доработку"+(p.back?": "+cut(p.back,90):""),p.again||x.next?A("next","Открыть доработку"):null);
+  if(p.accepted) return R(4,"Принято. На сайт само не выйдет");
+  if(st==="new"){
+    if(x.sent==="not") return R(0,"Задание сохранено, но не передано",A("send","Передать"),"Агенты начнут, если открыта сессия Claude Code");
+    if(x.sent==="lost") return R(0,"Ответа нет больше 10 минут. Возможно, сессия Claude Code закрыта",A("send","Передать ещё раз"),"Сначала открой сессию Claude Code");
+    return R(0,"Руководитель составляет план. Делать ничего не нужно");
+  }
+  if(st==="review") return R(1,"План готов. Посмотри шаги",A("run","Запустить план"),"Агенты начнут первый шаг");
+  if(st==="running"){
+    if(p.at&&now-p.at>QUIET) return R(2,`Вестей нет ${Math.round((now-p.at)/6e4)} мин. Возможно, сессия Claude Code закрыта. Готовые шаги сохранены`,A("ask","Написать руководителю"),"Откроется чат",{quiet:true});
+    return R(2,(x.step?(x.agent?x.agent+": ":"")+x.step.charAt(0).toLowerCase()+x.step.slice(1):"Агенты работают")+". Делать ничего не нужно");
+  }
+  if(st==="paused") return R(2,"Работа на паузе. Готовые шаги сохранены",A("resume","Продолжить"),"Агенты продолжат с того же места");
+  if(st==="needs"){
+    if(p.why==="gate") return R(3,"Разреши публикацию в чате Claude Code. Кнопки здесь для этого нет",null,"",{mine:true});
+    const bad=["fail","rework"].includes(p.why);
+    return R(begun?2:1,cut(p.ask,160)||"Нужно твоё решение",A("give",x.give||"Продолжить"),x.give?"Агенты продолжат с того же места":"",{bad});
+  }
+  if(st==="done"){
+    const seen=!!p.url||(p.files||[]).length>0||(p.shots||[]).length>0||nodes.some(n=>(n.shots||[]).length);
+    if(!seen&&!["audit","text","client","research","bot"].includes(p.type)&&p.type) return R(3,"Готово, но показать нечего: ни страницы, ни снимков",A("show","Попросить показать"),"Принять можно и так",{blind:true});
+    return R(3,"Работа готова. Посмотри и реши",A("accept","Принять"),"Проект уйдёт из дел. На сайт само не выйдет");
+  }
+  if(st==="failed") return R(2,"Работа остановилась с ошибкой"+(x.err||p.err?": "+cut(x.err||p.err,120):""),A("again","Начать заново"),"Откроется то же задание",{bad:true});
+  if(st==="cancelled") return R(2,"Ты остановил проект",A("again","Начать заново"),"Откроется то же задание",{mine:false});
+  return R(0,"Состояние неизвестно");
+}
+/* порядок дел на день: сначала живой человек, потом то, что стоит без тебя.
+   Вход: [{type, at, ...}], type из ORDER. Порядок внутри вида сохраняется, просроченное раньше */
+const ORDER=["call","reply","agent","result","due","task","opened","remind","send","write"];
+function day(items){ return items.map((x,i)=>[x,i]).sort((a,b)=>ORDER.indexOf(a[0].type)-ORDER.indexOf(b[0].type)||(a[0].at||9e15)-(b[0].at||9e15)||a[1]-b[1]).map(x=>x[0]) }
+/* первые шаги: отметки только по настоящим данным */
+function first({me,leads}){
+  const L=Object.values(leads||{}),a=[
+    {k:"me",t:"Впиши имя и телефон",b:"Заполнить",ok:!!(me&&String(me.name||"").trim()&&String(me.phone||"").trim())},
+    {k:"find",t:"Найди компании",b:"Найти компании",ok:L.length>0},
+    {k:"write",t:"Напиши первой компании",b:"Написать клиенту",ok:L.some(l=>l&&(l.askedAt||l.wroteAt||C.stageOf(l)>0))}];
+  return {steps:a,now:a.findIndex(x=>!x.ok),done:a[2].ok};
+}
+const Path={lead,project,day,first,PSTEPS,ORDER};
+if(typeof module==="object"&&module.exports) module.exports=Path; else root.Path=Path;
+})(typeof window!=="undefined"?window:globalThis);

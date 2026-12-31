@@ -44,5 +44,5 @@ window.claude={use:async n=>window.OFF===n||/off=1/.test(location.search)&&n==='
 const R=path.join(__dirname,'../..'),put=(f,t)=>fs.writeFileSync(path.join(OUT,f),t);
 put('mock.js',mock);put('index.html',fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('<script src="profiles.js">',()=>'<script src="mock.js"></script>\n<script src="profiles.js">'));
 fs.copyFileSync(path.join(__dirname,'core.js'),path.join(OUT,'core.js'));/* файлы экранов: копируем те, что есть */
-for(const f of['metrics.js','table.js','chart.js','analytics.js','desk.js','work.js','console.js','board.js'])if(fs.existsSync(path.join(__dirname,f)))fs.copyFileSync(path.join(__dirname,f),path.join(OUT,f));for(const f of['profiles.js','demo.html'])fs.copyFileSync(path.join(R,f),path.join(OUT,f));
+for(const f of['metrics.js','path.js','table.js','chart.js','analytics.js','desk.js','work.js','console.js','board.js'])if(fs.existsSync(path.join(__dirname,f)))fs.copyFileSync(path.join(__dirname,f),path.join(OUT,f));for(const f of['profiles.js','demo.html'])fs.copyFileSync(path.join(R,f),path.join(OUT,f));
 console.log(path.join(OUT,'index.html'));

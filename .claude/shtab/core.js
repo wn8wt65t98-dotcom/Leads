@@ -464,6 +464,6 @@ function aboutBlocks(me,S){
   ].filter(b=>b.p);
 }
 
-const Core={NICHES,STATUSES,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
+const Core={NICHES,STATUSES,wants,allowed,unanswered,DEF,STAGES,QUESTIONS,PHOTOS,blank,analyze,stageOf,setStatus,undoPay,remindable,withStart,reasons,demoUrl,portUrl,waUrl,messages,services,quote,deal,docs,brief,queue,todos,stats,importBackup,exportBackup,aboutBlocks,exportCsv,detectNiche,quo,history,note,next,REFUSE,refuse,sendQuote,twin};
 if(typeof module==="object"&&module.exports) module.exports=Core; else root.Core=Core;
 })(typeof window!=="undefined"?window:globalThis);
