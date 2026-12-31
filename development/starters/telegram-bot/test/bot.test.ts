@@ -129,6 +129,14 @@ test("чужую запись отменить нельзя, владелец м
   assert.ok(t.sent(5).some(s => s.startsWith("Запись отменена")));
 });
 
+test("кнопка подтверждения чужой записи не показывает чужие данные", async () => {
+  const { t, id } = await booked();
+  const before = t.sent(6).length;
+  await t.post(t.press(6, "b:" + id));
+  const seen = JSON.stringify(t.sent(6).slice(before));
+  assert.ok(!seen.includes("Вы записаны") && !seen.includes(PHONE), seen);
+});
+
 test("429: ждём retry_after и повторяем", async () => {
   const t = setup();
   t.fails.push({ method: "sendMessage", code: 429, retry: 3 });
@@ -181,3 +189,91 @@ test("два мастера: записи подряд занимают одно
   } finally { (config as { capacity: number }).capacity = was; }
 });
 test("номер с плюсом и без одной цифры не становится чужим", () => assert.equal(cleanPhone("+7 700 123 45 6"), null));
+
+/** Клиент 5 с одной записью на понедельник 10:00. */
+async function booked() {
+  const t = setup();
+  await t.post(t.press(5, await t.dialog(5)));
+  return { t, id: (await t.store.upcoming(5))[0]!.id };
+}
+const cancelled = (t: ReturnType<typeof setup>) => t.sent(OWNER).filter(s => s.includes("Клиент отменил запись"));
+
+test("/cancel: кнопка, подтверждение, одно уведомление, время свободно", async () => {
+  const { t, id } = await booked();
+  assert.deepEqual(await t.store.free(DAY, [600], 60), []);
+  await t.post(t.msg(5, "/cancel"));
+  assert.equal(t.button("x:"), "x:" + id);
+  await t.post(t.press(5, "x:" + id));
+  assert.equal(await count(t, 5), 1);                       // без подтверждения запись на месте
+  await t.post(t.press(5, t.button("y:")));
+  assert.equal(await count(t, 5), 0);
+  assert.equal(cancelled(t).length, 1);
+  assert.deepEqual(await t.store.free(DAY, [600], 60), [600]);
+});
+
+test("/cancel: двойное нажатие и повтор через минуту дают одно уведомление", async () => {
+  const { t, id } = await booked(), update = t.press(5, "y:" + id);
+  await Promise.all([t.post(update), t.post(t.press(5, "y:" + id))]);
+  t.skip(61_000);
+  await t.post(update);
+  await t.post(t.press(5, "y:" + id));
+  await t.post(t.press(OWNER, "y:" + id));
+  await flushOutbox(t.bot.api, t.store, OWNER);
+  assert.equal(cancelled(t).length, 1);
+  assert.ok(!t.sent(5).some(s => s.includes("Чтобы выбрать другое время")));
+});
+
+test("/cancel без записей и чужая запись", async () => {
+  const { t, id } = await booked();
+  await t.post(t.msg(6, "/cancel"));
+  assert.equal(t.sent(6).at(-1), "Предстоящих записей нет.");
+  for (const d of ["x:" + id, "y:" + id]) await t.post(t.press(6, d));
+  assert.equal(await count(t, 5), 1);
+  assert.equal(cancelled(t).length, 0);
+});
+
+test("прошедшую запись не отменить ни клиенту, ни владельцу", async () => {
+  const { t, id } = await booked();
+  t.skip(3600e3);                                           // 10:00, время записи наступило
+  for (const uid of [5, OWNER]) for (const a of ["x:", "y:"]) await t.post(t.press(uid, a + id));
+  await t.store.cancel(id, "client");                       // и в обход проверки в боте
+  assert.equal((await t.store.booking(id))!.status, "active");
+  assert.equal(cancelled(t).length, 0);
+  assert.ok(t.sent(5).at(-1)!.includes("отменить её нельзя"));
+  await t.post(t.msg(5, "/cancel"));
+  assert.equal(t.sent(5).at(-1), "Предстоящих записей нет.");
+});
+
+test("/cancel во время оформления сбрасывает только оформление", async () => {
+  const { t } = await booked();
+  const confirm = await t.dialog(5, "Айгуль", 720);
+  await t.post(t.msg(5, "/cancel"));
+  assert.match(t.sent(5).at(-1)!, /запись не создана.*\/cancel ещё раз/);
+  await t.post(t.press(5, confirm));
+  assert.equal(await count(t, 5), 1);
+  await t.post(t.msg(5, "/cancel"));
+  assert.ok(t.sent(5).at(-1)!.includes("Вы записаны"));
+});
+
+test("Telegram не принял уведомления: после отмены не приходит «Новая запись» с кнопкой", async () => {
+  const t = setup(), confirm = await t.dialog(5);
+  t.fails.push({ method: "sendMessage", code: 500, chat: OWNER });
+  await t.post(t.press(5, confirm));
+  const id = (await t.store.upcoming(5))[0]!.id;
+  t.fails.push({ method: "sendMessage", code: 500, chat: OWNER });
+  await t.post(t.press(5, "y:" + id));
+  t.skip(61_000);
+  await flushOutbox(t.bot.api, t.store, OWNER);
+  assert.equal(cancelled(t).length, 1);
+  assert.ok(t.sent(OWNER).some(s => s.includes("уже отменена")));
+  assert.ok(!t.calls.some(c => c.p.chat_id === OWNER && c.p.reply_markup));
+});
+
+test("сбой ответа при отмене: повтор от Telegram, одно уведомление", async () => {
+  const { t, id } = await booked(), update = t.press(5, "y:" + id);
+  t.fails.push({ method: "editMessageText", code: 500 });
+  assert.equal(await t.post(update), 500);
+  assert.equal(await t.post(update), 200);
+  assert.equal(await count(t, 5), 0);
+  assert.equal(cancelled(t).length, 1);
+});

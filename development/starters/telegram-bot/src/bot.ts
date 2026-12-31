@@ -2,7 +2,7 @@ import { Bot, GrammyError, InlineKeyboard, Keyboard, type BotConfig, type Contex
 import { config } from "./config.ts";
 import type { Booking, Session, Store } from "./store.ts";
 import { bookingText, esc, log, money, waitOn429 } from "./telegram.ts";
-import { clock, days, dayText, slots } from "./time.ts";
+import { clock, days, dayText, slots, started } from "./time.ts";
 
 export interface BotOptions {
   token: string; ownerChat: number; store: Store;
@@ -83,8 +83,12 @@ export function createBot(o: BotOptions) {
     if (!b || (!owner && b.user_id !== ctx.from.id)) return stale(ctx);
     const by = b.user_id === ctx.from.id ? "client" : "owner";
     const what = `${esc(b.service)}, ${dayText(b.day)}, ${clock(b.start)}`;
-    if (action === "y") await store.cancel(b.id, by);
-    if (action === "y" || b.status === "cancelled") return show(ctx, `Запись отменена: ${what}.`);
+    if (b.status === "cancelled") return show(ctx, `Запись отменена: ${what}.`);
+    if (started(b, store.now())) return show(ctx, `Время этой записи уже наступило, отменить её нельзя: ${what}.`);
+    if (action === "y") {
+      await store.cancel(b.id, by);
+      return show(ctx, `Запись отменена: ${what}.`);
+    }
     await ctx.reply(`Отменить запись: ${what}?`, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("Да, отменить", `y:${b.id}`) });
   });
 
@@ -94,7 +98,6 @@ export function createBot(o: BotOptions) {
     await store.endSession(ctx.from.id);
   });
   const cancel = async (ctx: Context) => { await ctx.reply("Хорошо, запись не создана.", { reply_markup: menu() }); await store.endSession(ctx.from!.id) };
-  dm.command("cancel", cancel);
   dm.hears(B.cancel, cancel);
 
   const book = async (ctx: Context) => {
@@ -113,6 +116,13 @@ export function createBot(o: BotOptions) {
     for (const b of list) await showBooked(ctx, b);
   };
   dm.command("my", my);
+  /* /cancel во время оформления сбрасывает его, а вне оформления показывает записи с кнопкой отмены. */
+  dm.command("cancel", async ctx => {
+    if (!(await store.session(ctx.from.id))) return my(ctx);
+    const more = (await store.upcoming(ctx.from.id)).length ? " Чтобы отменить прежнюю запись, отправьте /cancel ещё раз." : "";
+    await ctx.reply(`Хорошо, запись не создана.${more}`, { reply_markup: menu() });
+    await store.endSession(ctx.from.id);
+  });
   dm.hears(B.my, my);
   dm.hears(B.info, ctx => ctx.reply(`${config.business}\n${config.address}\n${config.phone}`, { reply_markup: menu() }));
 

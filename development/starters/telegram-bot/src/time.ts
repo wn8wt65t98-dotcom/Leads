@@ -12,6 +12,11 @@ export function local(now: number) {
   const d = new Date(now + config.utcOffset * 3600e3);
   return { day: d.toISOString().slice(0, 10), minute: d.getUTCHours() * 60 + d.getUTCMinutes() };
 }
+/** Время записи уже наступило: отменять такую нельзя. */
+export function started(b: { day: string; start: number }, now: number) {
+  const t = local(now);
+  return b.day < t.day || (b.day === t.day && b.start <= t.minute);
+}
 /** Рабочие дни, на которые открыта запись. */
 export function days(now: number): string[] {
   const start = Date.parse(local(now).day + "T00:00:00Z");

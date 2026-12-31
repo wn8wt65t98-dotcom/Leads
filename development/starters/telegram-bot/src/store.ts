@@ -80,10 +80,14 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return (await q("SELECT * FROM bookings WHERE user_id = ? AND status = 'active' AND (day > ? OR (day = ? AND start > ?)) ORDER BY day, start",
         userId, t.day, t.day, t.minute).all<Booking>()).results;
     },
-    cancel: (id: string, by: "client" | "owner") => db.batch([
-      q("UPDATE bookings SET status = 'cancelled', cancelled_by = ? WHERE id = ? AND status = 'active'", by, id),
-      q("INSERT OR IGNORE INTO outbox (booking_id, kind, next_at) SELECT id, ?, ? FROM bookings WHERE id = ? AND cancelled_by = ?", "by_" + by, now(), id, by),
-    ]),
+    /** Отменяет только активную и ещё не начавшуюся запись. Повтор не создаёт второе уведомление. */
+    cancel(id: string, by: "client" | "owner") {
+      const t = local(now());
+      return db.batch([
+        q("UPDATE bookings SET status = 'cancelled', cancelled_by = ? WHERE id = ? AND status = 'active' AND (day > ? OR (day = ? AND start > ?))", by, id, t.day, t.day, t.minute),
+        q("INSERT OR IGNORE INTO outbox (booking_id, kind, next_at) SELECT id, ?, ? FROM bookings WHERE id = ? AND cancelled_by = ?", "by_" + by, now(), id, by),
+      ]);
+    },
 
     /** Забирает одно уведомление, которому пора уйти. Пока оно взято, другой запуск его не отправит. */
     async takeNotice() {

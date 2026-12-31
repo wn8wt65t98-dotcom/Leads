@@ -8,7 +8,7 @@ const { api } = new Bot(BOT_TOKEN, { client: { apiRoot } });
 await api.setWebhook(`${url}/webhook`, { secret_token: WEBHOOK_SECRET, allowed_updates: ["message", "callback_query"] });
 await api.setMyCommands([
   { command: "book", description: "Записаться" }, { command: "my", description: "Мои записи" },
-  { command: "cancel", description: "Отменить оформление" }, { command: "id", description: "Номер чата" },
+  { command: "cancel", description: "Отменить запись или оформление" }, { command: "id", description: "Номер чата" },
 ]);
 const info = await api.getWebhookInfo();
 console.log(`Подключено: ${info.url}, ждут обработки: ${info.pending_update_count}, последняя ошибка: ${info.last_error_message ?? "нет"}`);
