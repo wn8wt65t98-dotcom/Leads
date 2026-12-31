@@ -18,6 +18,8 @@ function range(id,now=Date.now(),a,b){
   return{id,from,to,days,prev:{from:shift(from,-days),to:from}};
 }
 const within=(x,r)=>x>0&&x>=r.from&&x<r.to;
+/* расход без даты, как и оплата, виден только за всё время */
+const kin=(k,r)=>inn(t(k.at),r);
 /* запись без даты видна только за всё время */
 const inn=(x,r,ok=true)=>x?within(x,r):r.id==="all"&&!!ok;
 
@@ -69,17 +71,16 @@ m("toFirst","crm","До первого сообщения","days","down","Ско
 m("toDeal","crm","От сообщения до сделки","days","down","Дни от первого сообщения до договорённости: у половины сделок быстрее, у половины дольше","clients",(f,r)=>{const a=f.L.filter(l=>isDeal(l)&&within(dealAt(l),r)&&wroteAt(l)&&dealAt(l)>=wroteAt(l));return a.length<3?no(`Мало данных: сделок ${a.length}, нужно хотя бы 3`):{v:med(a.map(l=>(dealAt(l)-wroteAt(l))/DAY)),rows:a}});
 
 m("revenue","money","Получено","money","up","Сумма отмеченных оплат за период","money",(f,r)=>{if(!f.pay.length)return{...no("Оплат ещё не было"),kind:"pay"};const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at);return{v:sum(a,p=>p.sum),rows:a,kind:"pay"}});
-m("spent","money","Расходы","money","down","Сумма расходов, которые ты внёс за период","money",(f,r)=>{if(!f.K.length)return{...no("Расходы ещё не внесены"),kind:"cost"};const a=f.K.filter(k=>within(t(k.at),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
-m("profit","money","Прибыль","money","up","Получено минус внесённые расходы. Налоги и подписка входят, только если ты внёс их сам","money",(f,r)=>{if(!f.K.length)return no("Внеси хотя бы один расход, иначе прибыль равна выручке");const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),b=f.K.filter(k=>within(t(k.at),r));return{v:sum(a,p=>p.sum)-sum(b,k=>k.sum),rows:[...a,...b],kind:"cash"}});
+m("spent","money","Расходы","money","down","Сумма расходов, которые ты внёс за период","money",(f,r)=>{if(!f.K.length)return{...no("Расходы ещё не внесены"),kind:"cost"};const a=f.K.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
+m("profit","money","Прибыль","money","up","Получено минус внесённые расходы. Налоги и подписка входят, только если ты внёс их сам","money",(f,r)=>{if(!f.K.length)return no("Внеси хотя бы один расход, иначе прибыль равна выручке");const a=f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),b=f.K.filter(k=>kin(k,r));return{v:sum(a,p=>p.sum)-sum(b,k=>k.sum),rows:[...a,...b],kind:"cash"}});
 const AI="ИИ и подписки";
 m("margin","money","Рентабельность проектов","pct","up","Прибыль от оплат по проектам, где внесены и оплата клиента, и расходы. Проекты без расходов не входят","projects",(f,r)=>{
   const R0=f.P.filter(p=>rootOf(f.P,p)===p.id),a=R0.filter(p=>p.lead).map(p=>({p,x:project(f,p)})).filter(z=>z.x.spent!==null).filter(z=>z.x.paid>0&&!z.x.shared&&f.pay.some(y=>y.lead===z.p.lead&&(r.id==="all"||within(y.at,r))));
   const pd=new Set(R0.filter(p=>p.lead&&f.pay.some(y=>y.lead===p.lead&&(r.id==="all"||within(y.at,r)))).map(p=>p.id));
   if(!a.length)return{...no("Нужен проект, где есть оплата клиента и записан расход"),kind:"project"};
   const i=sum(a,z=>z.x.paid),o=sum(a,z=>z.x.spent);return{v:(i-o)/i*100,rows:a.map(z=>z.p),kind:"project",whole:true,note:`посчитано по ${a.length} из ${pd.size} оплаченных`}});
-m("aiCost","money","Расходы на ИИ","money","down","Сколько ты внёс в «Расходы» с видом «ИИ и подписки». Цену отдельного запуска подписка не сообщает","money",(f,r)=>{const all=f.K.filter(k=>k.kind===AI);if(!all.length)return{...no("Внеси подписку в «Расходы», вид «ИИ и подписки»"),kind:"cost"};const a=all.filter(k=>within(t(k.at),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
-const costKind=k=>k.kind===AI?"ai":k.project?"proj":"oper",part=(id,t,hint)=>m(id,"money",t,"money","down",hint,"money",(f,r)=>{const all=f.K.filter(k=>costKind(k)===id.slice(4));if(!all.length)return{...no("Таких расходов ещё не внесено"),kind:"cost"};const a=all.filter(k=>within(t0(k),r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
-const t0=k=>t(k.at);
+m("aiCost","money","Расходы на ИИ","money","down","Сколько ты внёс в «Расходы» с видом «ИИ и подписки». Цену отдельного запуска подписка не сообщает","money",(f,r)=>{const all=f.K.filter(k=>k.kind===AI);if(!all.length)return{...no("Внеси подписку в «Расходы», вид «ИИ и подписки»"),kind:"cost"};const a=all.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
+const costKind=k=>k.kind===AI?"ai":k.project?"proj":"oper",part=(id,t,hint)=>m(id,"money",t,"money","down",hint,"money",(f,r)=>{const all=f.K.filter(k=>costKind(k)===id.slice(4));if(!all.length)return{...no("Таких расходов ещё не внесено"),kind:"cost"};const a=all.filter(k=>kin(k,r));return{v:sum(a,k=>k.sum),rows:a,kind:"cost"}});
 part("costproj","Расходы проектов","Расходы, записанные на конкретный проект, кроме «ИИ и подписки»");
 part("costoper","Общие расходы","Расходы без проекта, кроме «ИИ и подписки»: связь, реклама, сервисы");
 m("late","money","Просрочено к оплате","money","down","Остаток по сделкам, где срок сдачи прошёл или сделка уже закрыта как оплаченная. Входит в «Ждём оплат»","clients",(f,r,now)=>{if(!f.L.some(isDeal))return no("Сделок ещё не было");const a=f.L.filter(l=>isDeal(l)&&C.deal(l).left>0&&(overdue(l,now)||C.stageOf(l)===5));return{v:sum(a,l=>C.deal(l).left),rows:a}},NOW);
@@ -156,7 +157,7 @@ const B={
   agents:(f,r)=>group(f.steps.filter(n=>within(n.at,r)),n=>n.agent,n=>Math.max(1,num(n.runs))).map(g=>({...g,...agent(f,g.t,r)})),
   errors:(f,r)=>group(f.steps.filter(n=>n.err&&within(n.at,r)),n=>n.agent,n=>n.err),
   fails:(f,r)=>group(f.steps.flatMap(n=>fails(n).filter(x=>within(t(x.at)||n.at,r)).map(x=>({...n,why:FAIL[x.kind]||FAIL.other}))),n=>n.why),
-  costs:(f,r)=>group(f.K.filter(k=>within(t(k.at),r)),k=>String(k.kind||"Другое"),k=>k.sum),
+  costs:(f,r)=>group(f.K.filter(k=>kin(k,r)),k=>String(k.kind||"Другое"),k=>k.sum),
   clients:(f,r)=>group(f.pay.filter(p=>within(p.at,r)||r.id==="all"&&!p.at),p=>p.name,p=>p.sum)
 };
 const FAIL={net:"Связь или сервис",limit:"Лимит",access:"Нет доступа",tool:"Инструмент не сработал",bad:"Ответ не по делу",cut:"Прервано",other:"Причина не указана"};
@@ -174,7 +175,7 @@ function money(f,now=Date.now()){
   put(2,"Есть оплата, но сделка не начата или отказ","lead",f.L.filter(l=>paidOf(l)>0&&C.stageOf(l)<4));
   put(2,"Есть оплата, а сумма сделки не указана","lead",f.L.filter(l=>paidOf(l)>0&&!(num(ob(l.deal).sum)>0)));
   put(2,"Оплата без даты: видна только за «Всё время»","pay",f.pay.filter(p=>!p.at));
-  put(2,"Расход без даты: не попадает в периоды","cost",f.K.filter(k=>!t(k.at)));
+  put(2,"Расход без даты: виден только за «Всё время»","cost",f.K.filter(k=>!t(k.at)));
   put(2,"Дата ещё не наступила","pay",f.pay.filter(p=>p.at>=end));put(2,"Расход с будущей датой","cost",f.K.filter(k=>t(k.at)>=end));
   put(2,"Расход записан на удалённый проект","cost",f.K.filter(k=>k.project&&!ids.has(k.project)));
   const near=(a,b)=>Math.abs(a-b)<1;
