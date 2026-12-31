@@ -24,8 +24,8 @@ function frame(o){
 }
 /* столбцы и линия: общая сетка */
 function plot(o,line){
-  const{f,tip,box}=frame(o),H=o.h||240,L=o.unit==="money"||o.unit==="tok"?62:40,B=24,T=10,n=o.x.length;let cur=-1,w=0,W=0;
-  const max=top(Math.max(0,...o.series.flatMap(x=>x.v.map(v=>+v||0)))),y=v=>T+(H-T-B)*(1-(+v||0)/max);
+  const{f,tip,box}=frame(o),H=o.h||240,L=(o.unit==="money"||o.unit==="tok"?62:40)+(o.series.some(x=>x.v.some(v=>v<0))?12:0),B=24,T=10,n=o.x.length;let cur=-1,w=0,W=0;
+  const V=o.series.flatMap(x=>x.v.map(v=>+v||0)),hi=Math.max(0,...V),lo=Math.min(0,...V),min=lo<0?-top(-lo):0,max=hi>0||!min?top(hi):0,y=v=>T+(H-T-B)*(1-((+v||0)-min)/(max-min));
   const svg=s("svg",{height:H,role:"img",tabindex:0,"aria-label":`${o.title}. ${o.series.map(x=>x.t+": "+o.x.map((t,i)=>t+" "+F(x.v[i],o.unit)).slice(-6).join(", ")).join(". ")}. Стрелками можно посмотреть каждый столбец`});box.append(svg,tip);
   const cx=i=>L+w*(i+.5);
   function show(i){
@@ -36,9 +36,9 @@ function plot(o,line){
   }
   function paint(){
     W=box.clientWidth;if(!W)return;w=(W-L-4)/n;svg.setAttribute("width",W);svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.replaceChildren();
-    for(const k of max===1&&["n","x"].includes(o.unit)?[0,1]:[0,.5,1]){svg.append(s("line",{class:"cgr",x1:L,x2:W,y1:y(max*k),y2:y(max*k)}));const t=s("text",{class:"cax",x:L-8,y:y(max*k)+4,"text-anchor":"end"});t.textContent=ax(max*k,o.unit);svg.append(t)}
+    for(const k of max===1&&["n","x"].includes(o.unit)?[0,1]:min<0?[min,0,...(max?[max]:[])]:[0,max/2,max]){svg.append(s("line",{class:"cgr",x1:L,x2:W,y1:y(k),y2:y(k)}));const t=s("text",{class:"cax",x:L-8,y:y(k)+4,"text-anchor":"end"});t.textContent=k<0?"−"+ax(-k,o.unit):ax(k,o.unit);svg.append(t)}
     const every=Math.max(1,Math.ceil(n/Math.max(1,Math.floor((W-L)/62))));
-    o.x.forEach((x,i)=>{if((n-1-i)%every)return;const t=s("text",{class:"cax",x:Math.min(W-2,cx(i)),y:H-6,"text-anchor":i===n-1&&n>1&&w<44?"end":"middle"});t.textContent=x;svg.append(t)});
+    o.x.forEach((x,i)=>{if((n-1-i)%every)return;const t=s("text",{class:"cax",x:Math.min(W-22,cx(i)),y:H-6,"text-anchor":"middle"});t.textContent=x;svg.append(t)});
     if(line)o.series.forEach((x,k)=>{const p=x.v.map((v,i)=>`${i?"L":"M"}${cx(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");svg.append(s("path",{d:p,class:"cln"+(x.dash?" dash":""),style:`stroke:${x.dash?"var(--t3)":o.series.length===1?"var(--tx)":col(o,k)}`}));const i=n-1;if(!x.dash)svg.append(s("circle",{cx:cx(i),cy:y(x.v[i]),r:4,class:"cdot",style:`fill:${o.series.length===1?"var(--tx)":col(o,k)}`}))});
     else{const m=o.series.length,g=2,bw=Math.max(2,Math.min(24,(w*.7-g*(m-1))/m));
       o.x.forEach((_,i)=>o.series.forEach((x,k)=>{const v=+x.v[i]||0;if(v<=0)return;const X=cx(i)-(bw*m+g*(m-1))/2+k*(bw+g),Y=y(v),hh=Math.max(1,H-B-Y),r=Math.min(4,bw/2,hh);
