@@ -47,16 +47,19 @@ function lead(l,x){
   if(sent) return R("Расчёт у клиента. Ждём решения",A("win","Договорились"),"Клиент перейдёт в «В работе»",{mine:false});
   return wait(s===3?"Черновик у клиента. Ждём, что он скажет":"Ответ отправлен. Ждём клиента");
 }
-/* проект. x: {now, sent: "way"|"not"|"lost" (для new), agent: имя, step: название шага, err}
-   act.k: send, run, resume, give, accept, fix, again, ask, next */
+/* проект. x: {now, sent: "way"|"not"|"lost" (для new), agent: имя, step: название шага, err, give: подпись прибавки,
+   next: есть новый проект вместо этого, shown: просьба показать уже передана}
+   act.k: send, run, resume, give, accept, show, again, ask, next */
 const PSTEPS=["Поручил","План","Работа","Результат","Принято"], QUIET=20*6e4;
 function project(p,x){
   x=x||{};const now=x.now||Date.now(),st=p.status;
   const R=(step,say,act,after,o)=>({step,of:5,stage:PSTEPS[step],next:PSTEPS[step+1]||"",say,act:act||null,after:after||"",mine:!!act,...o});
   const cut=(t,n)=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t};
   const nodes=Array.isArray(p.nodes)?p.nodes:[],begun=nodes.some(n=>n.status==="done"||n.runs>0);
-  if(p.returned&&st==="done") return R(2,"Возвращено на доработку"+(p.back?": "+cut(p.back,90):""),p.again||x.next?A("next","Открыть доработку"):null);
+  if(p.returned&&st==="done") return R(2,"Возвращено на доработку"+(p.back?": "+cut(p.back,90):""),x.next?A("next","Открыть доработку"):null);
   if(p.accepted) return R(4,"Принято. На сайт само не выйдет");
+  if(p.again&&(st==="failed"||st==="cancelled")) return R(2,"Начато заново новым проектом",x.next?A("next","Открыть новый проект"):null,"",{mine:false});
+  if(p.control==="cancel"&&["new","review","running","paused","needs"].includes(st)) return R(begun?2:0,"Остановится после текущего шага. Делать ничего не нужно");
   if(st==="new"){
     if(x.sent==="not") return R(0,"Задание сохранено, но не передано",A("send","Передать"),"Агенты начнут, если открыта сессия Claude Code");
     if(x.sent==="lost") return R(0,"Ответа нет больше 10 минут. Возможно, сессия Claude Code закрыта",A("send","Передать ещё раз"),"Сначала открой сессию Claude Code");
@@ -65,16 +68,20 @@ function project(p,x){
   if(st==="review") return R(1,"План готов. Посмотри шаги",A("run","Запустить план"),"Агенты начнут первый шаг");
   if(st==="running"){
     if(p.at&&now-p.at>QUIET) return R(2,`Вестей нет ${Math.round((now-p.at)/6e4)} мин. Возможно, сессия Claude Code закрыта. Готовые шаги сохранены`,A("ask","Написать руководителю"),"Откроется чат",{quiet:true});
+    if(p.control==="pause") return R(2,"Пауза начнётся после текущего шага. Делать ничего не нужно");
     return R(2,(x.step?(x.agent?x.agent+": ":"")+x.step.charAt(0).toLowerCase()+x.step.slice(1):"Агенты работают")+". Делать ничего не нужно");
   }
   if(st==="paused") return R(2,"Работа на паузе. Готовые шаги сохранены",A("resume","Продолжить"),"Агенты продолжат с того же места");
   if(st==="needs"){
+    if(p.control==="finish") return R(3,"Завершаем без публикации. Делать ничего не нужно");
     if(p.why==="gate") return R(3,"Разреши публикацию в чате Claude Code. Кнопки здесь для этого нет",null,"",{mine:true});
+    if(p.why==="hold"){const h=nodes.filter(n=>n.hold&&n.status!=="done").map(n=>"«"+n.title+"»").join(", ");return R(begun?2:1,"Остались только шаги на паузе"+(h?": "+cut(h,90):""),A("give",x.give||"Снять паузу с шагов"),"Работа пойдёт дальше, готовые шаги не повторятся")}
     const bad=["fail","rework"].includes(p.why);
     return R(begun?2:1,cut(p.ask,160)||"Нужно твоё решение",A("give",x.give||"Продолжить"),x.give?"Агенты продолжат с того же места":"",{bad});
   }
   if(st==="done"){
     const seen=!!p.url||(p.files||[]).length>0||(p.shots||[]).length>0||nodes.some(n=>(n.shots||[]).length);
+    if(!seen&&x.shown) return R(3,"Просьба показать передана. Ждём страницу или снимки",null,"",{blind:true});
     if(!seen&&!["audit","text","client","research","bot"].includes(p.type)&&p.type) return R(3,"Готово, но показать нечего: ни страницы, ни снимков",A("show","Попросить показать"),"Принять можно и так",{blind:true});
     return R(3,"Работа готова. Посмотри и реши",A("accept","Принять"),"Проект уйдёт из дел. На сайт само не выйдет");
   }
