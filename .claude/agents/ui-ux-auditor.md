@@ -4,6 +4,7 @@ description: Независимый аудит дизайна и UX по реа�
 tools: Read, Grep, Glob, Bash, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: purple
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash

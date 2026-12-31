@@ -8,7 +8,7 @@ const path = require('path');
 
 let allowTests = process.argv.includes('--tests');
 const byAgent = process.argv.includes('--by-agent');
-const READONLY_AGENTS = new Set(['ui-ux-auditor', 'creative-director', 'qa-engineer', 'performance-seo-specialist', 'independent-reviewer']);
+const READONLY_AGENTS = new Set(['ui-ux-auditor', 'creative-director', 'qa-engineer', 'performance-seo-specialist', 'independent-reviewer', 'specialist-ro']);
 const ROOT = path.resolve(__dirname, '..', '..');
 const SITE_CHECK = path.join(ROOT, '.claude', 'tools', 'site-check.cjs');
 

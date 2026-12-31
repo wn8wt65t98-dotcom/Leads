@@ -4,6 +4,7 @@ description: Измеряет скорость и проверяет техни�
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: yellow
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash

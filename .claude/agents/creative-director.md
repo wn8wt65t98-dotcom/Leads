@@ -4,6 +4,7 @@ description: Разрабатывает визуальную концепцию 
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: pink
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash

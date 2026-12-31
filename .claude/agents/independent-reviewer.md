@@ -4,6 +4,7 @@ description: Читает работу глазами заказчика и кл
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: red
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash
