@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 /* Движок «Сделай за меня»: план, зависимости, лимиты, круги исправлений. Правила здесь, а не в памяти модели.
    Состояние проекта: один JSON-документ projects/<id> в базе «Штаба» и его копия в файле. */
-const fs = require("fs"), crypto = require("crypto");
+const path = require("path"), fs = require("fs"), crypto = require("crypto");
 const HELP = `node .claude/tools/hq.cjs <команда> <файл проекта> [параметры]
   plan                 составить план по полям goal, mode, type; --settings файл
   check                проверить план: циклы, лишние зависимости, агенты, модели
   next                 что запускать сейчас (учитывает паузу, лимиты, параллельность)
   brief <шаг>          задание агенту: только нужное; --memory файл --commit хеш --write файл (можно несколько)
+                       --since хеш: повторной проверке показать только изменения
+  files <шаг>          какие файлы шаг меняет: --write файл (несколько), --tree папка отдельной копии. Два пишущих
+                       шага сразу запустятся, только если файлы не пересекаются
+  roles                каталог специалистов .claude/roles: кого можно поставить в шаг (agent specialist или
+                       specialist-ro, role имя)
   start <шаг>...       отметить запуск; откажет при паузе, отмене и превышении лимитов
   finish <шаг>         --out "итог" [--tokens N --tools N --ms N --file путь=что --shot shots/x.jpg]
-                       у проверки обязателен --verdict ok или fix
+                       --usd N: расход по прайсу, считает usage.cjs
+                       у проверки обязателен --verdict ok или fix, а для ok ещё --proof "что запускал: что увидел"
                        --find "замечание" (можно несколько): из него владелец сделает задачу одной кнопкой
   fail <шаг>           --err "что случилось" [--kind net|limit|access|tool|bad]
   log <шаг>            --text "что происходит": строка в журнал шага, хранятся последние 20
@@ -48,11 +54,16 @@ const HELP = `node .claude/tools/hq.cjs <команда> <файл проект�
 Поле why говорит, почему проект ждёт: calls, tokens, rework, fail, plan, gate, hold.
 Отменённый шаг, который успел поработать, принимает finish и fail: расход и файлы учтутся.
 Документ из базы (с полями data и version) принимается как есть.`;
-const AGENTS = { lead: 1, "web-researcher": 1, "creative-director": 1, "frontend-developer": 1, "animation-specialist": 1, "ui-ux-auditor": 1, "qa-engineer": 1, "independent-reviewer": 1, "performance-seo-specialist": 1, copywriter: 1, "automation-engineer": 1, "sales-manager": 1 };
+const AGENTS = { lead: 1, "web-researcher": 1, "creative-director": 1, "frontend-developer": 1, "animation-specialist": 1, "ui-ux-auditor": 1, "qa-engineer": 1, "independent-reviewer": 1, "performance-seo-specialist": 1, copywriter: 1, "automation-engineer": 1, "sales-manager": 1, specialist: 1, "specialist-ro": 1 };
+/* каталог специалистов: карточки .claude/roles/*.md. Агент сам читает свою, в контекст остальных они не попадают */
+const ROLE_DIR = path.join(__dirname, "..", "roles");
+let CAT; const roles = () => CAT || (CAT = Object.fromEntries((fs.existsSync(ROLE_DIR) ? fs.readdirSync(ROLE_DIR) : []).filter(f => /^[a-z-]+\.md$/.test(f)).map(f => { const h = (fs.readFileSync(path.join(ROLE_DIR, f), "utf8").match(/^---\n([\s\S]*?)\n---/) || [])[1] || "", g = k => (h.match(new RegExp("^" + k + ":\\s*(.+)$", "m")) || [])[1]?.trim() || ""; return [f.slice(0, -3), { name: f.slice(0, -3), access: g("access"), model: g("model"), browser: g("browser") === "true", category: g("category"), use: g("use") }]; })));
 const MODELS = ["haiku", "sonnet", "opus"];
 /* быстро / обычно / глубоко */
 const ROUTE = { "web-researcher": "sonnet sonnet sonnet", "sales-manager": "sonnet sonnet sonnet", "creative-director": "sonnet opus opus", "frontend-developer": "sonnet opus opus", "animation-specialist": "sonnet sonnet opus", copywriter: "sonnet opus opus", "automation-engineer": "sonnet opus opus", "ui-ux-auditor": "sonnet opus opus", "qa-engineer": "sonnet sonnet sonnet", "independent-reviewer": "sonnet opus opus", "performance-seo-specialist": "haiku sonnet sonnet" };
-const LIMITS = { quick: { calls: 6, rework: 1, parallel: 2, tokens: 250000 }, standard: { calls: 12, rework: 2, parallel: 3, tokens: 900000 }, deep: { calls: 24, rework: 3, parallel: 3, tokens: 2000000 } };
+/* им нужен браузер: больше трёх сразу тормозят друг друга */
+const BROWSER = ["ui-ux-auditor", "qa-engineer", "independent-reviewer", "performance-seo-specialist", "frontend-developer", "animation-specialist"], TABS = 3;
+const LIMITS = { quick: { calls: 6, rework: 1, parallel: 2, tokens: 250000 }, standard: { calls: 12, rework: 2, parallel: 4, tokens: 900000 }, deep: { calls: 24, rework: 3, parallel: 6, tokens: 2000000 } };
 const MI = { quick: 0, standard: 1, deep: 2 };
 /* [id, название, агент, после каких, что вернуть, вид, с какого режима] вид: work, check, gate */
 const S = (id, title, agent, deps, out, kind = "work", from = "quick") => ({ id, title, agent, deps, out, kind, from });
@@ -106,6 +117,13 @@ function classify(goal) {
     : has(t, B("перевед|перевест|перевод|казахск|перепи|текст|заголов")) ? "text" : has(t, B("узнай|исслед|сравни|сколько стоит|конкурент|найди")) ? "research" : "page";
   return { type, mode: depth(type, t) };
 }
+/* цена ошибки. Высокий риск поднимает модель и добавляет проверку кода */
+const RISKS = [["деньги", "оплат|платеж|платёж|деньг|денег|цен[аыуе](?![а-я])|прибыл|расход|финанс|счёт|счет(?![а-я])|предоплат"], ["данные клиентов", "персональн|данны[ехм][а-я]* клиент|баз[аыу] (?:данных|клиент)|телефон[а-я]* клиент|импорт|перенос|миграц"], ["удаление", "удал[иея]|очист|стереть|сбрось"], ["ключи и доступ", "ключ[а-я]* (?:api|доступа)|api[- ]?ключ|токен (?:бота|доступа)|секрет|парол|авториз|права доступа"], ["заявки", "заявк|webhook|telegram|телеграм"], ["публикация", "опублику|публикац|деплой|в main"]];
+function risk(goal, type) {
+  const t = String(goal).toLowerCase(), hit = RISKS.filter(([, r]) => has(t, B(r))).map(x => x[0]), code = ["website", "page", "fix", "bot"].includes(type);
+  const level = !code ? "low" : hit.some(x => x !== "публикация" && x !== "заявки") || type === "bot" ? "high" : type === "website" || hit.length ? "mid" : "low";
+  return { level, why: hit.length ? hit.join(", ") : type === "bot" ? "путь заявки" : "" };
+}
 /* глубина по виду задачи: вид мог выбрать владелец, а не classify */
 function depth(type, goal) {
   const t = String(goal).toLowerCase().trim();
@@ -115,11 +133,13 @@ const now = () => Date.now();
 /* режим экономии не трогает тех, кто отвечает за качество */
 const GUARD = ["creative-director", "ui-ux-auditor", "qa-engineer", "independent-reviewer", "performance-seo-specialist"], ROUTES = ["cheap", "balanced", "best", "custom"];
 /* модель и причина одной фразой. Причина начинается с имени модели: по нему видно, что модель потом сменили руками */
-function pick(agent, mode, set, kind) {
+function pick(agent, mode, set, kind, role, hot) {
+  if (role && roles()[role]) { const c = roles()[role], how = set?.route, m = how === "best" ? "opus" : hot && c.model !== "haiku" ? "opus" : c.model; return { model: m, modelWhy: m + ": " + (how === "best" ? "режим «лучшее качество»" : hot && m !== c.model ? "высокий риск" : "по карточке роли") }; }
   if (agent === "lead") return { model: "", modelWhy: "Делает главный агент на модели текущей сессии" };
   const usual = ROUTE[agent].split(" ")[MI[mode] ?? 1], how = ROUTES.includes(set?.route) ? set.route : "balanced", own = set?.models?.[agent], r = (model, why) => ({ model, modelWhy: model + ": " + why });
   if (how === "best") return r("opus", "режим «лучшее качество»");
   if (how === "cheap") return GUARD.includes(agent) || kind === "check" ? r(usual === "haiku" ? "sonnet" : usual, "режим экономии, но на концепции и проверках качества не экономим") : r(MODELS[Math.max(0, MODELS.indexOf(usual) - 1)], "режим экономии, на ступень дешевле обычной");
+  if (hot && usual !== "opus" && how === "balanced" && !own && WRITERS.includes(agent)) return r("opus", "высокий риск");
   if (MODELS.includes(own)) return r(own, "выбрана в настройках для этой роли");
   return r(usual, (how === "custom" ? "своей модели для роли нет, взята обычная" : "обычная для роли") + ", глубина «" + ({ quick: "быстро", deep: "глубоко" }[mode] || "обычно") + "»");
 }
@@ -128,10 +148,18 @@ function plan(p, set = {}) {
   const c = classify(p.goal);
   p.type = PLANS[p.type] ? p.type : c.type;
   p.asked = p.mode || set.mode || "auto"; p.mode = MI[p.asked] === undefined ? depth(p.type, p.goal) : p.asked;
+  p.risk = risk(p.goal, p.type); const hot = p.risk.level === "high";
   const keep = PLANS[p.type].filter(s => MI[s.from] <= MI[p.mode]), ids = new Set(keep.map(s => s.id)), all = Object.fromEntries(PLANS[p.type].map(s => [s.id, s]));
   /* шаг выпал из режима: его зависимости переходят к следующему */
   const up = d => ids.has(d) ? [d] : all[d].deps.flatMap(up);
-  p.nodes = keep.map((s, i) => ({ id: s.id, title: s.title, desc: "", agent: s.agent, ...pick(s.agent, p.mode, set, s.kind), kind: s.kind, deps: [...new Set(s.deps.flatMap(up))], want: s.out, status: "planned", prio: i + 1, out: "", err: "", tries: 0, tokens: 0, tools: 0, ms: 0, t0: 0, t1: 0, shots: [], log: [], input: [] }));
+  p.nodes = keep.map((s, i) => ({ id: s.id, title: s.title, desc: "", agent: s.agent, ...pick(s.agent, p.mode, set, s.kind, "", hot), kind: s.kind, deps: [...new Set(s.deps.flatMap(up))], want: s.out, status: "planned", prio: i + 1, out: "", err: "", tries: 0, tokens: 0, tools: 0, ms: 0, t0: 0, t1: 0, shots: [], log: [], input: [] }));
+  /* цена ошибки высокая: код читает ещё один человек со стороны. Ждут его все, кто ждал остальные проверки */
+  const qa = p.nodes.find(n => n.id === "qa");
+  if (hot && qa && roles()["code-reviewer"]) {
+    const n = { ...blank(), id: "code", title: "Прочитать код глазами проверяющего", desc: "Риск: " + p.risk.why, agent: "specialist-ro", role: "code-reviewer", ...pick("specialist-ro", p.mode, set, "check", "code-reviewer", true), kind: "check", deps: [...qa.deps], want: "Принято или ошибки с местом в коде", prio: qa.prio };
+    for (const x of p.nodes) if (x.deps.includes("qa") && x.id !== "code") x.deps.push("code");
+    p.nodes.splice(p.nodes.indexOf(qa) + 1, 0, n); p.nodes.forEach((x, i) => x.prio = i + 1);
+  }
   /* лишние зависимости: если путь уже есть через другой шаг */
   for (const n of p.nodes) n.deps = n.deps.filter(d => !n.deps.some(o => o !== d && reach(p, o, d)));
   const own = Object.fromEntries(Object.entries(set.limits || {}).filter(([, v]) => v > 0));
@@ -148,6 +176,7 @@ function check(p) {
     if (ids.has(n.id)) e.push("Повтор шага " + n.id); ids.add(n.id);
     if (!AGENTS[n.agent]) e.push(`${n.id}: нет агента ${n.agent}`);
     if (n.agent !== "lead" && !MODELS.includes(n.model)) e.push(`${n.id}: нет модели ${n.model || "(пусто)"}`);
+    if (/^specialist/.test(n.agent)) { const c = roles()[n.role]; if (!c) e.push(`${n.id}: нет роли ${n.role || "(пусто)"} в .claude/roles`); else if ((c.access === "write") !== (n.agent === "specialist")) e.push(`${n.id}: роли ${n.role} нужен агент ${c.access === "write" ? "specialist" : "specialist-ro"}`); }
     for (const d of n.deps) { if (!p.nodes.some(x => x.id === d)) e.push(`${n.id}: нет зависимости ${d}`); else if (reach(p, d, n.id)) e.push(`${n.id}: замкнутый круг через ${d}`); }
   }
   if (!p.nodes.length) e.push("В плане нет шагов");
@@ -165,7 +194,7 @@ function norm(p) {
 }
 const note = (n, text) => { n.log = [...(Array.isArray(n.log) ? n.log : []), { t: now(), text: String(text).replace(/\s+/g, " ").replace(/^(.{0,280})(?:\s.*)?$/, "$1").slice(0, 280) + (String(text).replace(/\s+/g, " ").length > 280 ? "…" : "") }].slice(-20); };
 const ok = n => n.status === "done" || n.status === "cancelled";
-const used = p => ({ calls: p.nodes.reduce((s, n) => s + (n.agent === "lead" ? 0 : n.runs || 0), 0), tokens: p.nodes.reduce((s, n) => s + (n.tokens || 0), 0) });
+const used = p => ({ calls: p.nodes.reduce((s, n) => s + (n.agent === "lead" ? 0 : n.runs || 0), 0), tokens: p.nodes.reduce((s, n) => s + (n.tokens || 0), 0), usd: Math.round(p.nodes.reduce((s, n) => s + (n.usd || 0), 0) * 100) / 100 });
 const isFix = n => /^fix\d+$/.test(n.id), gate = n => n.kind === "gate" || n.gate === true;
 /* замечания проверки открывают только шаг исправления */
 const opens = (p, d, n) => { const x = p.nodes.find(y => y.id === d); return !!x && ok(x) && (isFix(n) || !(x.kind === "check" && x.status === "done" && x.verdict === "fix")); };
@@ -218,9 +247,35 @@ function next(p) {
   const u = used(p), run = busy(p), ready = p.nodes.filter(n => n.status === "ready").sort((a, b) => a.prio - b.prio);
   if (!ready.length) return [];
   if (u.tokens >= p.limits.tokens) return stop(p, over(p, "tokens"), "tokens");
+  if (p.limits.usd > 0 && u.usd >= p.limits.usd) return stop(p, `Расход по прайсу дошёл до предела: $${u.usd} из $${p.limits.usd}. Продолжить?`, "usd");
   const own = ready.filter(n => n.agent === "lead"), help = ready.filter(n => n.agent !== "lead"), left = p.limits.calls - u.calls;
   if (help.length && left <= 0 && !own.length && !p.nodes.some(n => n.status === "running")) return stop(p, over(p, "calls"), "calls");
-  return [...own, ...help.slice(0, Math.max(0, Math.min(left, p.limits.parallel - run)))];
+  return [...own, ...free(p, help)];
+}
+/* кого можно запустить прямо сейчас: свободные места, не больше трёх с браузером, и никто не берёт занятые файлы */
+function free(p, help) {
+  const out = []; let room = Math.max(0, Math.min(p.limits.calls - used(p).calls, p.limits.parallel - busy(p))), tabs = TABS - p.nodes.filter(n => n.status === "running" && browser(n)).length;
+  for (const n of help) { if (room <= 0) break; if (browser(n) && tabs <= 0 || clash(p, n, out)) continue; out.push(n); room--; if (browser(n)) tabs--; }
+  return out;
+}
+const browser = n => BROWSER.includes(n.agent) || !!roles()[n.role]?.browser;
+/* замок: два шага не пишут в один файл или папку. Отдельная копия (tree) замок снимает, сливает её главный */
+const writes = n => n.kind === "work" && (WRITERS.includes(n.agent) || n.agent === "specialist");
+const tidy = f => String(f).trim().replace(/^\.\//, "").replace(/\/+$/, "");
+const same = (a, b) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
+function clash(p, n, more = []) {
+  if (!writes(n)) return "";
+  for (const x of [...p.nodes.filter(y => y.status === "running"), ...more]) {
+    if (x === n || !writes(x) || (n.tree || "") !== (x.tree || "")) continue;
+    const a = arr(n.write).map(tidy), b = arr(x.write).map(tidy);
+    if (!a.length || !b.length) return `Шаги ${x.id} и ${n.id} оба пишут, а файлы не названы. Укажи обоим: files <шаг> --write файл, или отдельную копию --tree`;
+    const f = a.find(i => b.some(j => same(i, j))); if (f) return `Файл ${f} сейчас правит шаг ${x.id}. Дождись его или дай отдельную копию: files ${n.id} --tree папка`;
+  }
+  return "";
+}
+function files(p, id, o = {}) {
+  const n = by(p, id); if (n.status === "running") throw Error(`Шаг ${id} уже идёт, файлы не меняем`);
+  if (o.write !== undefined) n.write = [].concat(o.write).flatMap(x => String(x).split(",")).map(tidy).filter(Boolean); if (o.tree !== undefined) n.tree = String([].concat(o.tree).pop() || "").trim(); p.at = now(); return p;
 }
 /* история проекта: только то, что случилось. who: user, если решил владелец */
 function hist(p, text, who = "") { p.hist = [...arr(p.hist), { at: now(), t: String(text).replace(/\s+/g, " ").slice(0, 300), ...(who ? { who } : {}) }].slice(-80); }
@@ -234,39 +289,41 @@ function brief(p, id, memory = [], o = {}) {
   const mem = memory.map(m => m.data || m).map(m => [m, [...words(m.text)].filter(x => w.has(x)).length + (m.kind === "rule" ? 9 : 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).filter((x, i, l) => x[0].kind === "rule" || i < 6 + l.filter(y => y[0].kind === "rule").length);
   return [`Проект: ${p.title || p.goal.slice(0, 80)}`, `Просьба владельца дословно: ${p.goal}`,
     base && `Это доработка проекта «${base.title || ""}». ${base.goal ? "Первая просьба: " + String(base.goal).slice(0, 600) + ". " : ""}${base.report ? "Прошлый итог: " + String(base.report).slice(0, 1200) : ""}`, base && base.why && `Почему владелец вернул: ${String(base.why).slice(0, 1200)}`,
-    arr(p.crit).length && (n.kind === "check" || n.id === "report" || n.deps.length === 0) && "Критерии завершения: " + arr(p.crit).filter(x => x.t).map(x => x.t).join("; "), `Твой шаг: ${n.title}`, n.desc && `Уточнение: ${n.desc}`, texts(n.orders).length && "Указания владельца, новое важнее старого:\n" + texts(n.orders).map(x => "- " + x.text).join("\n"), `Вернуть: ${n.want}`,
-    commit && `Коммит: ${commit}${n.kind === "check" ? ". Проверяй его, а не рабочую папку" : ""}`, write.length && `Менять можно только эти файлы: ${write.join(", ")}`,
+    arr(p.crit).length && (n.kind === "check" || n.id === "report" || n.deps.length === 0) && "Критерии завершения: " + arr(p.crit).filter(x => x.t).map(x => x.t).join("; "), n.role && `Твоя роль: ${n.role}. Сначала прочитай .claude/roles/${n.role}.md и следуй ей`, `Твой шаг: ${n.title}`, n.desc && `Уточнение: ${n.desc}`, texts(n.orders).length && "Указания владельца, новое важнее старого:\n" + texts(n.orders).map(x => "- " + x.text).join("\n"), `Вернуть: ${n.want}`,
+    commit && `Коммит: ${commit}${n.kind === "check" ? ". Проверяй его, а не рабочую папку" : ""}`, n.tree && `Работай только в копии ${n.tree}, основную папку не трогай`, (write.length || arr(n.write).length) && `Менять можно только эти файлы: ${(write.length ? write : n.write).join(", ")}`,
     !old && n.runs > 0 && arr(n.log).some(x => /^(Остановлен владельцем|Прервано)/.test(String(x.text))) && "Шаг уже начинали и прервали до итога: в файлах могли остаться правки. Сначала посмотри, что изменено, и продолжи с этого места",
     n.own && texts(p.nodes.find(x => x.id === n.own)?.orders).length && "Прежние указания владельца к этой работе:\n" + texts(p.nodes.find(x => x.id === n.own).orders).map(x => "- " + x.text).join("\n"),
     old && (old.out || old.err) && `Шаг уже запускали, прошлый итог: ${String(old.out || "ошибка: " + old.err).slice(0, 1200)}`,
-    was && `Твои прошлые замечания, проверь каждое: ${was.out}`, was && p.nodes.filter(x => isFix(x) && x.deps.includes(was.id) && x.out).map(x => `Что исправлено: ${x.out}`).join("\n"),
+    was && `Прошлые замечания, проверь каждое: ${was.out}`, was && String(o.since || "") && `Смотри только изменения и то, что они задели: git diff ${o.since} ${commit || "HEAD"}`, was && p.nodes.filter(x => isFix(x) && x.deps.includes(was.id) && x.out).map(x => `Что исправлено: ${x.out}`).join("\n"),
     ...n.deps.map(d => by(p, d)).filter(d => d.out).map(d => `Из шага «${d.title}»: ${isFix(n) ? d.out : d.out.slice(0, 1200)}`),
     p.files.length && "Файлы проекта: " + p.files.map(f => f.path).join(", "), mem.length && "Память проекта:\n" + mem.map(([m]) => "- " + String(m.text).slice(0, 300)).join("\n"),
-    "Ответ до 250 слов, выводы вперёд."].filter(Boolean).join("\n");
+    n.kind === "check" ? "Ответ до 300 слов: вердикт, замечания, затем доказательства: что запускал и что увидел, что не проверено." : "Ответ до 250 слов, выводы вперёд."].filter(Boolean).join("\n");
 }
 const key = (p, n) => crypto.createHash("sha1").update([n.agent, n.title, n.desc, p.goal, ...n.deps.map(d => by(p, d).out), ...texts(n.orders).map(x => x.text), ...(n.salt ? [n.salt] : [])].join("|")).digest("hex").slice(0, 12);
 function start(p, ids) {
   norm(p); ids = [...new Set(ids)];
   if (p.control || p.status !== "running") throw Error(p.control === "cancel" || p.status === "cancelled" ? "Проект отменён" : p.control === "pause" || p.status === "paused" ? "Проект на паузе" : p.control ? "Сначала выполните next: есть команда владельца" : `Проект не в работе: ${p.status}${p.ask ? ". " + p.ask : ""}`);
   /* сначала проверяем все шаги, потом меняем: отказ не оставляет половину запущенной */
-  let calls = used(p).calls, run = busy(p); const same = {};
+  let calls = used(p).calls, run = busy(p); const ready = {}, got = [];
   for (const id of ids) {
     const n = by(p, id); if (n.status !== "ready") throw Error(n.hold ? `Шаг ${id} на паузе по указанию владельца` : `Шаг ${id} не готов: ${n.status}`);
-    same[id] = p.nodes.find(x => x !== n && x.status === "done" && x.key && x.key === key(p, n) && n.kind === "work"); if (same[id]) continue;
+    ready[id] = p.nodes.find(x => x !== n && x.status === "done" && x.key && x.key === key(p, n) && n.kind === "work"); if (ready[id]) continue;
     if (used(p).tokens >= p.limits.tokens) throw Error(over(p, "tokens"));
     if (n.agent === "lead") continue;
+    if (p.limits.usd > 0 && used(p).usd >= p.limits.usd) throw Error("Расход по прайсу дошёл до предела: $" + p.limits.usd);
     if (++calls > p.limits.calls) throw Error(`Лимит запусков: ${p.limits.calls}, шаг ${id} в него не помещается`);
+    const c = clash(p, n, got); if (c) throw Error(c); got.push(n);
     if (++run > p.limits.parallel) throw Error(`Одновременно можно не больше ${p.limits.parallel}, шаг ${id} подождёт`);
   }
   for (const id of ids) {
-    const n = by(p, id), s = same[id];
+    const n = by(p, id), s = ready[id];
     if (s) { n.status = "done"; n.out = s.out; n.reused = s.id; n.t0 = n.t1 = now(); note(n, `Взят готовый итог шага «${s.title}»`); continue; }
     n.status = "running"; n.key = key(p, n); n.runs = (n.runs || 0) + 1; n.t0 = now(); n.t1 = 0; n.err = ""; note(n, n.runs > 1 ? "Запуск, попытка " + n.runs : "Запуск");
   }
   return touch(p);
 }
 function usage(p, n, o) {
-  n.tokens += +o.tokens || 0; n.tools += +o.tools || 0; n.ms += +o.ms || (n.t0 && now() - n.t0) || 0; n.t1 = now();
+  n.tokens += +o.tokens || 0; n.tools += +o.tools || 0; if (+o.usd > 0) n.usd = Math.round(((n.usd || 0) + +o.usd) * 100) / 100; n.ms += +o.ms || (n.t0 && now() - n.t0) || 0; n.t1 = now();
   for (const f of [].concat(o.file || [])) { const [path, ...w] = f.split("="); if (!p.files.some(x => x.path === path)) p.files.push({ path, what: w.join("=") }); }
   n.shots.push(...[].concat(o.shot || []));
   /* замечания отдельными строками: из каждого владелец может сделать задачу */
@@ -280,6 +337,9 @@ function finish(p, id, o = {}) {
   if (n.status !== "running") throw Error(`Шаг ${id} не запущен: ${n.status}`);
   if (!out) throw Error("Нужен итог шага: --out");
   if (n.kind === "check" && !["ok", "fix"].includes(o.verdict)) throw Error("Это проверка: нужен --verdict ok или fix");
+  const proof = [].concat(o.proof || []).map(x => String(x).trim().slice(0, 300)).filter(Boolean);
+  if (n.kind === "check" && o.verdict === "ok" && !proof.length) throw Error("Принято без доказательства не бывает: --proof \"что запускал: что увидел\"");
+  if (proof.length) n.proof = [...arr(n.proof), ...proof].slice(-20);
   usage(p, n, o); n.verdict = n.kind === "check" ? o.verdict : ""; n.out = out.slice(0, n.verdict === "fix" ? 12000 : 3000); n.status = "done";
   note(n, (n.verdict === "fix" ? "Есть замечания: " : n.verdict === "ok" ? "Принято: " : "Готово: ") + out);
   return touch(p);
@@ -292,7 +352,9 @@ function repair(p, n) {
   if (p.rounds >= p.limits.rework) { for (const x of bad) x.status = "failed"; stop(p, `После ${p.rounds} ${p.rounds % 10 === 1 && p.rounds % 100 !== 11 ? "круга" : "кругов"} исправлений не приняли: ${bad.map(x => x.title).join(", ")}. Что делать?`, "rework"); return; }
   hist(p, `Круг исправлений ${p.rounds + 1}: не приняли ${bad.map(x => "«" + x.title + "»").join(", ")}`);
   const k = ++p.rounds, fid = "fix" + k, aid = "auto-" + k, base = x => x.id.replace(/-\d+$/, ""), swap = (a, b) => { for (const y of p.nodes) if (y.id !== fid && y.deps.includes(a)) y.deps = y.deps.map(d => d === a ? b : d); };
-  p.nodes.push({ ...author(p), ...blank(), id: fid, title: "Исправить замечания, круг " + k, desc: "Исправь все замечания проверяющих разом.", kind: "work", deps: bad.map(x => x.id), want: "Что исправлено по каждому замечанию", prio: n.prio });
+  /* первый круг чинит та же модель, второй и дальше на ступень сильнее */
+  const who = author(p), up = k > 1 && MODELS[MODELS.indexOf(who.model) + 1]; if (up) Object.assign(who, { model: up, modelWhy: up + ": прошлый круг не приняли" });
+  p.nodes.push({ ...who, ...blank(), id: fid, title: "Исправить замечания, круг " + k, desc: "Исправь все замечания проверяющих разом.", kind: "work", deps: bad.map(x => x.id), want: "Что исправлено по каждому замечанию", prio: n.prio });
   /* предложения и исследования страниц не меняют, автопроверка им не нужна */
   const auto = p.nodes.some(x => base(x) === "auto") || !["client", "research"].includes(p.type);
   if (auto) p.nodes.push({ ...blank(), id: aid, title: "Повторить автопроверку, круг " + k, desc: "", agent: "lead", ...pick("lead"), kind: "check", deps: [fid], want: "check.js и first без ошибок, коммит", prio: n.prio });
@@ -315,6 +377,7 @@ function fail(p, id, o = {}) {
   norm(p); const n = by(p, id), dead = late(n); if (n.status !== "running" && !dead) throw Error(`Шаг ${id} не запущен: ${n.status}`);
   usage(p, n, o); n.err = String(o.err || "Без объяснения").slice(0, 600); n.fails = [...arr(n.fails), { at: now(), kind: why(o.kind, n.err), text: n.err.slice(0, 200) }].slice(-20); note(n, "Ошибка: " + n.err);
   if (dead) return touch(p);
+  const up = n.fails.at(-1).kind === "bad" && MODELS[MODELS.indexOf(n.model) + 1]; if (up && n.model) Object.assign(n, { model: up, modelWhy: up + ": прошлая попытка не по делу" });
   if (++n.tries < 2) n.status = "ready"; else { n.status = "failed"; stop(p, `Шаг «${n.title}» не получился дважды: ${n.err.slice(0, 200)}`, "fail"); }
   return touch(p);
 }
@@ -332,10 +395,10 @@ function resume(p, o = {}) {
   if (+o.ms > 0) p.limits.ms = +o.ms;
   if (p.status === "needs" && p.why === "hold") for (const n of held(p)) { n.hold = false; note(n, "Пауза снята"); }
   const lim = { ...p.limits }, from = p.status;
-  for (const k of ["calls", "tokens", "rework"]) { if (+o[k] > 0) p.limits[k] = +o[k]; if (+g[k] > 0 && Number.isFinite(+g[k])) p.limits[k] += Math.floor(+g[k]); }
+  for (const k of ["calls", "tokens", "rework", "usd"]) { if (+o[k] > 0) p.limits[k] = +o[k]; if (+g[k] > 0 && Number.isFinite(+g[k])) p.limits[k] = (+p.limits[k] || 0) + Math.floor(+g[k]); }
   /* непринятая проверка не запускается заново: touch создаст исправление, а без свободного круга снова остановит */
   for (const n of p.nodes) if (n.status === "failed") { if (n.kind === "check" && n.verdict === "fix") n.status = "done"; else { n.status = "ready"; n.tries = 0; } }
-  const up = [["calls", "запусков"], ["tokens", "токенов"], ["rework", "кругов исправлений"]].filter(([k]) => p.limits[k] !== lim[k]).map(([k, t]) => `${t} ${lim[k]} → ${p.limits[k]}`);
+  const up = [["calls", "запусков"], ["tokens", "токенов"], ["rework", "кругов исправлений"], ["usd", "$ по прайсу"]].filter(([k]) => p.limits[k] !== lim[k]).map(([k, t]) => `${t} ${lim[k] ?? "без предела"} → ${p.limits[k]}`);
   hist(p, (from === "review" ? "План запущен" : "Работа продолжена") + (up.length ? ". Лимит: " + up.join(", ") : ""), "user");
   p.status = "running"; p.ask = p.why = ""; touch(p); next(p); return p;
 }
@@ -386,7 +449,7 @@ function wake(p) {
   if (p.control) return;
   if (p.status === "done" || p.status === "needs" && (["gate", "hold"].includes(p.why) || ["fail", ""].includes(p.why) && !p.nodes.some(dead))) { p.status = "running"; p.ask = p.why = ""; }
 }
-const can = (p, n) => { const u = used(p); return p.status === "running" && !p.control && n.status === "ready" && u.tokens < p.limits.tokens && (n.agent === "lead" || p.nodes.filter(x => x.status === "ready" && x.agent !== "lead" && (x === n || x.prio < n.prio || x.prio === n.prio && p.nodes.indexOf(x) < p.nodes.indexOf(n))).length <= Math.min(p.limits.calls - u.calls, p.limits.parallel - busy(p))); };
+const can = (p, n) => p.status === "running" && !p.control && n.status === "ready" && used(p).tokens < p.limits.tokens && !(p.limits.usd > 0 && used(p).usd >= p.limits.usd) && (n.agent === "lead" || free(p, p.nodes.filter(x => x.status === "ready" && x.agent !== "lead").sort((a, b) => a.prio - b.prio)).includes(n));
 function queued(p, n, text) {
   const go = can(p, n), w = n.deps.map(d => by(p, d)).filter(d => !ok(d)), pre = p.control === "pause" || p.status === "paused" ? "Начнётся, когда снимешь проект с паузы" : p.status === "review" ? "Начнётся, когда запустишь план" : p.status === "needs" ? "Проект ждёт ответа: " + p.ask : n.status === "approval" ? "Ждёт разрешения в чате" : w.length ? "Начнётся после: " + names(w) : go ? "Можно запускать" : "Ждёт очереди: свободных запусков сейчас нет";
   return yes(text + ". " + pre, { do: go ? "start" : "none" });
@@ -429,7 +492,7 @@ function apply(p, o, step, set) {
     if (n.kind === "check" && n.verdict === "fix") { const f = taken(p, n); if (!f) return no(`У проверки ${T} есть замечания, сначала их исправят`); n = f; }
     const mine = p.nodes.filter(x => x.own === n.id && x.status !== "cancelled"), title = text.split("\n")[0], short = title.length > 80 ? title.slice(0, 80).replace(/\s+\S*$/, "") + "…" : title;
     let k = 1; while (p.nodes.some(x => x.id === "own" + k)) k++;
-    const x = { ...blank(), id: "own" + k, own: n.id, title: short, desc: text, agent: n.agent, model: n.model, modelWhy: n.model ? n.model + `: та же, что у шага ${"«" + n.title + "»"}` : "", kind: gate(n) ? "gate" : "work", want: "Что сделано по указанию и как проверено", prio: n.prio, salt: String(at) };
+    const x = { ...blank(), id: "own" + k, own: n.id, title: short, desc: text, agent: n.agent, ...(n.role ? { role: n.role } : {}), model: n.model, modelWhy: n.model ? n.model + `: та же, что у шага ${"«" + n.title + "»"}` : "", kind: gate(n) ? "gate" : "work", want: "Что сделано по указанию и как проверено", prio: n.prio, salt: String(at) };
     x.deps = [n.id, ...mine.map(m => m.id)]; const need = x.deps; x.deps = need.filter(d => !need.some(q => q !== d && reach(p, q, d)));
     const wait = p.nodes.filter(y => waiting(y) && y.deps.includes(n.id) && !mine.includes(y)); p.nodes.push(x); note(x, "Добавлен по указанию владельца");
     const r = redo(p, n.id, x.id, at); for (const y of wait) if (!y.deps.includes(x.id) && !reach(p, x.id, y.id)) y.deps.push(x.id);
@@ -462,12 +525,12 @@ function apply(p, o, step, set) {
     return queued(p, n, `Шаг ${T} пойдёт заново, прошлый итог сохранён` + (d.reset.length ? ". Заново пройдут: " + names(d.reset) : "") + (d.kept.length ? ". Сделано по прошлому итогу и само не переделается: " + names(d.kept) : ""));
   }
   if (kind === "assign") {
-    const v = String(o.value ?? ""); if (!Object.hasOwn(AGENTS, v)) return no("Нет такого агента: " + (v.slice(0, 40) || "(пусто)"));
+    const v = String(o.value ?? ""); if (/^specialist/.test(v)) return no("Узкому специалисту нужна роль: её ставит главный агент в плане", "Напиши, какая роль нужна"); if (!Object.hasOwn(AGENTS, v)) return no("Нет такого агента: " + (v.slice(0, 40) || "(пусто)"));
     if (s === "running") return no("Агент уже работает: сначала останови шаг, потом назначь другого", ["stop"]); if (s === "done") return no("Шаг уже готов", ["after", "retry"]);
     if (dead(n)) return no("Шаг остановился: сначала «Повторить», затем назначь другого", n.verdict === "fix" ? [] : ["retry"]);
     if (gate(n)) return no("Публикует только главный агент");
     if (v === n.agent) return yes("Этот агент уже назначен");
-    n.agent = v; Object.assign(n, pick(v, p.mode, { route: p.route, ...set }, n.kind)); note(n, "Владелец назначил другого агента: " + v); return yes(`Шаг ${T} теперь делает ${v}${n.model ? ", модель " + n.model : ""}`);
+    delete n.role; n.agent = v; Object.assign(n, pick(v, p.mode, { route: p.route, ...set }, n.kind)); note(n, "Владелец назначил другого агента: " + v); return yes(`Шаг ${T} теперь делает ${v}${n.model ? ", модель " + n.model : ""}`);
   }
   const v = Number(o.value); if (o.value === "" || !Number.isInteger(v) || v < 1 || v > 9) return no("Приоритет: целое число от 1 до 9");
   if (s === "running") return no("Шаг уже идёт, очередь на него не влияет", ["stop", "after"]); if (s === "done") return no("Шаг уже готов", ["after", "retry"]);
@@ -494,11 +557,14 @@ function arr(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
 /* только предупреждаем: останавливает владелец */
 const slow = p => +p.limits?.ms > 0 ? p.nodes.filter(n => n.status === "running" && n.t0 && now() - n.t0 > +p.limits.ms) : [];
 const warn = p => [...slow(p).map(n => `ВНИМАНИЕ: шаг ${n.id} «${n.title}» идёт ${min(now() - n.t0)} мин, лимит ${min(+p.limits.ms)} мин`), ...(held(p).length ? ["На паузе по указанию владельца: " + held(p).map(n => n.id).join(", ")] : [])];
-const line = p => { const d = p.nodes.filter(ok).length, u = used(p); return `${p.status} | ${p.type}/${p.mode} | ${d}/${p.nodes.length} шагов | запусков ${u.calls}/${p.limits.calls}, токенов ${u.tokens}/${p.limits.tokens}, кругов ${p.rounds}/${p.limits.rework}${p.ask ? " | ЖДЁТ: " + p.ask : ""}`; };
-module.exports = { classify, plan, check, next, brief, start, finish, fail, approve, resume, cancel, recover, log, noPublish, order, spent, slow, pick, used, touch, hist, PLANS, LIMITS, FAILS };
+/* память агента живёт 5 минут: позже повторный вызов загружает весь старый разговор заново */
+const again5 = (p, n) => { const w = p.nodes.find(x => x.id === prevId(n)); return !w || !w.t1 || n.agent === "lead" ? "" : now() - w.t1 < 5 * 6e4 ? " можно тем же агентом (SendMessage)" : " НОВЫМ запуском: старый разговор загрузится заново, замечания уже есть в brief"; };
+const line = p => { const d = p.nodes.filter(ok).length, u = used(p); return `${p.status} | ${p.type}/${p.mode} | ${d}/${p.nodes.length} шагов | запусков ${u.calls}/${p.limits.calls}, токенов ${u.tokens}/${p.limits.tokens}, кругов ${p.rounds}/${p.limits.rework}${u.usd || p.limits.usd ? `, по прайсу $${u.usd}${p.limits.usd ? "/" + p.limits.usd : ""}` : ""}${p.risk?.level && p.risk.level !== "low" ? `, риск ${p.risk.level === "high" ? "высокий" : "средний"}` : ""}${p.ask ? " | ЖДЁТ: " + p.ask : ""}`; };
+module.exports = { risk, roles, files, clash, classify, plan, check, next, brief, start, finish, fail, approve, resume, cancel, recover, log, noPublish, order, spent, slow, pick, used, touch, hist, PLANS, LIMITS, FAILS };
 
 if (require.main === module) {
   const [cmd, file, ...rest] = process.argv.slice(2), o = {}, a = [];
+  if (cmd === "roles") { console.log(Object.values(roles()).map(r => `${r.name} [${r.access === "write" ? "specialist" : "specialist-ro"}, ${r.model}] ${r.category}: ${r.use}`).join("\n")); process.exit(0); }
   if (!cmd || cmd === "--help" || !file) { console.log(HELP); process.exit(cmd && cmd !== "--help" ? 2 : 0); }
   for (let i = 0; i < rest.length; i++) if (rest[i].startsWith("--")) { const k = rest[i].slice(2), v = rest[++i]; o[k] = o[k] === undefined ? v : [].concat(o[k], v); } else a.push(rest[i]);
   const read = f => { const t = fs.readFileSync(f, "utf8").trim(); try { return JSON.parse(t); } catch { return t.split("\n").filter(l => l.startsWith("{")).map(l => JSON.parse(l)); } };
@@ -510,8 +576,9 @@ if (require.main === module) {
     if (cmd === "order") { if (!a[0]) throw Error("Нужен файл указания"); const r = order(p, un(read(a[0])), set, id || p.id); if (r.ok && !r.again) fs.writeFileSync(file, JSON.stringify(p, null, 1)); console.log(JSON.stringify(r, null, 1)); process.exit(0); }
     if (cmd === "plan") { plan(p, set); out = p.nodes.map(n => `${n.id}: ${n.title} [${n.agent}${n.model ? " " + n.model : ""}] после ${n.deps.join(", ") || "ничего"}`).join("\n"); }
     else if (cmd === "check") { const e = check(p); out = e.join("\n") || "План в порядке"; if (e.length) process.exitCode = 1; }
-    else if (cmd === "next") { const r = next(p); out = r.map(n => `${n.id}: ${n.title} [${n.agent}${n.model ? " " + n.model : ""}]`).join("\n") || "Запускать нечего"; const u = used(p); if (u.tokens > p.limits.tokens * .8 || u.calls > p.limits.calls * .8) out += "\nВНИМАНИЕ: израсходовано больше 80% лимита"; out = [out, ...warn(p)].join("\n"); }
+    else if (cmd === "next") { const r = next(p); out = r.map(n => `${n.id}: ${n.title} [${n.agent}${n.role ? ":" + n.role : ""}${n.model ? " " + n.model : ""}]${again5(p, n)}`).join("\n") || "Запускать нечего"; const u = used(p); if (u.tokens > p.limits.tokens * .8 || u.calls > p.limits.calls * .8) out += "\nВНИМАНИЕ: израсходовано больше 80% лимита"; out = [out, ...warn(p)].join("\n"); }
     else if (cmd === "brief") out = brief(p, a[0], mem, o);
+    else if (cmd === "files") files(p, a[0], o);
     else if (cmd === "start") start(p, a);
     else if (cmd === "finish") { finish(p, a[0], o); const n = by(p, a[0]); if (["ui-ux-auditor", "qa-engineer"].includes(n.agent) && !n.shots.length) out = "Снимков в итоге нет. Есть у агента: положи в shots/ и передай --shot"; }
     else if (cmd === "fail") fail(p, a[0], o);
