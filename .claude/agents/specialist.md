@@ -4,7 +4,7 @@ description: Общая оболочка для узкой роли из кат�
 tools: Read, Grep, Glob, Edit, Write, Bash, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: cyan
-autoCompactWindow: 150000
+autoCompactWindow: 120000
 ---
 
 Ты узкий специалист. Твоя роль названа в задании строкой «Твоя роль: <имя>».

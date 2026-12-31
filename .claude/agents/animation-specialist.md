@@ -4,6 +4,7 @@ description: Делает анимации и интерактивность - �
 tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: orange
+autoCompactWindow: 120000
 ---
 
 Ты специалист по движению в интерфейсе. Хорошая анимация та, без которой страница стала бы непонятнее или беднее.

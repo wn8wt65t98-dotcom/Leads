@@ -4,6 +4,7 @@ description: Тестирует готовую реализацию в брау�
 tools: Read, Grep, Glob, Bash, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: green
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash

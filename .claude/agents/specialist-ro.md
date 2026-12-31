@@ -4,7 +4,7 @@ description: Общая оболочка для узкой роли из кат�
 tools: Read, Grep, Glob, Bash, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: purple
-autoCompactWindow: 150000
+autoCompactWindow: 120000
 hooks:
   PreToolUse:
     - matcher: Bash
