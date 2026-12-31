@@ -24,7 +24,7 @@ html{padding-top:30px;background:var(--on)}#demo{position:fixed;z-index:20;inset
 <meta name="robots" content="noindex">
 </head>`);
 h=one(h,'<body>',`<body>
-<div id="demo" role="status">Демо: компании, цифры и работа агентов вымышлены</div>
+<div id="demo" role="status">Демо: всё вымышлено, ничего не уйдёт</div>
 <noscript><h1>Приложение Юрия: клиенты и ИИ-агенты, демо</h1><p>Рабочее место веб-разработчика из Алматы. Очередь клиентов на сегодня, готовое сообщение и живой черновик сайта для каждой компании, путь клиента от находки до оплаты, расчёт, договор и счёт, проекты команды ИИ-агентов с графом шагов, анкета для портфолио. Данные вымышлены. Снимки экранов:</p>${['1-segodnya','2-klient','3-proekt','4-agenty','5-obo-mne','6-telefon'].map((f,i)=>`<img src="shots/${f}.jpg" alt="${['Сегодня','Клиент','Проект','Агенты','Обо мне','Телефон'][i]}">`).join('')}</noscript>`);
 h=h.replace(/<title>.*?<\/title>/,'<title>Приложение Юрия: демо</title>');
 fs.writeFileSync(path.join(O,'index.html'),h);fs.copyFileSync(path.join(__dirname,'core.js'),path.join(O,'core.js'));for(const f of['metrics.js','path.js','table.js','chart.js','analytics.js','desk.js','work.js','console.js','board.js'])if(fs.existsSync(path.join(A,f)))fs.copyFileSync(path.join(A,f),path.join(O,f));
