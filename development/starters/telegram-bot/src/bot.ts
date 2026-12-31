@@ -84,11 +84,11 @@ export function createBot(o: BotOptions) {
     const by = b.user_id === ctx.from.id ? "client" : "owner";
     const what = `${esc(b.service)}, ${dayText(b.day)}, ${clock(b.start)}`;
     if (b.status === "cancelled") return show(ctx, `Запись отменена: ${what}.`);
-    if (started(b, store.now())) return show(ctx, `Время этой записи уже наступило, отменить её нельзя: ${what}.`);
-    if (action === "y") {
+    if (action === "y" && !started(b, store.now())) {
       await store.cancel(b.id, by);
-      return show(ctx, `Запись отменена: ${what}.`);
+      if ((await store.booking(b.id))?.status === "cancelled") return show(ctx, `Запись отменена: ${what}.`);
     }
+    if (action === "y" || started(b, store.now())) return show(ctx, `Время этой записи уже наступило, отменить её нельзя: ${what}.`);
     await ctx.reply(`Отменить запись: ${what}?`, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("Да, отменить", `y:${b.id}`) });
   });
 

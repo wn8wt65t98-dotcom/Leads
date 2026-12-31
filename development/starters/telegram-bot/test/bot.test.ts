@@ -277,3 +277,36 @@ test("сбой ответа при отмене: повтор от Telegram, о�
   assert.equal(await count(t, 5), 0);
   assert.equal(cancelled(t).length, 1);
 });
+
+test("клиент заблокировал бота: владельцу один раз «позвоните», сбой отправки не теряет", async () => {
+  const { t, id } = await booked();
+  t.fails.push({ method: "sendMessage", code: 403, chat: 5 }, { method: "sendMessage", code: 500, chat: OWNER });
+  await t.post(t.press(OWNER, "y:" + id));
+  const warned = () => t.sent(OWNER).filter(s => s.includes("не предупреждён"));
+  assert.equal(warned().length, 0);                         // первая отправка владельцу сорвалась
+  t.skip(61_000);
+  await flushOutbox(t.bot.api, t.store, OWNER);
+  await t.post(t.press(OWNER, "y:" + id));
+  t.skip(3600e3);
+  await flushOutbox(t.bot.api, t.store, OWNER);
+  assert.equal(warned().length, 1);
+  for (const part of ["Айгуль", PHONE, "10:00"]) assert.ok(warned()[0]!.includes(part), part);
+});
+
+test("лимит не считает прошедшие за сегодня записи", async () => {
+  let now = Date.parse(DAY + "T04:00:00Z");                  // 09:00
+  const store = createStore(openDb(), () => now);
+  const book = (n: number, start: number) => store.book({ id: "b" + n, user_id: 5, service: "s", price: 1, day: DAY, start, finish: start + 30, name: "Имя", phone: PHONE });
+  for (let i = 0; i < config.maxActive; i++) await book(i, 600 + i * 30);
+  now += 4 * 3600e3;                                         // 13:00, эти записи прошли
+  for (let i = 0; i < config.maxActive; i++) assert.equal(typeof await book(10 + i, 840 + i * 30), "object");
+  assert.equal(await book(20, 1020), "limit");
+});
+
+test("запись началась между проверкой и отменой: бот не говорит «отменена»", async () => {
+  const { t, id } = await booked(), cancel = t.store.cancel.bind(t.store);
+  t.store.cancel = (...a) => { t.skip(3600e3); return cancel(...a) };
+  await t.post(t.press(5, "y:" + id));
+  assert.equal((await t.store.booking(id))!.status, "active");
+  assert.ok(t.sent(5).at(-1)!.includes("отменить её нельзя"));
+});

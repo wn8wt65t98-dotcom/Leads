@@ -35,7 +35,7 @@ CREATE INDEX bookings_user ON bookings (user_id, day);
 
 CREATE TABLE outbox (             -- уведомления: создаются вместе с записью и ждут, пока Telegram их примет
   booking_id TEXT NOT NULL REFERENCES bookings (id) ON DELETE CASCADE,
-  kind TEXT NOT NULL,             -- new | by_client | by_owner
+  kind TEXT NOT NULL,             -- new | by_client | by_owner | unwarned: клиент не узнал, звоните
   next_at INTEGER NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0,
   sent INTEGER NOT NULL DEFAULT 0,

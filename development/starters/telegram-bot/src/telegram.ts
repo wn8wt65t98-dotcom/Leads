@@ -37,14 +37,14 @@ export async function flushOutbox(api: Api, store: Store, ownerChat: number) {
     if (!b) { await store.noticeSent(n.booking_id, n.kind); continue }
     try {
       if (n.kind === "by_owner") await api.sendMessage(b.user_id, `Запись отменена: ${esc(b.service)}, ${dayText(b.day)}, ${clock(b.start)}.\nЧтобы выбрать другое время, нажмите «Записаться» или позвоните: ${esc(config.phone)}`, { parse_mode: "HTML" });
-      else await api.sendMessage(ownerChat, `<b>${n.kind !== "new" ? "Клиент отменил запись" : b.status === "active" ? "Новая запись" : "Новая запись (уже отменена)"}</b>\n${bookingText(b)}\n<a href="tg://user?id=${b.user_id}">Написать в Telegram</a>`, {
+      else await api.sendMessage(ownerChat, `<b>${n.kind === "unwarned" ? "Клиент не предупреждён об отмене, позвоните ему" : n.kind === "by_client" ? "Клиент отменил запись" : b.status === "active" ? "Новая запись" : "Новая запись (уже отменена)"}</b>\n${bookingText(b)}\n<a href="tg://user?id=${b.user_id}">Написать в Telegram</a>`, {
         parse_mode: "HTML",
         reply_markup: n.kind === "new" && b.status === "active" ? { inline_keyboard: [[{ text: "Отменить запись", callback_data: `x:${b.id}` }]] } : undefined,
       });
       await store.noticeSent(n.booking_id, n.kind);
     } catch (e) {
       log("notice_failed", e, { kind: n.kind, tries: n.tries });
-      if (n.kind === "by_owner" && permanent(e)) { await store.noticeSent(n.booking_id, n.kind); continue }
+      if (n.kind === "by_owner" && permanent(e)) { await store.noticeUnwarned(n.booking_id); continue }
       const after = e instanceof GrammyError ? e.parameters.retry_after : undefined;
       await store.noticeLater(n.booking_id, n.kind, after ? after * 1000 : Math.min(60, 2 ** (n.tries - 1)) * 60_000);
     }

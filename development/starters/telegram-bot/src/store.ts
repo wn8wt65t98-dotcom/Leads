@@ -18,7 +18,7 @@ export interface Booking {
   id: string; user_id: number; service: string; price: number; day: string; start: number; finish: number;
   name: string; phone: string; status: "active" | "cancelled"; cancelled_by: string | null; created: number;
 }
-export type Kind = "new" | "by_client" | "by_owner";
+export type Kind = "new" | "by_client" | "by_owner" | "unwarned";
 
 const LEASE = 90_000, DAY = 864e5;
 
@@ -59,8 +59,8 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
     /** Проверка места и вставка идут одним запросом, поэтому двое не займут одно время. */
     async book(b: Omit<Booking, "status" | "cancelled_by" | "created">): Promise<Booking | "busy" | "limit"> {
-      const today = local(now()).day;
-      const active = "SELECT count(*) AS n FROM bookings WHERE status = 'active' AND user_id = ? AND day >= ?";
+      const t = local(now());
+      const active = "SELECT count(*) AS n FROM bookings WHERE status = 'active' AND user_id = ? AND (day > ? OR (day = ? AND start > ?))";
       await db.batch([
         q(`INSERT INTO bookings (id, user_id, service, price, day, start, finish, name, phone, created)
           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
@@ -68,12 +68,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
             AND (SELECT count(*) FROM bookings x WHERE x.status = 'active' AND x.day = p.day AND x.start <= max(p.start, ?) AND x.finish > max(p.start, ?)) >= ?) AND (${active}) < ?
           ON CONFLICT (id) DO NOTHING`,
           b.id, b.user_id, b.service, b.price, b.day, b.start, b.finish, b.name, b.phone, now(),
-          b.day, b.finish, b.start, b.start, b.start, config.capacity, b.user_id, today, config.maxActive),
+          b.day, b.finish, b.start, b.start, b.start, config.capacity, b.user_id, t.day, t.day, t.minute, config.maxActive),
         q("INSERT OR IGNORE INTO outbox (booking_id, kind, next_at) SELECT id, 'new', ? FROM bookings WHERE id = ?", now(), b.id),
       ]);
       const saved = await booking(b.id);
       if (saved) return saved;
-      return (await q(active, b.user_id, today).first<{ n: number }>())!.n >= config.maxActive ? "limit" : "busy";
+      return (await q(active, b.user_id, t.day, t.day, t.minute).first<{ n: number }>())!.n >= config.maxActive ? "limit" : "busy";
     },
     async upcoming(userId: number) {
       const t = local(now());
@@ -97,6 +97,11 @@ export function createStore(db: Db, now: () => number = Date.now) {
         RETURNING booking_id, kind, tries`, t + LEASE, t).first<{ booking_id: string; kind: Kind; tries: number }>();
     },
     noticeSent: (id: string, kind: Kind) => q("UPDATE outbox SET sent = 1 WHERE booking_id = ? AND kind = ?", id, kind).run(),
+    /** Клиенту сообщить нельзя: вместо его уведомления в очередь разом встаёт поручение владельцу позвонить. */
+    noticeUnwarned: (id: string) => db.batch([
+      q("INSERT OR IGNORE INTO outbox (booking_id, kind, next_at) VALUES (?, 'unwarned', ?)", id, now()),
+      q("UPDATE outbox SET sent = 1 WHERE booking_id = ? AND kind = 'by_owner'", id),
+    ]),
     noticeLater: (id: string, kind: Kind, ms: number) => q("UPDATE outbox SET next_at = ? WHERE booking_id = ? AND kind = ?", now() + ms, id, kind).run(),
 
     /** Личные данные не хранятся дольше, чем нужно. */

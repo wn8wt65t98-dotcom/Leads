@@ -364,7 +364,7 @@ function repair(p, n) {
     p.nodes.push({ ...x, ...blank(), id, prev: x.id, title: x.title.replace(/, повтор$/, "") + ", повтор", deps: [auto ? aid : fid] });
   }
 }
-const blank = () => ({ status: "planned", out: "", err: "", verdict: "", reused: "", prev: "", salt: "", hold: false, gate: false, tries: 0, runs: 0, key: "", tokens: 0, tools: 0, ms: 0, t0: 0, t1: 0, shots: [], log: [], input: [] });
+const blank = () => ({ status: "planned", out: "", err: "", verdict: "", reused: "", prev: "", salt: "", hold: false, gate: false, tries: 0, runs: 0, key: "", tokens: 0, usd: 0, tools: 0, ms: 0, t0: 0, t1: 0, shots: [], log: [], input: [] });
 /* исправляет тот, кто делал сам результат: код, текст, заявки, предложение */
 const WRITERS = ["frontend-developer", "copywriter", "automation-engineer", "sales-manager", "web-researcher", "animation-specialist"];
 function author(p) {
