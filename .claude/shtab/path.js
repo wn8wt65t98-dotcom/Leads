@@ -5,8 +5,11 @@
 const C=typeof module==="object"&&module.exports?require("./core.js"):root.Core;
 const DAY=864e5, tg=n=>Math.round(n).toLocaleString("ru-RU").replace(/\u00a0|\u202f/g," ")+" ₸";
 const A=(k,t)=>({k,t});
-/* клиент. x: {now, project: последний проект клиента, active: он ещё идёт, accepted: результат принят}
-   act.k: msg (открыть сообщение, kind вид), answered, win, sum, hire, project, paid, call, done */
+/* когда клиент последний раз открывал черновик или расчёт */
+const seenAt=l=>Math.max(+l.openedAt||0,+l.quoteOpenedAt||0,+l.formAt||0);
+/* клиент. x: {now, plan:false (без своих шагов и звонков), project: последний проект клиента, active: он ещё идёт, accepted: результат принят}
+   kind: ask, demo, reply, remind, look (смотрел черновик), decide (узнать решение по расчёту)
+   act.k: msg (открыть сообщение, kind вид), answered, win, sum, hire, close (перевести в «Оплачено»), project, paid, call, done */
 function lead(l,x){
   x=x||{};const now=x.now||Date.now(),s=C.stageOf(l),of=C.STAGES.length;
   const R=(say,act,after,o)=>({step:s,of,stage:C.STAGES[s]||"",next:C.STAGES[s+1]||"",say,act:act||null,after:after||"",mine:!!act,...o});
@@ -14,27 +17,35 @@ function lead(l,x){
   if(s<0) return R("Клиент отказался. Делать ничего не нужно",null,"",{closed:true});
   if(s===5) return R("Всё оплачено. Делать ничего не нужно");
   const n=C.next(l,now)||{};
-  if(n.at&&n.at<=now+DAY&&(n.own||n.what==="Перезвонить")&&(n.late||new Date(n.at).toDateString()===new Date(now).toDateString())){
+  if(x.plan!==false&&n.at&&n.at<=now+DAY&&(n.own||n.what==="Перезвонить")&&(n.late||new Date(n.at).toDateString()===new Date(now).toDateString())){
     const call=/звон/i.test(n.what);
     return R(`По плану: ${n.what.charAt(0).toLowerCase()+n.what.slice(1)}`,call?A("call","Позвонить"):A("done","Сделано"),call?"Потом отметишь, чем закончился разговор":"Дело уйдёт из плана",{late:n.late,at:n.at});
   }
   if(s===4){
     const d=C.deal(l),p=x.project;
     if(!d.sum) return R("Договорились. Впиши сумму",A("sum","Указать сумму"),"Откроется «Сделка»: сумма, предоплата, срок");
-    if(x.accepted||p&&p.accepted) return d.left>0?R(`Сайт готов. Осталось получить ${tg(d.left)}`,A("paid","Деньги получены"),"Спросим подтверждение и запишем оплату"):R("Сайт готов и оплачен");
+    if(x.accepted||p&&p.accepted) return d.left>0?R(`Сайт готов. Осталось получить ${tg(d.left)}`,A("paid","Деньги получены"),"Спросим подтверждение и запишем оплату"):R("Сайт готов и оплачен",A("close","Закрыть сделку"),"Клиент перейдёт в «Оплачено»");
     if(d.paid<d.pre) return R(`Получи предоплату ${tg(d.pre-d.paid)}, потом начинай`,A("paid","Деньги получены"),"Спросим подтверждение и запишем оплату");
     if(!p) return R("Предоплата есть. Можно начинать сайт",A("hire","Поручить агентам"),"Откроется задание с данными клиента");
-    return R(x.active===false?"Работа агентов остановилась. Посмотри, почему":"Агенты делают сайт",A("project","Открыть проект"),"Увидишь ход работы");
+    /* у проекта своё состояние: план, вопрос или результат ждут тебя, иначе агенты работают */
+    if(p.status){const q=project(p,x);if(q.act) return R(q.say,A("project","Открыть проект"),"Увидишь ход работы")}
+    return R(x.active===false?"Работа агентов остановилась. Посмотри, почему":"Агенты делают сайт",A("project","Открыть проект"),"Увидишь ход работы",{mine:x.active===false});
   }
   const w="Сначала увидишь текст, потом откроется WhatsApp";
-  if(C.unanswered(l)) return R(C.wants(l)?"Клиент хочет обсудить расчёт. Ответь":"Клиент ждёт твоего ответа",A("msg","Ответить клиенту"),w,{kind:"reply"});
-  if(C.allowed(l)) return R("Клиент согласен посмотреть черновик",A("msg","Отправить черновик"),w,{kind:"demo"});
+  /* согласился посмотреть, а черновик ещё не отправлен: в ответ нужен именно он */
+  const draft=C.allowed(l)||l.consent===true&&s===2&&!(l.wroteAt&&(!l.askedAt||l.wroteAt>l.askedAt));
+  if(C.unanswered(l)&&!(draft&&!C.wants(l))) return R(C.wants(l)?"Клиент хочет обсудить расчёт. Ответь":"Клиент ждёт твоего ответа",A("msg","Ответить клиенту"),w,{kind:"reply"});
+  if(draft) return R("Клиент согласен посмотреть черновик",A("msg","Отправить черновик"),w,{kind:"demo"});
   if(s===0) return R("Компания о тебе ещё не знает. Напиши первым",A("msg","Написать клиенту"),w,{kind:"ask"});
   if(C.remindable(l,now)) return R("Ответа нет. Можно напомнить один раз",A("msg","Напомнить"),w,{kind:"remind"});
-  if(s===1) return R("Ждём ответа. Он придёт в WhatsApp",A("answered","Отметить ответ"),"Выберешь, что ответил клиент",{mine:false});
+  /* отметка ответа твоего хода не ждёт: это на случай, когда клиент написал */
+  const wait=t=>R(t,A("answered","Отметить ответ"),"Выберешь, что ответил клиент",{mine:false}), seen=seenAt(l);
+  if(s!==2&&seen>Math.max(+l.wroteAt||0,+l.followedAt||0,+l.repliedAt||0)&&!l.followedAt) return R(l.formAt?"Клиент попробовал форму в черновике. Спроси, что поменять":"Клиент открыл черновик. Спроси, что поменять",A("msg","Написать клиенту"),w,{kind:"look"});
+  if(s===1) return wait(l.wroteAt&&(!l.askedAt||l.wroteAt>l.askedAt)?"Черновик отправлен. Ждём ответа в WhatsApp":"Ждём ответа. Он придёт в WhatsApp");
   const sent=l.quote&&(l.quote.sentAt||(l.quote.sent||[]).length);
+  if(sent&&n.what==="Узнать решение"&&n.at&&n.at<=new Date(now).setHours(23,59,59,999)) return R("Расчёт у клиента, ответа нет. Узнай, что он решил",A("msg","Написать клиенту"),w,{kind:"decide"});
   if(sent) return R("Расчёт у клиента. Ждём решения",A("win","Договорились"),"Клиент перейдёт в «В работе»",{mine:false});
-  return R(s===3?"Черновик у клиента. Узнай, что он думает":"Ответ отправлен. Ждём клиента",s===3?A("msg","Написать клиенту"):A("answered","Отметить ответ"),s===3?w:"Выберешь, что ответил клиент",{mine:s===3});
+  return wait(s===3?"Черновик у клиента. Ждём, что он скажет":"Ответ отправлен. Ждём клиента");
 }
 /* проект. x: {now, sent: "way"|"not"|"lost" (для new), agent: имя, step: название шага, err}
    act.k: send, run, resume, give, accept, fix, again, ask, next */
@@ -72,9 +83,10 @@ function project(p,x){
   return R(0,"Состояние неизвестно");
 }
 /* порядок дел на день: сначала живой человек, потом то, что стоит без тебя.
-   Вход: [{type, at, ...}], type из ORDER. Порядок внутри вида сохраняется, просроченное раньше */
-const ORDER=["call","reply","agent","result","due","task","opened","remind","send","write"];
-function day(items){ return items.map((x,i)=>[x,i]).sort((a,b)=>ORDER.indexOf(a[0].type)-ORDER.indexOf(b[0].type)||(a[0].at||9e15)-(b[0].at||9e15)||a[1]-b[1]).map(x=>x[0]) }
+   Вход: [{type, at, ...}], type из ORDER. Порядок внутри вида сохраняется, просроченное раньше.
+   later: на сегодня, но время ещё не пришло (звонок в 18:00): в конец */
+const ORDER=["call","reply","agent","result","due","task","deal","opened","remind","send","write"];
+function day(items){ return items.map((x,i)=>[x,i]).sort((a,b)=>!!a[0].later-!!b[0].later||ORDER.indexOf(a[0].type)-ORDER.indexOf(b[0].type)||(a[0].at||9e15)-(b[0].at||9e15)||a[1]-b[1]).map(x=>x[0]) }
 /* первые шаги: отметки только по настоящим данным */
 function first({me,leads}){
   const L=Object.values(leads||{}),a=[

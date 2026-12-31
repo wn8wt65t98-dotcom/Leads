@@ -6,6 +6,7 @@ t("написал: ждём, это не мой ход",()=>{const r=L({status:"
 t("согласен на черновик",()=>is(L({status:"написал",askedAt:N-2*D,consent:true}),"msg",/согласен/));
 t("пора напомнить",()=>is(L({status:"написал",askedAt:N-6*D,wroteAt:N-4*D}),"msg",/напомнить один раз/));
 t("ответили",()=>{const r=L({status:"ответили",stAt:{"ответили":N-1000}});is(r,"msg",/ждёт твоего ответа/);A.equal(r.kind,"reply")});
+t("ответил и согласен на черновик: сначала черновик",()=>is(L({status:"ответили",consent:true,stAt:{"ответили":N-1000}}),"msg",/согласен/));
 t("в работе по порядку: сумма, предоплата, агенты, проект, остаток",()=>{const s={status:"в работе"};
  is(L(s),"sum",/Впиши сумму/);is(L({...s,deal:{sum:1e5,pay:[]}}),"paid",/предоплату 50 000 ₸/);
  const d={...s,deal:{sum:1e5,pay:[{a:5e4,at:N-D}]}};is(L(d),"hire",/Можно начинать/);is(L(d,{project:{id:"x"}}),"project",/делают сайт/);is(L(d,{project:{id:"x"},active:false}),"project",/остановилась/);
@@ -18,6 +19,12 @@ t("проект по состояниям",()=>{is(R({status:"new"},{sent:"way"}
  is(R({status:"review"}),"run",/План готов/);is(R({status:"running",at:N},{agent:"Разработчик",step:"Сделать блок"}),null,/^Разработчик: сделать блок\. Делать/);
  is(R({status:"running",at:N-30*6e4}),"ask",/Вестей нет 30 мин/);is(R({status:"paused"}),"resume",/паузе/);is(R({status:"needs",why:"calls",ask:"Лимит"},{give:"Ещё 4 запуска"}),"give",/Лимит/);is(R({status:"needs",why:"gate"}),null,/в чате/);
  is(R({status:"failed",err:"нет сети"}),"again",/нет сети/);is(R({status:"cancelled"}),"again",/остановил/)});
+t("смотрел черновик: мой ход один раз",()=>{const s={status:"написал",askedAt:N-5*D,wroteAt:N-2*D,openedAt:N-D};const r=L(s);is(r,"msg",/открыл черновик/);A.equal(r.kind,"look");A.equal(L({...s,followedAt:N}).mine,false)});
+t("расчёт у клиента: сначала ждём, через два дня узнаём решение",()=>{const q=d=>({status:"ответили",stAt:{"ответили":N-9*D},repliedAt:N-8*D,quote:{sentAt:N-d*D,sent:[{at:N-d*D,total:9e4}]}});is(L(q(1)),"win",/Ждём решения/);const r=L(q(3));is(r,"msg",/что он решил/);A.equal(r.kind,"decide")});
+t("черновик у клиента: ждём, а не пишем снова",()=>{const r=L({status:"демо",wroteAt:N-D});is(r,"answered",/Ждём, что он скажет/);A.equal(r.mine,false)});
+t("план отключён: видно, какое сообщение подходит",()=>A.equal(L({next:{what:"Перезвонить",at:N-D}},{plan:false}).kind,"ask"));
+t("проект клиента: ждёт план, работает, оплачен целиком",()=>{const d={status:"в работе",deal:{sum:1e5,pay:[{a:1e5,at:N}]}};let r=L(d,{project:{id:"x",status:"review"}});is(r,"project",/План готов/);A.equal(r.mine,true);r=L(d,{project:{id:"x",status:"running",at:N}});is(r,"project",/делают сайт/);A.equal(r.mine,false);is(L(d,{project:{id:"x",accepted:1}}),"close",/готов и оплачен/)});
+t("звонок позже сегодня: в конце дня",()=>A.deepEqual(P.day([{type:"call",later:true},{type:"write"},{type:"deal"},{type:"due"}]).map(x=>x.type),["due","deal","write","call"]));
 t("принимать вслепую не предлагаем",()=>{is(R({status:"done"}),"show",/нечего/);is(R({status:"done",files:[{path:"a"}]}),"accept",/Работа готова/);is(R({status:"done",type:"audit"}),"accept",/Работа готова/)});
 t("принят и возвращён",()=>{is(R({status:"done",accepted:1}),null,/Принято/);is(R({status:"done",returned:1,back:"Поднять цену",again:"z"}),"next",/Поднять цену/)});
 t("порядок дня",()=>A.deepEqual(P.day([{type:"write"},{type:"agent",id:1},{type:"reply"},{type:"task",at:5},{type:"task",at:2},{type:"call"}]).map(x=>x.type+(x.at||"")),["call","reply","agent","task2","task5","write"]));
