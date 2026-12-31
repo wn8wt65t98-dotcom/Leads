@@ -54,7 +54,8 @@ export function createStore(db: Db, now: () => number = Date.now) {
     /** Из подходящих по графику начал оставляет свободные. */
     async free(day: string, starts: number[], minutes: number) {
       const { results } = await q("SELECT start, finish FROM bookings WHERE day = ? AND status = 'active'", day).all<{ start: number; finish: number }>();
-      return starts.filter(t => results.filter(b => b.start < t + minutes && b.finish > t).length < config.capacity);
+      /* занятость считаем в каждый момент: две записи подряд занимают одно место, а не два */
+      return starts.filter(t => { const near = results.filter(b => b.start < t + minutes && b.finish > t); return [t, ...near.map(b => Math.max(t, b.start))].every(m => near.filter(b => b.start <= m && b.finish > m).length < config.capacity) });
     },
     /** Проверка места и вставка идут одним запросом, поэтому двое не займут одно время. */
     async book(b: Omit<Booking, "status" | "cancelled_by" | "created">): Promise<Booking | "busy" | "limit"> {
@@ -63,10 +64,11 @@ export function createStore(db: Db, now: () => number = Date.now) {
       await db.batch([
         q(`INSERT INTO bookings (id, user_id, service, price, day, start, finish, name, phone, created)
           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-          WHERE (SELECT count(*) FROM bookings WHERE status = 'active' AND day = ? AND start < ? AND finish > ?) < ? AND (${active}) < ?
+          WHERE NOT EXISTS (SELECT 1 FROM bookings p WHERE p.status = 'active' AND p.day = ? AND p.start < ? AND p.finish > ?
+            AND (SELECT count(*) FROM bookings x WHERE x.status = 'active' AND x.day = p.day AND x.start <= max(p.start, ?) AND x.finish > max(p.start, ?)) >= ?) AND (${active}) < ?
           ON CONFLICT (id) DO NOTHING`,
           b.id, b.user_id, b.service, b.price, b.day, b.start, b.finish, b.name, b.phone, now(),
-          b.day, b.finish, b.start, config.capacity, b.user_id, today, config.maxActive),
+          b.day, b.finish, b.start, b.start, b.start, config.capacity, b.user_id, today, config.maxActive),
         q("INSERT OR IGNORE INTO outbox (booking_id, kind, next_at) SELECT id, 'new', ? FROM bookings WHERE id = ?", now(), b.id),
       ]);
       const saved = await booking(b.id);

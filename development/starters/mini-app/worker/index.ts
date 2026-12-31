@@ -54,8 +54,10 @@ async function order(req: Request, env: Env, ctx: Ctx, now: number) {
 }
 
 /** Отправляет накопленные уведомления владельцу. Не вышло: заявка в базе, повтор по расписанию. */
-export async function flush(env: Env, now = Date.now()) {
+export async function flush(env: Env, from = Date.now()) {
+  const t0 = Date.now();
   for (let i = 0; i < 20; i++) {
+    const now = from + Date.now() - t0; // время идёт и внутри цикла: Telegram бывает медленным
     // заявка берётся на 90 секунд, чтобы два запуска не отправили её дважды
     const o = await env.DB.prepare(`UPDATE orders SET next_at = ?, tries = tries + 1
       WHERE id = (SELECT id FROM orders WHERE sent = 0 AND next_at <= ? ORDER BY next_at LIMIT 1) RETURNING *`)

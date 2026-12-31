@@ -29,8 +29,9 @@ grant execute on function private.role_in(uuid) to authenticated;
 create policy "свою компанию видят её люди" on public.companies for select to authenticated using (private.role_in(id) is not null);
 create policy "название меняет владелец" on public.companies for update to authenticated using (private.role_in(id) = 'owner') with check (private.role_in(id) = 'owner');
 create policy "людей видят свои" on public.members for select to authenticated using (private.role_in(company_id) is not null);
-create policy "людей добавляет владелец" on public.members for insert to authenticated with check (private.role_in(company_id) = 'owner');
-create policy "людей убирает владелец, но не себя" on public.members for delete to authenticated using (private.role_in(company_id) = 'owner' and user_id <> (select auth.uid()));
+-- Добавить человека из приложения нельзя: иначе владелец чужой компании впишет кого угодно без согласия.
+-- Первых сотрудников добавляют в SQL Editor, дальше делают приглашение, которое человек принимает сам.
+create policy "сотрудника убирает владелец или он сам" on public.members for delete to authenticated using (role = 'staff' and (private.role_in(company_id) = 'owner' or user_id = (select auth.uid())));
 create policy "заявки видят свои" on public.requests for select to authenticated using (private.role_in(company_id) is not null);
 create policy "заявку создают свои" on public.requests for insert to authenticated with check (private.role_in(company_id) is not null);
 create policy "заявку меняют свои" on public.requests for update to authenticated using (private.role_in(company_id) is not null) with check (private.role_in(company_id) is not null);
@@ -40,7 +41,7 @@ create policy "заявку удаляет владелец" on public.requests 
 revoke all on public.companies, public.members, public.requests from anon, authenticated;
 grant select on public.companies, public.members to authenticated;
 grant update (name) on public.companies to authenticated;
-grant insert, delete on public.members to authenticated;
+grant delete on public.members to authenticated;
 grant select, insert, delete on public.requests to authenticated;
 grant update (name, phone, note, status) on public.requests to authenticated;
 

@@ -18,7 +18,7 @@ export function cleanPhone(s: string) {
   if (s.length > 40 || /[^\d\s()+.\-]/.test(s)) return null;
   let d = s.replace(/\D/g, "");
   if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
-  if (d.length === 10 && d[0] === "7") d = "7" + d;
+  if (d.length === 10 && d[0] === "7" && !s.trim().startsWith("+")) d = "7" + d;
   return d.length >= 11 && d.length <= 15 ? "+" + d : null;
 }
 export function cleanName(s: string) {

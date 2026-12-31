@@ -4,6 +4,7 @@ import worker, { handleWebhook, type App } from "../src/worker.ts";
 import { cleanName, cleanPhone, createBot } from "../src/bot.ts";
 import { openDb } from "../src/sqlite.ts";
 import { createStore } from "../src/store.ts";
+import { config } from "../src/config.ts";
 import { flushOutbox } from "../src/telegram.ts";
 
 const OWNER = 999, SECRET = "s".repeat(32), PHONE = "+77001234567", DAY = "2027-01-04";
@@ -166,3 +167,17 @@ test("проверка имени и телефона, в журнале нет 
   assert.ok(logs.length > 0);
   assert.ok(!logs.join().includes("7001234567"));
 });
+
+test("два мастера: записи подряд занимают одно место, третья одновременная не проходит", async () => {
+  const was = config.capacity; (config as { capacity: number }).capacity = 2;
+  try {
+    const store = createStore(openDb(), () => Date.parse(DAY + "T04:00:00Z"));
+    const book = (n: number, start: number, finish: number) => store.book({ id: "b" + n, user_id: n, service: "s", price: 1, day: DAY, start, finish, name: "Имя", phone: PHONE });
+    const ok = (r: unknown) => typeof r === "object";
+    assert.ok(ok(await book(1, 600, 660))); assert.ok(ok(await book(2, 660, 720)));
+    assert.deepEqual(await store.free(DAY, [600], 120), [600]);
+    assert.ok(ok(await book(3, 600, 720)));
+    assert.equal(await book(4, 630, 690), "busy"); assert.deepEqual(await store.free(DAY, [630, 720], 60), [720]);
+  } finally { (config as { capacity: number }).capacity = was; }
+});
+test("номер с плюсом и без одной цифры не становится чужим", () => assert.equal(cleanPhone("+7 700 123 45 6"), null));

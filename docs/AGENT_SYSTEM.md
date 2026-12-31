@@ -75,7 +75,7 @@
 |---|---|---|---|
 | matthews-wong: context-budget, context-hygiene | MIT | **Взяты** скиллами, без хуков | `CLAUDE.md` 24,9 → 5,2 КБ |
 | nyxandro/telegram-bot-development-skill | MIT | **Взят** скиллом `telegram-bots` | сеть до документации Telegram пока закрыта |
-| vercel/next.js with-supabase (стартер Supabase) | MIT | **Основа** `fullstack`, сверху свои таблицы и правила доступа | 14 проверок, сборка, сломанное правило доступа поймано |
+| vercel/next.js with-supabase (стартер Supabase) | MIT | **Основа** `fullstack`, сверху свои таблицы и правила доступа | 17 проверок, сборка, сломанное правило доступа поймано |
 | andrew000/aiogram-template | MIT | **Основа** `bot-pro`, коммит закреплён | 53 обычных и 11 проверок с PostgreSQL и Redis прошли |
 | shadcn-ui/ui | MIT | **Компоненты** внутри `fullstack` | CLI требует доступа к `ui.shadcn.com` |
 | microsoft/playwright | Apache 2.0 | уже был: `check.js`, `site-check.cjs` | работает |

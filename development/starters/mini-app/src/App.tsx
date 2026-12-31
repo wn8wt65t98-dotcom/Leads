@@ -4,12 +4,13 @@ import { initDataRaw, inTelegram, useTelegramButtons, type Main } from "./telegr
 
 type Screen = "catalog" | "cart" | "form" | "done";
 type Cart = Record<string, number>;
-/* Корзина и ключ заявки переживают перезагрузку: повтор после обрыва связи не создаст вторую заявку. */
+/* Корзина и ключ заявки переживают перезагрузку: повтор после обрыва связи не создаст вторую заявку.
+   Через час ключ забываем: завтра такой же заказ это уже новая заявка. */
 const load = (): { cart: Cart; key: string } => {
-  try { const s = JSON.parse(localStorage.getItem("cart") ?? ""); if (s.cart && typeof s.key === "string") return s } catch {}
+  try { const s = JSON.parse(localStorage.getItem("cart") ?? ""); if (s.cart && typeof s.key === "string") return { cart: s.cart, key: Date.now() - (s.at ?? 0) < 36e5 ? s.key : "" } } catch {}
   return { cart: {}, key: "" };
 };
-const store = (v: { cart: Cart; key: string }) => { try { localStorage.setItem("cart", JSON.stringify(v)) } catch {} };
+const store = (v: { cart: Cart; key: string }) => { try { localStorage.setItem("cart", JSON.stringify({ ...v, at: Date.now() })) } catch {} };
 const standalone = !inTelegram && !import.meta.env.DEV;
 
 export function App() {

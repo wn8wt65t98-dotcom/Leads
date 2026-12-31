@@ -8,7 +8,7 @@ import { CompanyForm, RequestForm } from "./forms";
 
 async function Desk() {
   const db = await createClient(), { data: user } = await db.auth.getClaims(); if (!user?.claims) redirect("/auth/login");
-  const { data: company, error } = await db.from("companies").select("id, name").limit(1).maybeSingle();
+  const { data: company, error } = await db.from("companies").select("id, name").order("created_at").limit(1).maybeSingle();
   if (error) throw new Error("База не ответила");
   if (!company) return <section className="max-w-sm grid gap-6"><h1 className="text-2xl font-semibold">Назовите компанию</h1><CompanyForm /></section>;
   const { data: list, error: bad } = await db.from("requests").select("id, name, phone, note, status").eq("company_id", company.id).order("created_at", { ascending: false }).limit(50);

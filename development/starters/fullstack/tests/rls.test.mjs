@@ -22,7 +22,7 @@ before(async () => {
   await db.query("insert into auth.users values ($1), ($2), ($3)", [A, B, S]);
   one = (await as(A, t => t.query("select public.create_company('Салон') c"))).rows[0].c;
   two = (await as(B, t => t.query("select public.create_company('Сервис') c"))).rows[0].c;
-  await as(A, t => t.query("insert into public.members values ($1, $2, 'staff')", [one, S]));
+  await db.query("insert into public.members values ($1, $2, 'staff')", [one, S]);
   await as(A, t => add(t, one));
 });
 test("у каждой таблицы включены правила строк", async () => {
@@ -46,6 +46,11 @@ test("сотрудник не делает себя владельцем и не
   await assert.rejects(as(S, t => t.query("insert into public.members values ($1, $2, 'owner')", [one, B])), denied);
   assert.equal((await as(S, t => t.query("delete from public.requests returning id"))).rows.length, 0);
   assert.equal((await as(S, t => t.query("update public.requests set status = 'work' returning id"))).rows.length, 1);
+});
+test("вписать человека без его согласия нельзя, уйти самому можно", async () => {
+  await assert.rejects(as(A, t => t.query("insert into public.members values ($1, $2, 'staff')", [one, B])), denied);
+  assert.equal((await as(A, t => t.query("delete from public.members where user_id = $1 returning user_id", [A]))).rows.length, 0);
+  assert.equal((await as(S, t => t.query("delete from public.members returning user_id"))).rows.length, 1);
 });
 test("повтор той же отправки не создаёт вторую заявку", () => assert.rejects(as(A, t => add(t, one)), /unique/));
 test("неверные данные не проходят", () => assert.rejects(as(A, t => t.query("insert into public.requests (company_id, key, name, phone) values ($1, 'ключ-второй', 'Имя', '8701')", [one])), /check constraint/));
