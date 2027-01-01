@@ -10,13 +10,14 @@ const mine=id=>P.filter(p=>LIVE.includes(p.status)).flatMap(p=>nodes(p).filter(n
 const rank=n=>n.status==="running"?0:n.status==="failed"?1:n.status==="ready"?2:NEW(n)?3:4,PK={};
 const pick=id=>{const l=mine(id);return l.find(x=>x.p.id+"/"+x.n.id===PK[id])||l[0]||null};
 const nst=n=>HOLD(n)?"на паузе":n.kind==="check"&&n.verdict==="fix"&&["done","failed"].includes(n.status)?"есть замечания":NS[n.status]||String(n.status||"");
+const stepWord=nst;
 const same=(o,x)=>o.project===x.p.id&&o.step===x.n.id;
 
 /* что сейчас можно сделать с шагом: [вид, подпись, причина запрета] */
 function can(x,id){
   const n=x&&x.n,s=n&&n.status,run=s==="running";
   return[
-    ["status","Спросить состояние",x||["working","rework","lost","blocked"].includes(state(id))?"":"Агент сейчас ничего не делает"],
+    ["status","Спросить состояние",x||["working","error"].includes(state(id))?"":"Агент сейчас ничего не делает"],
     HOLD(n||{})?["resume","Продолжить",""]:["pause","Пауза",!x?"Нет шага":run?"Шаг уже идёт: его можно остановить или дополнить указанием":NEW(n)?"":"Шаг уже закончен"],
     ["stop","Остановить",!x?"Нет шага":run||NEW(n)?"":"Шаг уже закончен"],
     ["retry","Повторить шаг",!x?"Нет шага":run?"Шаг ещё идёт":n.kind==="check"&&n.verdict==="fix"?"Замечания уходят в исправление, проверка повторится сама":["done","failed"].includes(s)?"":"Шаг ещё не начинался"],
@@ -79,14 +80,16 @@ function agentPanel(id){const r=el("div","cpn");paintPanel(r,id);return r}
 function paintPanel(r,id){
   const F=facts(),a=A[id]||{},s=state(id),l=mine(id),x=pick(id),ag=MT.agent(F,id,MT.range("30")),os=F.O.filter(o=>o.to===id).sort((p,q)=>(q.at||0)-(p.at||0)),ord=LIM[id]||3,wait=x&&os.find(o=>same(o,x)&&["pause","resume","stop","retry","assign","prio"].includes(o.kind)&&["sent","seen","work"].includes(MT.orderState(o)));
   if(r.dataset.id!==id){r.dataset.id=id;r.replaceChildren();CF[id]=""}
-  draw(slot(r,"h","stk2"),[id,a.task,s,a.at,l.map(y=>[y.p.id,y.n.id,y.n.status,y.n.hold]),PK[id],CF[id],wait&&[wait.id,MT.orderState(wait)],said[id]===a.at,ago(a.at),P.filter(toAcc).map(p=>p.id)],()=>{
-    const step=x?el("div","cst",l.length>1?pickOf(l.slice(0,30).map(y=>[y.p.id+"/"+y.n.id,`${y.n.title}, ${nst(y.n)}`]),x.p.id+"/"+x.n.id,v=>{PK[id]=v;CF[id]="";render()},{"aria-label":"Шаг"}):el("p","",el("b","",x.n.title)),el("p","t2",lnk(pname(x.p),"#projects-"+slug(x.p.id)),` · ${nst(x.n)}`+(x.n.status==="running"&&x.n.t0?", идёт "+ago(x.n.t0):"")+(x.n.model?` · ${x.n.model}`:"")+(x.n.runs>1?` · попытка ${x.n.runs}`:"")),steps(a).length&&x.n.status==="running"?el("p","",steps(a).at(-1)):null,x.n.err&&x.n.status!=="done"?el("p","er",x.n.err):null):el("p","t2",s==="idle"?"Сейчас без шага в проектах":String(a.task||""));
+  draw(slot(r,"h","stk2"),[id,a.task,agKey(id),a.at,l.map(y=>[y.p.id,y.n.id,y.n.status,y.n.hold]),PK[id],CF[id],wait&&[wait.id,MT.orderState(wait)],said[id]===a.at,ago(a.at),P.filter(toAcc).map(p=>p.id)],()=>{
+    const nst=n=>s==="ask"&&n.status==="running"?"ждёт ответа":stepWord(n);
+    const step=x?el("div","cst",l.length>1?pickOf(l.slice(0,30).map(y=>[y.p.id+"/"+y.n.id,`${y.n.title}, ${nst(y.n)}`]),x.p.id+"/"+x.n.id,v=>{PK[id]=v;CF[id]="";render()},{"aria-label":"Шаг"}):el("p","",el("b","",x.n.title)),el("p","t2",lnk(pname(x.p),"#projects-"+slug(x.p.id)),` · ${nst(x.n)}`+(x.n.model?` · ${x.n.model}`:"")+(x.n.runs>1?` · попытка ${x.n.runs}`:"")),x.n.err&&x.n.status!=="done"?el("p","er",x.n.err):null):null;
     const list=can(x,id),main=list.filter(y=>!y[2]).slice(0,3),rest=list.filter(y=>!main.includes(y)),go=k=>{delete OF[id];if(WARN[k]||k==="prio"){CF[id]=CF[id]===k?"":k;render()}else give(id,k,x)};
     const btn=y=>at(bt(y[1],()=>go(y[0]),"b","cc"+y[0]+id),{disabled:y[2]||wait&&(wait.kind==="stop"||y[0]!=="stop"&&y[0]!=="status")?"":null,"aria-expanded":WARN[y[0]]||y[0]==="prio"?String(CF[id]===y[0]):null});
     const acc=P.filter(p=>toAcc(p)&&nodes(p).some(n=>n.agent===id));
-    return[acc.length?el("div","crw",acc.slice(0,3).map(p=>(()=>{const z=lnk("","#projects-"+slug(p.id),"crv");z.append(el("span","dot"),el("span","cut","Проверить результат: "+pname(p)),ic("go"));return z})())):null,["ask","blocked"].includes(s)?el("div","cq1",el("p","cqt",el("span","dot"),el("span","",String(a.task||""))),ansBox(id,a)):null,step,
+    const z0=agInfo(id),own=!!(x&&z0.step&&x.p.id===z0.project.id&&x.n.id===z0.step.id),accR=acc.length?el("div","crw",acc.slice(0,3).map(p=>(()=>{const z=lnk("","#projects-"+slug(p.id),"crv");z.append(el("span","dot"),el("span","cut","Проверить результат: "+pname(p)),ic("go"));return z})())):null;
+    return[nowBlk(id,own),s==="ask"?ansBox(id,a):null,a.status==="blocked"&&arr(a.options).length?ansBox(id,a):null,step,
       el("div","bar",main.map(btn)),wait?el("p","t2",`«${KIND[wait.kind]}»: ${OS[MT.orderState(wait)][1].toLowerCase()}. Состояние шага изменится, когда Claude это сделает${wait.kind==="stop"?"":". Остановить можно и сейчас"}`):null,
-      CF[id]&&x?confirm1(id,CF[id],x):null,rest.length?fold("cr"+id,"Другие действия",()=>el("ul","crs",rest.map(y=>el("li","",btn(y),y[2]?el("span","t3",y[2]):null)))):null]},"h"+id);
+      CF[id]&&x?confirm1(id,CF[id],x):null,rest.length?fold("cr"+id,"Другие действия",()=>el("ul","crs",rest.map(y=>el("li","",btn(y),y[2]?el("span","t3",y[2]):null)))):null,accR]},"h"+id);
   form(id,slot(r,"f"));
   draw(slot(r,"o"),[os.slice(0,ord+1),ord,os.map(o=>OB.has(o.id)),Math.floor(Date.now()/6e4)],()=>os.length?blk("Указания",el("ul","fl",os.slice(0,ord).map(o=>orderRow(o))),os.length>ord?bt("Показать ещё",()=>{LIM[id]=ord+10;render()},"b q"):null):null);
   const fe=MT.feed(F).filter(e=>e.agent===id&&e.type!=="order").slice(0,LIM["f"+id]||8);
@@ -105,21 +108,21 @@ function confirm1(id,k,x){
 }
 /* ---------- раздел ---------- */
 function agentsView(){
-  const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),z=sit(),run=z.run,lost=[...z.lost,...z.lostP],ask={v:z.ask.length+z.wait.length+z.acc.length},c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err={v:z.err.length+z.errP.length},tok1=k("tokens");
-  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>numRow([["Ждут тебя",ask.v,ask.v?"my":"",ask.v?waitSheet:null],["В работе",run.length],["Ошибки",err.v,err.v?"er":""],["Нет вестей",lost.length,lost.length?"er":""],["Шагов в очереди",q],["Расход лимита за 7 дней (токены)",tok1.v===null?"Нет данных":MT.fmt(tok1.v,"tok")]]));
+  const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),z=sit(),run=z.run,lost=z.lostP,ask={v:z.ask.length+z.wait.length+z.acc.length},c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err={v:z.err.length+z.errP.length},tok1=k("tokens");
+  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>numRow([["Ждут тебя",ask.v,ask.v?"my":"",ask.v?waitSheet:null],["В работе",run.length],["Ошибки",err.v,err.v?"er":""],["Проекты без вестей",lost.length,lost.length?"er":""],["Шагов в очереди",q],["Расход лимита за 7 дней (токены)",tok1.v===null?"Нет данных":MT.fmt(tok1.v,"tok")]]));
   /* задания одной роли, которые ещё не начаты */draw(slot(root,"j","jbs"),jobK(),()=>jobW().map(jobCard));
   teamTable(slot(root,"a"),F,c);
   $("ad").classList.toggle("cad",true);let w=slot($("ad"),"p","cpn");draw(slot(w,"tt"),[c,state(c)],()=>el("div","hd",el("h2","",NAME[c]),agSt(c)));const p=slot(w,"pp");paintPanel(p,c);
 }
-const ro=i=>["ask","blocked","lost","working","rework","done","idle"].indexOf(state(i));
+const ro=i=>Path.AGENTS.indexOf(state(i));
 function teamTable(r,F,c){
-  const G=MT.range("30"),rows=ORD.slice(1).map(id=>{const x=mine(id).find(y=>y.n.status==="running")||null;return{id,name:NAME[id],role:ROLE[id],st:state(id),task:x?x.n.title:state(id)==="idle"?"":String((A[id]||{}).task||""),proj:x?pname(x.p):"",model:x?x.n.model:"",at:(A[id]||{}).at||0,...MT.agent(F,id,G)}}),ms=v=>v===null?"":MT.fmt(v,"dur");
+  const G=MT.range("30"),rows=ORD.slice(1).map(id=>{const x=mine(id).find(y=>y.n.status==="running")||null;return{id,name:NAME[id],role:ROLE[id],st:state(id),task:agInfo(id).say,proj:x?pname(x.p):"",model:x?x.n.model:"",at:(A[id]||{}).at||0,...MT.agent(F,id,G)}}).sort((a,b)=>Path.AGENTS.indexOf(a.st)-Path.AGENTS.indexOf(b.st)),ms=v=>v===null?"":MT.fmt(v,"dur");
   Table(r,{id:"agents",key:x=>x.id,rows,state:"ready",href:x=>"#agents-"+x.id,current:c,menu:x=>[["Дать указание",()=>giveTo(x.id),"","rmgive"],["Написать в чат",()=>writeTo(x.id),"","rmchat"]],cols:[
-    {k:"name",t:"Агент",w:170,get:x=>x.name},{k:"st",imp:.4,t:"Состояние",w:120,get:x=>ro(x.id),cell:x=>agSt(x.id),filter:"set",opts:[...new Set(rows.map(x=>x.st))].map(s=>[ro(rows.find(x=>x.st===s).id),cap(ST[s])]),csv:x=>cap(ST[x.st])},
-    {k:"task",t:"Задача",w:240,get:x=>x.task},{k:"proj",t:"Проект",w:170,hide:true,get:x=>x.proj},{k:"model",t:"Модель",w:90,hide:true,get:x=>x.model},{k:"queue",t:"В очереди",w:90,num:true,get:x=>x.queue},
+    {k:"name",t:"Агент",w:170,get:x=>x.name},{k:"st",imp:.4,t:"Состояние",w:196,get:x=>ro(x.id),cell:x=>agSt(x.id),filter:"set",opts:[...new Set(rows.map(x=>x.st))].map(s=>[ro(rows.find(x=>x.st===s).id),cap(ST[s])]),csv:x=>cap(ST[x.st])},
+    {k:"task",t:"Сейчас",w:460,imp:.5,grow:true,get:x=>x.task,cell:x=>at(el("span","cut2",x.task),{title:x.task})},{k:"proj",t:"Проект",w:170,hide:true,get:x=>x.proj},{k:"model",t:"Модель",w:90,hide:true,get:x=>x.model},{k:"queue",t:"В очереди",w:90,num:true,get:x=>x.queue},
     {k:"runs",t:"Запусков",w:90,num:true,hint:"Законченные за 30 дней, идущий сейчас не входит",get:x=>x.runs},{k:"ok",t:"Успешных",w:124,num:true,hint:"Доля запусков без ошибки за 30 дней, от трёх запусков",get:x=>x.ok,cell:x=>x.okTxt==="Мало данных"?at(el("span","nil","–"),{title:"Мало данных: доля появится с трёх запусков"}):x.okTxt,csv:x=>x.okTxt},{k:"errors",t:"Ошибок",w:80,num:true,get:x=>x.errors,cell:x=>x.errors?el("span","er",String(x.errors)):""},
     {k:"ms",t:"Среднее время",w:120,num:true,get:x=>x.ms,cell:x=>ms(x.ms),csv:x=>ms(x.ms)},{k:"tokens",t:"Расход, токены",w:124,num:true,hint:"За 30 дней. Подписка не сообщает цену в деньгах",get:x=>x.tokens,cell:x=>x.tokens===null?"":MT.fmt(x.tokens,"tok")},{k:"last",t:"Последний запуск",w:140,get:x=>x.last,cell:x=>when(x.last),csv:x=>when(x.last)}],
-    views:[{id:"all",t:"Все"},{id:"busy",t:"Заняты",f:x=>["working","rework","ask","blocked","lost"].includes(x.st)},{id:"need",t:"Требуют внимания",f:x=>["ask","blocked","lost"].includes(x.st)||x.errors>0}],empty:"Агентов нет"});
+    views:[{id:"all",t:"Все"},{id:"busy",t:"Заняты",f:x=>["working","ask","error","wait"].includes(x.st)},{id:"need",t:"Требуют внимания",f:x=>["ask","error"].includes(x.st)||x.errors>0}],empty:"Агентов нет"});
 }
 document.head.append(Object.assign(document.createElement("style"),{textContent:`#al{display:grid;grid-template-rows:auto auto minmax(0,1fr)}#al>[data-s=n]{grid-row:1}#al>[data-s=j]{grid-row:2;max-height:240px;overflow:auto}#al>[data-s=a]{grid-row:3}#al>[data-s=a]{min-height:0}.hsl details{padding:0}.hsl summary{padding:10px 0}.hsr{display:inline-grid;gap:2px;width:calc(100% - 20px);vertical-align:top}.hsr .hd{min-height:0;font-weight:400}.hsr b{font-weight:500}.crw{display:grid}.crv{display:flex;align-items:center;gap:8px;min-height:32px;margin:0 -8px;padding:0 8px;border-radius:6px;text-decoration:none;font-weight:500}.crv:hover{background:var(--on)}.crv:active{background:var(--ln)}.crv .ic{width:16px;height:16px;margin-left:auto;color:var(--t2)}.cqt{display:flex;gap:8px;font-weight:500;line-height:20px}#ad .crv .dot,#ad .cqt .dot{margin-right:0}.cqt .dot{margin-top:7px}.cq1+.cst{margin-top:8px}.fl>.fd{color:var(--t3)}.cir{justify-content:space-between}
 /* группы панели: внутри 8, между ними 20 и линия */

@@ -83,7 +83,7 @@ function project(p,x){
     if(p.control==="finish") return R(3,"Завершаем без публикации. Делать ничего не нужно");
     if(p.why==="gate") return R(3,"Разреши публикацию в чате Claude Code. Кнопки здесь для этого нет",null,"",{mine:true});
     if(p.why==="hold"){const h=nodes.filter(n=>n.hold&&n.status!=="done").map(n=>"«"+n.title+"»").join(", ");return R(begun?2:1,"Остались только шаги на паузе"+(h?": "+cut(h,90):""),A("give",x.give||"Снять паузу с шагов"),"Работа пойдёт дальше, готовые шаги не повторятся")}
-    const bad=["fail","rework"].includes(p.why);
+    const bad=p.why==="fail";
     return R(begun?2:1,cut(p.ask,160)||"Нужно твоё решение",A("give",x.give||"Продолжить"),x.give?"Агенты продолжат с того же места":"",{bad});
   }
   if(st==="done"){
@@ -109,6 +109,72 @@ function first({me,leads}){
     {k:"write",t:"Напиши первой компании",b:"Написать клиенту",ok:L.some(l=>l&&(l.askedAt||l.wroteAt||C.stageOf(l)>0))}];
   return {steps:a,now:a.findIndex(x=>!x.ok),done:a[2].ok};
 }
-const Path={lead,project,day,first,PSTEPS,ORDER};
+/* ---- что агент делает на самом деле: одна функция на все экраны. Фраза только из настоящих записей ----
+   code: ask, error, working, wait, done, idle. Порядок этого списка и есть порядок на экране */
+const AGENTS=["ask","error","working","wait","done","idle"],
+  AWORD={ask:"Ожидает твоего решения",error:"Ошибка",working:"Выполняет задачу",wait:"Ожидает задания",done:"Завершил работу",idle:"Свободен"};
+const many=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
+const span=ms=>{const m=Math.floor(ms/6e4),h=Math.floor(m/60),d=Math.floor(h/24);return m<60?m+" "+many(m,"минуту","минуты","минут"):h<24?h+" "+many(h,"час","часа","часов"):d+" "+many(d,"день","дня","дней")};
+const ago=ms=>{const m=Math.floor(ms/6e4);return m<1?"только что":(m<60?m+" мин":m<1440?Math.floor(m/60)+" ч":Math.floor(m/1440)+" дн")+" назад"};
+const doing=DO=>(e)=>DO[e.t][0]+(e.f?": "+String(e.f).split("/").pop():"")+(e.err?" (с ошибкой)":"");
+function agent(id,x){
+  x=x||{};const now=x.now||Date.now(),T=v=>{const n=typeof v==="number"?v:/^\d+$/.test(v||"")?+v:Date.parse(v);return n>0?Math.min(n,now):0},a={...(x.a||{}),at:T((x.a||{}).at)},names=x.names||{},DO=x.DO||(root.Metrics||(typeof require==="function"?require("./metrics.js"):{})).DO||{};
+  const list=v=>Array.isArray(v)?v:[],projects=list(x.projects),today=t=>!!t&&new Date(t).toDateString()===new Date(now).toDateString();
+  const own=n=>!!n&&(names[n.agent]?n.agent:"lead")===id,who=n=>names[n.agent]||"Руководитель",title=p=>String(p.title||p.goal||"Без названия").slice(0,140);
+  const end=s=>/[.!?…]$/.test(s)?s:s+".";
+  const R=(code,say,o)=>({code,word:AWORD[code],say,at:0,when:"",source:"",project:null,step:null,lost:false,more:0,...o});
+  const fresh=t=>!t?"":now-t<=5*6e4?"обновлено "+ago(now-t):"последняя запись "+ago(now-t);
+  if(a.status==="ask") return R("ask",String(a.task||"Ждёт ответа на вопрос"),{at:a.at||0,when:a.at?"спросил "+ago(now-a.at):"",source:"вопрос агента"});
+  if(["blocked","error","failed"].includes(a.status)) return R("error",end(String(a.task||"Причина не записана"))+" Напиши ему, что делать",{at:a.at||0,when:fresh(a.at),source:"запись агента"});
+  /* всё, что сейчас числится в работе: шаги проектов, задание без проекта, отметка самого агента */
+  const live=projects.filter(p=>["new","review","running","paused","needs"].includes(p.status));
+  const works=live.flatMap(p=>list(p.nodes).filter(n=>n&&n.status==="running"&&own(n)).map(n=>({p,n,since:n.t0||0,base:n.t0||p.at||0,title:String(n.title||"")})));
+  const inStep=works.length>0,doc=a.status==="working"||a.status==="rework";
+  if(!inStep){
+    const o=list(x.orders).filter(o=>o&&o.to===id&&o.kind==="say"&&!o.project&&!o.offerAt&&!o.doneAt&&!o.refused&&!o.error&&(o.startAt||doc&&a.at>o.at)&&now-(o.at||0)<3*DAY).sort((p,q)=>(q.at||0)-(p.at||0))[0];
+    if(o) works.push({since:o.startAt||o.at,base:o.startAt||o.at,title:String(o.text||"")});
+    else if(doc) works.push({since:0,base:a.at||0,title:""});
+  }
+  /* агент сам отметил «готово» позже начала работы: значит, закончил, даже если руководитель ещё не закрыл шаг */
+  const over=a.status==="done"&&today(a.at)&&works.length&&works.every(w=>w.base&&w.base<=a.at);
+  if(works.length&&!over){
+    const done=!inStep&&a.at>0&&projects.flatMap(p=>list(p.nodes)).some(n=>own(n)&&n.status==="done"&&n.t1>(a.at||0)&&!works[0].since);
+    if(!done){
+      const w=works.map(w=>{
+        const mine=doc&&a.at>0&&!(w.since&&a.at<w.since-6e4),from=w.since?w.since-6e4:0,c=[],add=(say,at,source)=>say&&at>=from&&c.push({say:String(say),at,source});
+        const st=mine?list(a.steps).at(-1):"";if(st) add(st,a.at||0,"шаг агента");else if(mine&&a.task) add(a.task,a.at,"задача агента");
+        const j=w.n&&list(w.n.log).filter(e=>e&&e.text&&e.text!=="Запуск").at(-1);if(j) add(j.text,j.at||j.t||w.base,"журнал шага");
+        for(const v of list(x.activity)) if(v&&v.agent===id){const e=list(v.items).filter(e=>e&&e.t!=="say"&&DO[e.t]&&e.at>=from).sort((p,q)=>p.at-q.at).at(-1);if(e) add(doing(DO)(e),e.at,"действия Claude Code")}
+        c.sort((p,q)=>q.at-p.at);
+        const r=c[0]||null;
+        return{...w,r,heard:Math.max(r?r.at:0,mine&&a.at||0,w.base)};
+      }).sort((p,q)=>q.heard-p.heard)[0];
+      const o={at:w.heard,project:w.p||null,step:w.n||null,more:works.length-1};
+      if(!w.heard) return R("error","Числится в работе, но времени последней записи нет. Спроси, что с задачей"+(a.task?`. Задача: ${a.task}`:""),{...o,lost:true,source:"запись агента"});
+      if(now-w.heard>=QUIET){
+        const last=w.r?w.r.say:w.title;
+        return R("error",`Вестей нет ${span(now-w.heard)}. Возможно, сессия Claude Code закрыта.`+(last?` Последнее: ${last}`:""),{...o,lost:true,when:w.heard?"последняя запись "+ago(now-w.heard):"",source:w.r?w.r.source:"шаг проекта"});
+      }
+      let say=w.r?w.r.say:`Начал ${ago(now-w.base)}, подробностей пока нет`;
+      if(a.status==="rework") say="Исправляет замечания: "+(w.r?say:w.title||say);
+      return R("working",say,{...o,when:w.r?fresh(w.r.at):"",source:w.r?w.r.source:"шаг проекта"});
+    }
+  }
+  for(const p of live){const n=p.status!=="new"&&list(p.nodes).find(n=>n&&n.status==="failed"&&own(n));
+    if(n) return R("error",`Шаг «${n.title}» не получился${n.err?": "+end(String(n.err).slice(0,140)):"."} Открой проект и реши, что дальше`,{at:n.t1||p.at||0,when:fresh(n.t1||p.at),source:"шаг проекта",project:p,step:n})}
+  /* незапущенный шаг в активном проекте: называем его и то, чего он ждёт */
+  const queue=projects.filter(p=>["review","running","paused","needs"].includes(p.status)).flatMap(p=>{const all=list(p.nodes);return all.filter(n=>n&&own(n)&&!["running","done","failed","cancelled"].includes(n.status)).map(n=>({p,n,deps:list(n.deps).map(d=>all.find(y=>y.id===d)).filter(y=>y&&y.status!=="done"&&y.status!=="cancelled")}))});
+  if(queue.length&&!over){
+    const rank=q=>q.p.status==="running"&&!q.n.hold?q.deps.length?1:0:2,q=queue.sort((p,y)=>rank(p)-rank(y))[0],{p,n,deps}=q,t=`«${n.title}»`,bad=deps.find(d=>d.status==="failed"),
+      names1=[...new Set(deps.filter(d=>!own(d)).map(who))];
+    const say=p.status==="paused"?`${t} стоит: проект на паузе`:p.status==="needs"?`${t} стоит: проект ждёт твоего решения`:p.status==="review"?`Возьмёт ${t}, когда ты запустишь план`:n.hold?`${t} на паузе по твоему решению`:bad?`${t} стоит: не получился шаг «${bad.title}»`:names1.length?`Возьмёт ${t}, когда ${names1.length>1?"закончат":"закончит"} ${names1.join(" и ")}`:deps.length?`Возьмёт ${t} после шага «${deps[0].title}»`:n.status==="approval"?`${t} ждёт твоего разрешения в чате Claude Code`:`${t} готов к запуску, ждёт руководителя`;
+    return R("wait",say,{source:"план проекта",project:p,step:n,more:queue.length-1});
+  }
+  if(a.status==="done"&&today(a.at)) return R("done",String(a.result||a.task||"Итог не записан"),{at:a.at,when:"закончил "+ago(now-a.at),source:"итог агента"});
+  const d=projects.flatMap(p=>list(p.nodes).filter(n=>n&&own(n)&&n.status==="done"&&today(n.t1)).map(n=>({p,n}))).sort((p,q)=>q.n.t1-p.n.t1)[0];
+  if(d) return R("done",String(d.n.out||d.n.title),{at:d.n.t1,when:"закончил "+ago(now-d.n.t1),source:"итог шага проекта",project:d.p,step:d.n});
+  return R("idle","Работы и очереди нет",{});
+}
+const Path={lead,project,day,first,agent,AGENTS,AWORD,PSTEPS,ORDER};
 if(typeof module==="object"&&module.exports) module.exports=Path; else root.Path=Path;
 })(typeof window!=="undefined"?window:globalThis);
