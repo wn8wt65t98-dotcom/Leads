@@ -10,6 +10,7 @@ const mine=id=>P.filter(p=>LIVE.includes(p.status)).flatMap(p=>nodes(p).filter(n
 const rank=n=>n.status==="running"?0:n.status==="failed"?1:n.status==="ready"?2:NEW(n)?3:4,PK={};
 const pick=id=>{const l=mine(id);return l.find(x=>x.p.id+"/"+x.n.id===PK[id])||l[0]||null};
 const nst=n=>HOLD(n)?"на паузе":n.kind==="check"&&n.verdict==="fix"&&["done","failed"].includes(n.status)?"есть замечания":NS[n.status]||String(n.status||"");
+const stepWord=nst;
 const same=(o,x)=>o.project===x.p.id&&o.step===x.n.id;
 
 /* что сейчас можно сделать с шагом: [вид, подпись, причина запрета] */
@@ -80,14 +81,15 @@ function paintPanel(r,id){
   const F=facts(),a=A[id]||{},s=state(id),l=mine(id),x=pick(id),ag=MT.agent(F,id,MT.range("30")),os=F.O.filter(o=>o.to===id).sort((p,q)=>(q.at||0)-(p.at||0)),ord=LIM[id]||3,wait=x&&os.find(o=>same(o,x)&&["pause","resume","stop","retry","assign","prio"].includes(o.kind)&&["sent","seen","work"].includes(MT.orderState(o)));
   if(r.dataset.id!==id){r.dataset.id=id;r.replaceChildren();CF[id]=""}
   draw(slot(r,"h","stk2"),[id,a.task,agKey(id),a.at,l.map(y=>[y.p.id,y.n.id,y.n.status,y.n.hold]),PK[id],CF[id],wait&&[wait.id,MT.orderState(wait)],said[id]===a.at,ago(a.at),P.filter(toAcc).map(p=>p.id)],()=>{
+    const nst=n=>s==="ask"&&n.status==="running"?"ждёт ответа":stepWord(n);
     const step=x?el("div","cst",l.length>1?pickOf(l.slice(0,30).map(y=>[y.p.id+"/"+y.n.id,`${y.n.title}, ${nst(y.n)}`]),x.p.id+"/"+x.n.id,v=>{PK[id]=v;CF[id]="";render()},{"aria-label":"Шаг"}):el("p","",el("b","",x.n.title)),el("p","t2",lnk(pname(x.p),"#projects-"+slug(x.p.id)),` · ${nst(x.n)}`+(x.n.model?` · ${x.n.model}`:"")+(x.n.runs>1?` · попытка ${x.n.runs}`:"")),x.n.err&&x.n.status!=="done"?el("p","er",x.n.err):null):null;
     const list=can(x,id),main=list.filter(y=>!y[2]).slice(0,3),rest=list.filter(y=>!main.includes(y)),go=k=>{delete OF[id];if(WARN[k]||k==="prio"){CF[id]=CF[id]===k?"":k;render()}else give(id,k,x)};
     const btn=y=>at(bt(y[1],()=>go(y[0]),"b","cc"+y[0]+id),{disabled:y[2]||wait&&(wait.kind==="stop"||y[0]!=="stop"&&y[0]!=="status")?"":null,"aria-expanded":WARN[y[0]]||y[0]==="prio"?String(CF[id]===y[0]):null});
     const acc=P.filter(p=>toAcc(p)&&nodes(p).some(n=>n.agent===id));
     const z0=agInfo(id),own=!!(x&&z0.step&&x.p.id===z0.project.id&&x.n.id===z0.step.id),accR=acc.length?el("div","crw",acc.slice(0,3).map(p=>(()=>{const z=lnk("","#projects-"+slug(p.id),"crv");z.append(el("span","dot"),el("span","cut","Проверить результат: "+pname(p)),ic("go"));return z})())):null;
-    return[nowBlk(id,own),s==="ask"?ansBox(id,a):null,a.status==="blocked"&&arr(a.options).length?ansBox(id,a):null,accR,step,
+    return[nowBlk(id,own),s==="ask"?ansBox(id,a):null,a.status==="blocked"&&arr(a.options).length?ansBox(id,a):null,step,
       el("div","bar",main.map(btn)),wait?el("p","t2",`«${KIND[wait.kind]}»: ${OS[MT.orderState(wait)][1].toLowerCase()}. Состояние шага изменится, когда Claude это сделает${wait.kind==="stop"?"":". Остановить можно и сейчас"}`):null,
-      CF[id]&&x?confirm1(id,CF[id],x):null,rest.length?fold("cr"+id,"Другие действия",()=>el("ul","crs",rest.map(y=>el("li","",btn(y),y[2]?el("span","t3",y[2]):null)))):null]},"h"+id);
+      CF[id]&&x?confirm1(id,CF[id],x):null,rest.length?fold("cr"+id,"Другие действия",()=>el("ul","crs",rest.map(y=>el("li","",btn(y),y[2]?el("span","t3",y[2]):null)))):null,accR]},"h"+id);
   form(id,slot(r,"f"));
   draw(slot(r,"o"),[os.slice(0,ord+1),ord,os.map(o=>OB.has(o.id)),Math.floor(Date.now()/6e4)],()=>os.length?blk("Указания",el("ul","fl",os.slice(0,ord).map(o=>orderRow(o))),os.length>ord?bt("Показать ещё",()=>{LIM[id]=ord+10;render()},"b q"):null):null);
   const fe=MT.feed(F).filter(e=>e.agent===id&&e.type!=="order").slice(0,LIM["f"+id]||8);
@@ -107,7 +109,7 @@ function confirm1(id,k,x){
 /* ---------- раздел ---------- */
 function agentsView(){
   const root=$("al"),F=facts(),now=Date.now(),R=MT.range("7"),k=id=>MT.kpi(id,F,R,now),z=sit(),run=z.run,lost=z.lostP,ask={v:z.ask.length+z.wait.length+z.acc.length},c=aid||[...ORD.slice(1)].sort((a,b)=>ro(a)-ro(b))[0],q=ORD.reduce((s,i)=>s+mine(i).filter(y=>NEW(y.n)).length,0),err={v:z.err.length+z.errP.length},tok1=k("tokens");
-  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>numRow([["Ждут тебя",ask.v,ask.v?"my":"",ask.v?waitSheet:null],["В работе",run.length],["Ошибки",err.v,err.v?"er":""],["Нет вестей",lost.length,lost.length?"er":""],["Шагов в очереди",q],["Расход лимита за 7 дней (токены)",tok1.v===null?"Нет данных":MT.fmt(tok1.v,"tok")]]));
+  draw(slot(root,"n"),[run.length,lost.length,ask.v,q,err.v,tok1.v],()=>numRow([["Ждут тебя",ask.v,ask.v?"my":"",ask.v?waitSheet:null],["В работе",run.length],["Ошибки",err.v,err.v?"er":""],["Проекты без вестей",lost.length,lost.length?"er":""],["Шагов в очереди",q],["Расход лимита за 7 дней (токены)",tok1.v===null?"Нет данных":MT.fmt(tok1.v,"tok")]]));
   /* задания одной роли, которые ещё не начаты */draw(slot(root,"j","jbs"),jobK(),()=>jobW().map(jobCard));
   teamTable(slot(root,"a"),F,c);
   $("ad").classList.toggle("cad",true);let w=slot($("ad"),"p","cpn");draw(slot(w,"tt"),[c,state(c)],()=>el("div","hd",el("h2","",NAME[c]),agSt(c)));const p=slot(w,"pp");paintPanel(p,c);

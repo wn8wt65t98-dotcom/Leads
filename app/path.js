@@ -138,7 +138,7 @@ function agent(id,x){
   /* агент сам отметил «готово» позже начала работы: значит, закончил, даже если руководитель ещё не закрыл шаг */
   const over=a.status==="done"&&today(a.at)&&works.length&&works.every(w=>w.base&&w.base<=a.at);
   if(works.length&&!over){
-    const done=!inStep&&projects.flatMap(p=>list(p.nodes)).some(n=>own(n)&&n.status==="done"&&n.t1>(a.at||0)&&!works[0].since);
+    const done=!inStep&&a.at>0&&projects.flatMap(p=>list(p.nodes)).some(n=>own(n)&&n.status==="done"&&n.t1>(a.at||0)&&!works[0].since);
     if(!done){
       const w=works.map(w=>{
         const mine=doc&&a.at>0&&!(w.since&&a.at<w.since-6e4),from=w.since?w.since-6e4:0,c=[],add=(say,at,source)=>say&&at>=from&&c.push({say:String(say),at,source});
