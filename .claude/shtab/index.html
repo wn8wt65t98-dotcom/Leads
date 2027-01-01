@@ -756,7 +756,7 @@ const impKey=()=>[IMP.err,IMP.done,IMP.on,IMP.n,IMP.tw.map(x=>x.l.id)];
 const nodes=p=>arr(p.nodes).filter(n=>n&&n.id),good=n=>n.status==="done"||n.status==="cancelled";
 /* новый проект: way передан и ждёт плана, not не передан, lost передан больше 10 минут назад, а ответа нет */
 function newS(p){if(!got.C)return"way";const m=C.filter(m=>m.from==="user"&&String(m.text).includes(`[${p.id}]`)),z=m.at(-1);if(m.some(m=>busy.has(m.id))||z&&z.sent==null&&!stuck(z))return"way";if(m.some(m=>m.sent===true))return Date.now()-Math.max(p.at||0,m.findLast(m=>m.sent===true).at||0)<6e5?"way":"lost";return z?"not":Date.now()-Math.max(p.at||0,p.created||0)<15e3?"way":"not"}
-const asks=p=>WAIT.includes(p.status)&&!(p.status==="new"&&newS(p)==="way"),errW=p=>p.status==="needs"&&["fail","rework"].includes(p.why);
+const asks=p=>WAIT.includes(p.status)&&!(p.status==="new"&&newS(p)==="way"),errW=p=>p.status==="needs"&&p.why==="fail";/* «исправить ещё раз?» это вопрос, а не ошибка */
 /* подпись и цвет состояния проекта: одинаковые на всех экранах */
 const psT=p=>toAcc(p)?"посмотри результат":p.status==="done"&&p.returned?"на доработке":p.status==="review"?"посмотри план":errW(p)?"ошибка":p.status==="new"?{way:"передано руководителю",not:"не передано",lost:"нет вестей"}[newS(p)]:PS[p.status]||String(p.status||""),psC=p=>errW(p)||p.status==="failed"||p.status==="new"&&newS(p)==="not"?"er":toAcc(p)||asks(p)?"my":p.status==="running"||p.status==="new"||p.status==="done"&&p.returned?"tx":p.status==="done"?"ok":"",psM=p=>mst(psC(p),psT(p));
 const WAIT=["review","needs","new"],ACT=["new","review","running","paused","needs"];
@@ -764,9 +764,12 @@ const WAIT=["review","needs","new"],ACT=["new","review","running","paused","need
 const agInfo=id=>Path.agent(id,{a:A[id],projects:P,orders:OR,activity:AC,names:NAME}),state=id=>agInfo(id).code;
 const DOT={ask:"my",error:"er",working:"tx",done:"ok"},agKey=i=>{const z=agInfo(i);return[z.code,z.say,z.when,z.project&&z.project.id,z.step&&z.step.title,z.more]};
 /* проект, шаг и когда были вести: одной строкой */
-const agWhere=z=>[z.project&&pname(z.project),z.project&&z.more?"и ещё "+z.more:"",z.when].filter(Boolean).join(", ");
+const nbs=t=>String(t||"").replace(/(\d) /g,"$1\u00a0").replace(/ назад/g,"\u00a0назад"),moreT=z=>"и ещё "+z.more+"\u00a0"+pl(z.more,"шаг","шага","шагов");
+const agWhere=z=>[z.project&&pname(z.project),z.project&&z.more?moreT(z):"",nbs(z.when)].filter(Boolean).join(", ");
 /* агент дописал шаг, а время не обновил: новое время даёт сама страница, если увидела это при себе. Из копии и при первой загрузке время не придумываем */
-const SEEN={};function heardA(id,a,m){const k=JSON.stringify([a.status,a.task,a.steps,a.result]),o=SEEN[id],live=!(m&&m.fromCache);if(!live)return a;if(!o)SEEN[id]={k,at:0};else if(o.k!==k)SEEN[id]={k,at:a.status==="working"?Date.now():0};const t=SEEN[id].at;return t>(a.at||0)?{...a,at:t}:a}
+/* телефон спал: когда появился шаг, уже не узнать */
+let WOKE=0,PULSE=Date.now();const pulse=()=>{const n=Date.now();if(n-PULSE>9e4)WOKE=n;PULSE=n};setInterval(pulse,1e4);document.addEventListener("visibilitychange",pulse);
+const SEEN={};function heardA(id,a,m){pulse();const k=JSON.stringify([a.status,a.task,a.steps,a.result]),o=SEEN[id],live=!(m&&m.fromCache)&&Date.now()-WOKE>6e4;if(!live){SEEN[id]={k,at:o&&o.k===k?o.at:0};return a}if(!o)SEEN[id]={k,at:0};else if(o.k!==k)SEEN[id]={k,at:a.status==="working"?Date.now():0};const t=SEEN[id].at;return t>(a.at||0)?{...a,at:t}:a}
 const steps=a=>arr(a.steps).map(String),pname=p=>String(p.title||p.goal||"Без названия").slice(0,140),fresh=p=>P.find(y=>y.id===p.id)||p;
 const tok=p=>nodes(p).reduce((s,n)=>s+(+n.tokens||0),0),who=n=>NAME[n.agent]||"Руководитель";
 const upd=(p,x)=>save("projects/"+p.id,{...x,at:Date.now()});
@@ -900,9 +903,9 @@ const stepList=(n,on,f)=>el("div","",n.map(y=>{const b=bt("",()=>f(y.id),"tb stl
 /* расход и деньги проекта одной строкой */
 const pmLine=p=>{const m=pm(p),t=tok(p),c=calls(p);return[t?num(t)+" "+pl(t,"токен","токена","токенов"):"",c?c+" "+pl(c,"запуск","запуска","запусков"):"",m.paid?"клиент заплатил "+tg(m.paid)+(m.shared?" за все проекты":""):"",m.spent!==null?"расходы "+tg(m.spent):""].filter(Boolean).join(", ")};
 /* ---------- агенты ---------- */
-const SRC=z=>z.source?el("p","t3","Откуда: "+z.source):null;
-const NOWT={ask:"Ждёт ответа",error:"Что случилось",working:"Сейчас делает",wait:"Что дальше",done:"Что сделал",idle:"Сейчас"};
-const nowBlk=c=>{const z=agInfo(c),a=A[c]||{},l=steps(a),w=[z.step&&"шаг «"+z.step.title+"»",z.when].filter(Boolean).join(", ");return el("div","nowb",el("h3","",NOWT[z.code]),el("p","pre",z.code==="ask"?"Ждёт твоего ответа на вопрос":z.say),z.project?el("p","t2",lnk(pname(z.project),"#projects-"+slug(z.project.id)),z.more?", и ещё "+z.more:""):null,w?el("p","t3",w):null,SRC(z),l.length?el("ol","agst",l.map((x,i)=>el("li",i===l.length-1?"last":"",x))):null)};
+const NOWT={ask:"Вопрос к тебе",error:"Что случилось",working:"Сейчас делает",wait:"Что дальше",done:"Что сделал",idle:"Сейчас"};
+/* own: шаг и проект уже названы рядом, второй раз не пишем */
+const nowBlk=(c,own)=>{const z=agInfo(c),a=A[c]||{},l=z.code==="ask"?[]:steps(a),in1=z.step&&!z.say.includes(z.step.title)&&!own,w=[in1&&"шаг «"+z.step.title+"»",nbs(z.when),z.source&&z.code!=="ask"&&"откуда: "+z.source].filter(Boolean).join(", ");return el("div","nowb",el("h3","",NOWT[z.code]),el("p","pre",z.say),z.project&&!own?el("p","t2",lnk(pname(z.project),"#projects-"+slug(z.project.id)),z.more?", "+moreT(z):""):null,w?el("p","t3",cap(w)):null,l.length?el("ol","agst",l.map((x,i)=>el("li",i===l.length-1?"last":"",x))):null)};
 const agentBox=(c,a,s,e)=>el("div","stk",el("div","",el("h2","",NAME[c]),el("p","t2",ROLE[c])),nowBlk(c),["ask","error"].includes(s)&&a.status?ansBox(c,a):null,blk("Последний итог",el("p",a.result?"pre":"t2",a.result||"Итогов пока нет")),e.length?blk("В журнале",e.map(ev)):null,mob()?null:el("div","bar",bt("Написать",()=>writeTo(c))));
 /* запасной вид, если пульт (console.js) не загрузился */
 function agents(){const c=aid||ORD[1];draw($("al"),[ORD.map(i=>agKey(i)),c],()=>ORD.map(i=>{const a=lnk("","#agents-"+i,"rw");a.append(el("b","cut",NAME[i]),el("small","",ST[state(i)]),el("small","cut",agInfo(i).say));return at(a,{"aria-current":i===c?"true":null})}));const a=A[c]||{},s=state(c),e=L.filter(x=>x.agent===c).slice(0,5);draw($("ad"),[c,a,agKey(c),e,said[c]],()=>agentBox(c,a,s,e),c)}
@@ -1231,7 +1234,7 @@ function mNow(r){if(!got.P||!got.A){draw(slot(r,"s"),0,()=>el("div","mls",skel()
  const card=p=>{const[x,y]=cntOf(p),f=p.status==="running"&&nodes(p).find(n=>n.status==="failed");return el("div","cd aw",lnk(pname(p),"#projects-"+slug(p.id)),el("div","hd",f?mst("er","ошибка"):prSt(p),el("span","t2 n",y?`${x} из ${y}`:"")),f?el("p","t2 cut2","Ошибка в шаге: "+f.title):toAcc(p)?null:el("p","t2",pathP(p).say),toAcc(p)?el("div","bar",lnk("Посмотреть результат","#projects-"+slug(p.id),"b")):["cancelled","failed"].includes(p.status)?el("div","bar",bt("Начать заново",()=>restart(p),"b","again"+p.id)):ctl(p))};
  const ag=i=>{const x=agInfo(i);return el("div","cd aw",el("div","hd",lnk(NAME[i],"#agents-"+i),agSt(i)),el("p","cut2",x.say),x.project||x.when?el("p","t3",agWhere(x)):null,x.code==="ask"?ansBox(i,A[i]):el("div","bar",x.step&&!x.lost?lnk("Открыть проект","#projects-"+slug(x.project.id),"b"):bt("Написать",()=>writeTo(i))))};
  /* одна карточка на работающего агента: столько же, сколько в плитке */
- const stp=i=>P.filter(p=>ACT.includes(p.status)).flatMap(p=>stepOf(p).filter(n=>(NAME[n.agent]?n.agent:"lead")===i).map(n=>({p,n}))),wrk=i=>{const l=stp(i),x=agInfo(i);return el("div","cd aw wrk",el("div","hd",lnk(NAME[i],"#agents-"+i),agSt(i)),el("p","cut2",x.say),l.length?l.map(({p,n})=>el("p","t2",[pname(p),n.title,n.t0?"идёт "+(ago(n.t0)==="только что"?"меньше минуты":ago(n.t0)):""].filter(Boolean).join(", "))):null,x.when?el("p","t3",x.when):null)};
+ const stp=i=>P.filter(p=>ACT.includes(p.status)).flatMap(p=>stepOf(p).filter(n=>(NAME[n.agent]?n.agent:"lead")===i).map(n=>({p,n}))),wrk=i=>{const l=stp(i),x=agInfo(i);return el("div","cd aw wrk",el("div","hd",lnk(NAME[i],"#agents-"+i),agSt(i)),el("p","cut2",x.say),l.length?l.map(({p,n})=>el("p","t2",[pname(p),n.title!==x.say&&n.title].filter(Boolean).join(", "))):null,x.when?el("p","t3",nbs(x.when)):null)};
  const part=(s,t,k,l)=>draw(slot(r,s),k,()=>l.length?[mh(t,l.length),el("div","mls mg",l.map(f=>f()))]:null),kA=l=>l.map(i=>[i,A[i],agKey(i),said[i]]),kP=l=>l.map(p=>[sig(p),pathP(p),stepOf(p).map(live1)]),fA=l=>l.map(i=>()=>ag(i)),fP=l=>l.map(p=>()=>card(p));
  const none0=!n.some(x=>x[0])&&!J.length&&!nw.length;
  draw(slot(r,"s"),[n,none0],()=>none0?el("div","cd emp",el("p","","Сейчас никто не работает"),bt("Поручить агентам",()=>quick(),"b go")):window.numRow?numRow(n.map(([x,t,c])=>[t,x,x?c:"",c==="my"&&x?waitSheet:null]),nL?"":"k3"):el("p","t2",n.map(([x,t])=>t+": "+x).join(", ")));
