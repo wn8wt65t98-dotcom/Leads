@@ -50,10 +50,10 @@ window.Kit = (() => {
     box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return;
       $$("button", box).forEach(x => x.setAttribute("aria-pressed", x === b)); cb(b.dataset.v, b); });
   }
-  /* имя ≥ 2 букв, телефон из 11 цифр; ошибка пишется под полем */
+  /* имя ≥ 2 букв, телефон из 11 цифр, связь (reach): номер, имя в Telegram или почта; ошибка пишется под полем */
   function valid(form) {
     let bad = null;
-    $$("[data-req]", form).forEach(i => { const ok = i.dataset.req === "phone" ? i.value.replace(/\D/g, "").length === 11 : i.value.trim().length > 1;
+    $$("[data-req]", form).forEach(i => { const d = i.value.replace(/\D/g, "").length, k = i.dataset.req, ok = k === "phone" ? d === 11 : k === "reach" ? (d > 9 && d < 16) || /[a-z]\w{3,}|\S@\S+\.\S/i.test(i.value) : i.value.trim().length > 1;
       i.closest(".f").classList.toggle("bad", !ok); i.setAttribute("aria-invalid", !ok); if (!ok && !bad) bad = i; });
     if (bad) bad.focus(); return !bad;
   }
