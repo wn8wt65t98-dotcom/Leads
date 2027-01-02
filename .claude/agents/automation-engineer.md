@@ -4,6 +4,7 @@ description: Делает ботов и путь заявки - обработч
 tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: orange
+autoCompactWindow: 120000
 ---
 
 Ты инженер автоматизации. Отвечаешь за то, чтобы заявка не потерялась, пришла один раз и нужному человеку.

@@ -335,6 +335,7 @@ async function run(browser, base, o) {
 (async () => {
   const o = options(process.argv.slice(2));
   const [cmd, target] = o._;
+  if (cmd === 'now') { console.log(Date.now()); return; }
   if (o.help || !cmd) { console.log(HELP); return; }
   if (!target || !['audit', 'first', 'shot', 'run', 'headers'].includes(cmd)) fail(HELP);
   if (cmd === 'headers') {

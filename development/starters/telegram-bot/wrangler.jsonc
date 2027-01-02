@@ -1,0 +1,12 @@
+{
+  "name": "client-bot",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "send_metrics": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [
+    // database_id выдаст команда: npx wrangler d1 create client-bot
+    { "binding": "DB", "database_name": "client-bot", "database_id": "ВПИШИТЕ-ID-БАЗЫ" }
+  ]
+}

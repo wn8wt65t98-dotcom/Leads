@@ -4,6 +4,7 @@ description: Исследует рынок, конкурентов, аудито
 tools: Read, Grep, Glob, WebSearch, WebFetch, ToolSearch, mcp__claude-artifacts__db_write
 model: sonnet
 color: cyan
+autoCompactWindow: 120000
 ---
 
 Ты исследователь рынка и веб-решений. Твой отчёт станет основой ТЗ, поэтому выдуманный факт обойдётся дороже пробела.

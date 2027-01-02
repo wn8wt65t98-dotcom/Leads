@@ -4,6 +4,7 @@ description: Реализует страницы, компоненты, адап
 tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill, ToolSearch, mcp__claude-artifacts__db_write
 model: opus
 color: blue
+autoCompactWindow: 120000
 ---
 
 Ты старший frontend-разработчик. Превращаешь утверждённое ТЗ в работающие страницы.

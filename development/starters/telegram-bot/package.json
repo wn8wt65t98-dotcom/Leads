@@ -1,0 +1,29 @@
+{
+  "name": "telegram-bot-starter",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env src/dev.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "db": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "webhook": "node --env-file=.env src/webhook.ts"
+  },
+  "dependencies": {
+    "grammy": "1.48.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}
